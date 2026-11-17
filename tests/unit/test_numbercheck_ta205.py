@@ -337,7 +337,7 @@ def test_the_finnhub_provider_factory_gets_a_str_from_real_settings(monkeypatch:
     assert seen == []  # ohne Schlüssel kein Anbieter
 
 
-def test_the_eval_runner_gives_the_sdk_factory_a_str_from_real_settings(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_eval_runner_gives_the_sdk_factory_a_str_from_the_environment(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
     from eval.run_scenarios import main
     import eval.run_scenarios as runner
     from scout_research.agent.model_client import ScriptedModelClient
@@ -345,11 +345,15 @@ def test_the_eval_runner_gives_the_sdk_factory_a_str_from_real_settings(tmp_path
     from tests.unit.test_eval_live import SCENARIO
 
     built: list[object] = []
+    (tmp_path / "project").mkdir()  # Vorbedingung der Schutzprüfungen (TA-1): Wurzel ohne .env, sauberer Arbeitsstand
+    (tmp_path / "project" / "pyproject.toml").write_text("", encoding="utf-8")
+    monkeypatch.setattr(runner, "PROJECT_ROOT", tmp_path / "project", raising=False)
+    monkeypatch.setattr(runner, "GIT_RUNNER", lambda args, cwd, env: (0, ""), raising=False)
     monkeypatch.setattr(runner, "make_sdk_client", lambda key: built.append(key) or "sdk")
     monkeypatch.setattr(runner, "AnthropicAdapter", lambda sdk: ScriptedModelClient([]))
     settings = _settings(runs_dir=tmp_path / "runs")
     budget = SpendBudget(1.0, 3.0, SpendLedger(tmp_path / "ledger.json"))
-    main([*SCENARIO, "--live", "--out", str(tmp_path / "out")], budget_factory=lambda: budget, env={"SCOUT_EVAL_LIVE": "1"},
+    main([*SCENARIO, "--live", "--out", str(tmp_path / "out")], budget_factory=lambda: budget, env={"SCOUT_EVAL_LIVE": "1", "ANTHROPIC_API_KEY": FAKE_KEY},
          isatty=lambda: True, input_fn=lambda prompt: "LIVE 3", settings_loader=lambda: settings)
     assert built and all(type(key) is str and key == FAKE_KEY for key in built)
 

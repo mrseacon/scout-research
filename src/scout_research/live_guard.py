@@ -1,18 +1,25 @@
-"""Schutz vor und nach einem Live-Lauf (Plan 12.10, N2): Logging mit Schwärzung und Scan der Ausgaben.
+"""Schutz vor und nach einem Live-Lauf (Plan 12.10; TA-1 aus Schritt 9b-1a): Prüfung der Umgebung, des Keys und des
+Arbeitsstands vor dem Lauf; Logging mit Schwärzung und Scan der Ausgaben (N2) währenddessen und danach.
 
 Ein eigenes Modul, weil CLI und Runner (`eval/run_scenarios.py`) dasselbe brauchen; die Anbindung an die CLI steht noch aus
-(Restpunkt vor deren Live-Modus). Hier steht kein Netz- und kein SDK-Zugriff, und nirgends ein Secret-Wert in einer Ausgabe.
+(Restpunkt vor deren Live-Modus). Hier steht kein Netz- und kein SDK-Zugriff, und nirgends ein Secret-Wert in einer Ausgabe: Die
+Prüfungen der Umgebung und der .env liefern Namen oder Wahrheitswerte, nie Werte.
 """
 
 from __future__ import annotations
 
 import logging
 import os
+import re
+import subprocess
 import sys
-from collections.abc import Iterable, Mapping
+import warnings
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TextIO
+
+from pydantic_settings.sources import read_env_file
 
 from scout_research.config import secret_value
 from scout_research.tools.sanitize import RedactingFilter, Redactor
@@ -21,6 +28,19 @@ SDK_LOGGERS = ("anthropic", "httpx", "httpx2")
 MIN_SECRET_LEN = 8
 """Kürzere Werte werden beim Scan ignoriert: Sie träfen zufällig und belegten kein Leck."""
 ANTHROPIC_LOG_WARNING = "Warnung: ANTHROPIC_LOG ist gesetzt; das SDK-Logging kann mehr ausgeben als vorgesehen (Plan 12.10)."
+ALLOWED_ANTHROPIC_NAMES = frozenset({"ANTHROPIC_API_KEY", "ANTHROPIC_MODEL", "ANTHROPIC_EFFORT", "ANTHROPIC_MAX_TOKENS"})
+"""Die Settings-Namen; jede andere Variable mit Präfix `ANTHROPIC_` sperrt (SDK 1.17.0 liest u. a. `ANTHROPIC_BASE_URL`,
+`ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_CUSTOM_HEADERS`, `ANTHROPIC_LOG`, `ANTHROPIC_PROFILE`, `ANTHROPIC_OPEN_TELEMETRY*` und die
+Bedrock-, Vertex- und Foundry-Variablen; das Präfix fängt auch künftige)."""
+BLOCKED_NAMES_ANY_CASE = frozenset({"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "SSL_CERT_FILE", "SSL_CERT_DIR", "REQUESTS_CA_BUNDLE",
+                                    "CURL_CA_BUNDLE", "SSLKEYLOGFILE"})
+"""Gesperrt ohne Rücksicht auf Groß- und Kleinschreibung (`urllib.getproxies` liest beide Schreibweisen)."""
+BLOCKED_PREFIX_OTEL = "OTEL_"
+KEY_FORM = re.compile(r"[A-Za-z0-9_-]{20,256}")
+"""Form des Keys (L-02): Länge 20 bis 256, nur ASCII `[A-Za-z0-9_-]`; kein Präfix-Zwang."""
+GIT_TIMEOUT_SECONDS = 30
+GitRunner = Callable[[list[str], Path, Mapping[str, str]], tuple[int, str]]
+"""`(Argumente, Arbeitsordner, Umgebung) -> (Exit-Code, Standardausgabe)`; Tests setzen eine Attrappe ein."""
 _HANDLER_MARK = "_scout_live_guard"
 _saved_levels: dict[str, int] = {}
 
@@ -117,3 +137,85 @@ def scan_findings(paths: Iterable[Path], secrets: Iterable[str]) -> list[Finding
 def scan_outputs(paths: Iterable[Path], secrets: Iterable[str]) -> list[Path]:
     """Die betroffenen Dateien aus `scan_findings` (Fund, nicht prüfbar oder Link), nie ein Wert."""
     return [f.path for f in scan_findings(paths, secrets)]
+
+
+# --- Prüfungen vor dem Live-Lauf (TA-1, Schritt 9b-1a) ---------------------------------------------------------------------
+
+
+def unsafe_env_names(env: Mapping[str, str]) -> list[str]:
+    """Die sortierten **Namen** der gesperrten Variablen in `env` (nie ein Wert); eine leer gesetzte zählt (L-13, L-14).
+
+    Gesperrt: jede `ANTHROPIC_*` außer den Settings-Namen (`ALLOWED_ANTHROPIC_NAMES`); `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`,
+    `SSL_CERT_FILE`, `SSL_CERT_DIR`, `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE`, `SSLKEYLOGFILE` in jeder Schreibweise; jede `OTEL_*`.
+    Sie könnten das Ziel des Clients, den Weg dorthin oder die Telemetrie ändern."""
+    found = []
+    for name in env:
+        if name.startswith("ANTHROPIC_") and name not in ALLOWED_ANTHROPIC_NAMES:
+            found.append(name)
+        elif name.upper() in BLOCKED_NAMES_ANY_CASE or name.startswith(BLOCKED_PREFIX_OTEL):
+            found.append(name)
+    return sorted(found)
+
+
+def key_form_ok(key: str) -> bool:
+    """Ob der Key die erlaubte Form hat (L-02): 20 bis 256 Zeichen aus `[A-Za-z0-9_-]`, kein Zeilenende, nur ASCII."""
+    return KEY_FORM.fullmatch(key) is not None
+
+
+_DOTENV_KEY_LINE = re.compile(r"(?:export[ \t]+)?ANTHROPIC_API_KEY[ \t]*=(?P<value>.*)", re.IGNORECASE)
+
+
+def dotenv_has_key(path: Path) -> bool | None:
+    """Ob die .env unter `path` eine Zeile `ANTHROPIC_API_KEY=` mit nicht leerem Wert hat (L-17; auch mit `export`, Leerzeichen
+    und Anführungszeichen, Namen ohne Rücksicht auf Groß- und Kleinschreibung wie bei den Settings). Fehlt die Datei: `False`.
+    Ist sie vorhanden, aber nicht lesbar (Rechte, Ordner, kein UTF-8): `None` (nicht prüfbar, der Aufrufer bricht ab). Nie ein Wert.
+
+    Zwei Leser, ein Treffer genügt: `pydantic_settings.sources.read_env_file` (derselbe Parser wie pydantic-settings: Namen in Anführungszeichen,
+    mehrzeilige Werte) und die Zeilenregel als zusätzliche Absicherung."""
+    try:
+        if not os.path.lexists(path):
+            return False
+        text = Path(path).read_text(encoding="utf-8-sig")
+    except (OSError, ValueError):  # UnicodeDecodeError ist ein ValueError
+        return None
+    try:
+        with warnings.catch_warnings():  # die Funktion ist als veraltet gemeldet; sie ist der Parser der Settings und deklariert
+            warnings.simplefilter("ignore", DeprecationWarning)
+            values = read_env_file(Path(path), encoding="utf-8-sig", case_sensitive=False)
+        for name, value in values.items():
+            if name.strip("\"'").upper() == "ANTHROPIC_API_KEY" and value is not None and value.strip():
+                return True
+    except Exception:  # noqa: BLE001 — der Parser versagt: nicht prüfbar (fail closed)
+        return None
+    for line in text.splitlines():
+        match = _DOTENV_KEY_LINE.fullmatch(line.strip())
+        if match and match.group("value").strip().strip("\"'").strip():
+            return True
+    return False
+
+
+def _run_git(args: list[str], cwd: Path, env: Mapping[str, str]) -> tuple[int, str]:
+    done = subprocess.run(args, cwd=cwd, env=dict(env), capture_output=True, text=True, timeout=GIT_TIMEOUT_SECONDS, check=False)
+    return done.returncode, done.stdout
+
+
+def git_status_clean(root: Path, runner: GitRunner | None = None) -> bool:
+    """Ob der Arbeitsstand in `root` sauber ist (L-53): `git status --porcelain` leer (Änderungen und untracked Dateien zählen,
+    ignorierte nicht) und `git ls-files -v` ohne versteckte Änderungen (Zeile mit `S`/`s`: skip-worktree, oder Kleinbuchstabe:
+    assume-unchanged; beide verbirgt `status`). Kann git nicht laufen, endet ein Aufruf mit Exit-Code ≠ 0 oder löst `runner` etwas
+    aus, ist die Antwort `False` (fail closed). Grenze: ein globaler `core.excludesFile` oder `.git/info/exclude` des Nutzers
+    verbirgt untracked Dateien, und das sieht `status` ohne Ausnahme nicht als Änderung.
+
+    Der Kindprozess bekommt eine eigene, minimale Umgebung (`PATH`, `HOME`, `LANG`): kein Key, kein Token, nichts aus `EDGAR_*`."""
+    child_env = {name: os.environ[name] for name in ("PATH", "HOME", "LANG") if name in os.environ}
+    run = runner or _run_git
+    try:
+        code, out = run(["git", "status", "--porcelain", "--untracked-files=all"], Path(root), child_env)
+        if code != 0 or out.strip():
+            return False
+        code, listing = run(["git", "ls-files", "-v"], Path(root), child_env)
+    except Exception:  # noqa: BLE001 — git fehlt, Zeitüberschreitung, Rechte: alles heißt „nicht prüfbar“
+        return False
+    if code != 0:
+        return False
+    return not any(line[:1] == "S" or line[:1].islower() for line in listing.splitlines())

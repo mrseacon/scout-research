@@ -5,10 +5,17 @@ from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+"""Die Projektwurzel, aus dem Paketpfad bestimmt (`src/scout_research/config.py` -> zwei Ebenen höher), nicht aus dem Arbeitsverzeichnis
+(L-80): Eine `.env` oder ein Cache im Arbeitsordner, aus dem jemand startet, wird nie geladen. Grenze: Bei einer nicht editierbaren
+Installation (`pip install .` ohne `-e`) liegt das Paket in `site-packages`, und die Wurzel zeigt dorthin; dort gibt es keine `.env`
+(Settings fallen auf die Umgebungsvariablen zurück). Das Projekt wird editierbar (`pip install -e .`) aus dem Checkout genutzt."""
+
+
 class Settings(BaseSettings):
     """Zentrale Konfiguration. Lädt aus .env, dann Umgebungsvariablen."""
 
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True)
+    model_config = SettingsConfigDict(env_file=PROJECT_ROOT / ".env", env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True)
 
     edgar_contact_email: str
     edgar_app_name: str = "Scout Research"

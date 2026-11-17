@@ -26,6 +26,17 @@ def _no_sdk_import():
     assert before or "anthropic" not in sys.modules
 
 
+@pytest.fixture(autouse=True)
+def _clean_project(tmp_path: Path, monkeypatch):
+    """Vorbedingung der Schutzprüfungen (TA-1, 9b-1a): eine Projektwurzel ohne .env und ein git mit sauberem Arbeitsstand. Die Tests
+    dieser Datei laufen so nie gegen die echte .env oder das echte Repo; die Prüfungen selbst testen die Fälle weiter unten."""
+    root = tmp_path / "project"
+    root.mkdir()
+    (root / "pyproject.toml").write_text("", encoding="utf-8")  # N6: die Wurzel muss das Projekt sein
+    monkeypatch.setattr(runner, "PROJECT_ROOT", root, raising=False)
+    monkeypatch.setattr(runner, "GIT_RUNNER", lambda args, cwd, env: (0, ""), raising=False)
+
+
 SCENARIO = ["--scenario", "b03_ueberspringen"]
 FAKE_KEY = "sk-ant-FAKE-0123456789abcdef"
 FAKE_FINNHUB = "FAKE-FINNHUB-live-0123456789"
@@ -47,7 +58,7 @@ class Live:
     def __init__(self, tmp_path: Path, *, env: dict | None = None, tty: bool = True, answer: str | BaseException = "LIVE 3",
                  settings: SimpleNamespace | None = None, factory=None) -> None:
         self.tmp_path = tmp_path
-        self.env = {"SCOUT_EVAL_LIVE": "1"} if env is None else env
+        self.env = {"SCOUT_EVAL_LIVE": "1", "ANTHROPIC_API_KEY": FAKE_KEY} if env is None else env  # Key nur aus der Shell (L-02)
         self.tty, self.answer = tty, answer
         self.settings = settings or _settings(tmp_path)
         self.factory_calls: list[tuple[str, int]] = []
@@ -87,7 +98,8 @@ class Live:
 def test_every_missing_condition_refuses_with_the_fixed_text(tmp_path: Path, capsys, case: str) -> None:
     kw: dict = {"no_env": {"env": {}}, "env_zero": {"env": {"SCOUT_EVAL_LIVE": "0"}}, "env_true": {"env": {"SCOUT_EVAL_LIVE": "true"}},
                 "no_tty": {"tty": False}, "wrong_input": {"answer": "LIVE 4"}, "lowercase": {"answer": "live 3"},
-                "eof": {"answer": EOFError()}, "ctrl_c": {"answer": KeyboardInterrupt()}, "key_missing": {}}[case]
+                "eof": {"answer": EOFError()}, "ctrl_c": {"answer": KeyboardInterrupt()},
+                "key_missing": {"env": {"SCOUT_EVAL_LIVE": "1"}}}[case]
     live = Live(tmp_path, **kw)
     if case == "key_missing":
         live.settings = _settings(tmp_path, anthropic_api_key=None)
@@ -470,3 +482,225 @@ def test_an_abbreviated_option_is_a_usage_error_and_never_the_live_option(tmp_pa
     assert code == 2
     assert live.factory_calls == [] and (live.tty_calls, live.input_calls, live.settings_calls) == (0, 0, 0) and not live.out.exists()
     assert "unrecognized arguments" in capsys.readouterr().err
+
+
+# --- Umgebung, Key und Arbeitsstand vor dem Client (TA-1, Schritt 9b-1a; L-02, L-13, L-14, L-17, L-53, L-80) ---------------------
+
+VALUE = "https://geheim.invalid/Wert-0123456789"
+"""Der Wert der gesperrten Variablen: Er darf nie in einer Ausgabe stehen, nur der Name."""
+UNSAFE_TEXT = "Live-Modus: unsichere Umgebungsvariablen gesetzt: {names}. Bitte in dieser Shell entfernen (unset)."
+KEY_FORM_TEXT = "Live-Modus: ANTHROPIC_API_KEY hat keine gültige Form (Länge oder Zeichen)."
+
+
+def _refused_early(live: Live, capsys, text: str) -> str:
+    """Gemeinsame Zusicherung: Exit 2, fester Text, nichts gebaut, keine Vorschau, keine Eingabe, kein Ausgabeordner, kein Wert."""
+    assert live.run() == 2
+    captured = capsys.readouterr()
+    assert captured.err.strip() == text
+    assert "Live-Lauf:" not in captured.out and captured.out == ""
+    assert live.factory_calls == [] and live.input_calls == 0 and not live.out.exists()
+    assert live.settings_calls == 0  # vor den Settings: der Fehlertext kann keinen Wert aus ihnen enthalten
+    for value in (VALUE, FAKE_KEY):
+        assert value not in captured.err and value not in captured.out
+    return captured.err
+
+
+@pytest.fixture
+def sdk_never_built(monkeypatch):
+    calls: list[str] = []
+    monkeypatch.setattr(runner, "make_sdk_client", lambda key: calls.append("make_sdk_client") or "sdk", raising=True)
+    return calls
+
+
+@pytest.mark.parametrize("name", [
+    "ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_CUSTOM_HEADERS", "ANTHROPIC_LOG", "ANTHROPIC_PROFILE",
+    "ANTHROPIC_OPEN_TELEMETRY", "ANTHROPIC_BEDROCK_BASE_URL", "ANTHROPIC_SOMETHING_FUTURE",
+    "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "https_proxy", "http_proxy", "all_proxy", "Https_Proxy",
+    "SSL_CERT_FILE", "ssl_cert_file", "SSL_CERT_DIR", "REQUESTS_CA_BUNDLE", "requests_ca_bundle", "CURL_CA_BUNDLE", "SSLKEYLOGFILE",
+    "sslkeylogfile", "OTEL_SDK_DISABLED", "OTEL_EXPORTER_OTLP_ENDPOINT",
+])
+def test_an_unsafe_environment_variable_refuses_before_client_and_preview(tmp_path: Path, capsys, sdk_never_built, name: str) -> None:
+    live = Live(tmp_path, env={"SCOUT_EVAL_LIVE": "1", "ANTHROPIC_API_KEY": FAKE_KEY, name: VALUE})
+    _refused_early(live, capsys, UNSAFE_TEXT.format(names=name))
+    assert sdk_never_built == []
+
+
+def test_an_empty_unsafe_variable_counts_and_all_names_are_listed_sorted(tmp_path: Path, capsys) -> None:
+    live = Live(tmp_path, env={"SCOUT_EVAL_LIVE": "1", "ANTHROPIC_API_KEY": FAKE_KEY, "https_proxy": "", "ANTHROPIC_BASE_URL": VALUE})
+    _refused_early(live, capsys, UNSAFE_TEXT.format(names="ANTHROPIC_BASE_URL, https_proxy"))
+
+
+def test_allowed_settings_names_and_other_variables_do_not_block(tmp_path: Path, capsys) -> None:
+    env = {"SCOUT_EVAL_LIVE": "1", "ANTHROPIC_API_KEY": FAKE_KEY, "ANTHROPIC_MODEL": "claude-sonnet-5-5", "ANTHROPIC_EFFORT": "low",
+           "ANTHROPIC_MAX_TOKENS": "4000", "NO_PROXY": "localhost", "PATH": "/usr/bin", "HOME": "/x", "OTELX": "1", "MY_PROXY": "1"}
+    live = Live(tmp_path, env=env)
+    assert live.run() == 0
+    assert len(live.factory_calls) == 3
+
+
+@pytest.mark.parametrize("line", [
+    "ANTHROPIC_API_KEY=sk-ant-DOTENV-0123456789abcdef", "export ANTHROPIC_API_KEY=sk-ant-DOTENV-0123456789abcdef",
+    "  ANTHROPIC_API_KEY = 'sk-ant-DOTENV-0123456789abcdef'", 'export   ANTHROPIC_API_KEY="sk-ant-DOTENV-0123456789abcdef"',
+    "anthropic_api_key=sk-ant-DOTENV-0123456789abcdef",
+])
+def test_a_key_line_in_the_project_dotenv_refuses_without_naming_the_value(tmp_path: Path, capsys, sdk_never_built, line: str) -> None:
+    (runner.PROJECT_ROOT / ".env").write_text(f"EDGAR_CONTACT_EMAIL=a@b.example\n{line}\n", encoding="utf-8")
+    live = Live(tmp_path)
+    err = _refused_early(live, capsys, runner.DOTENV_KEY_TEXT)
+    assert "DOTENV" not in err and sdk_never_built == []
+
+
+def test_an_unreadable_dotenv_refuses_fail_closed(tmp_path: Path, capsys, sdk_never_built) -> None:
+    (runner.PROJECT_ROOT / ".env").mkdir()  # vorhanden, aber nicht als Datei lesbar
+    live = Live(tmp_path)
+    _refused_early(live, capsys, runner.DOTENV_KEY_TEXT)
+    assert sdk_never_built == []
+
+
+@pytest.mark.parametrize("content", ["", "ANTHROPIC_API_KEY=\n", 'ANTHROPIC_API_KEY=""\n', "ANTHROPIC_API_KEY =  \n",
+                                     "# ANTHROPIC_API_KEY=abc\n", "ANTHROPIC_MODEL=x\nEDGAR_CONTACT_EMAIL=a@b.example\n",
+                                     "XANTHROPIC_API_KEY=abc\n"])
+def test_a_dotenv_without_a_key_value_does_not_block(tmp_path: Path, capsys, content: str) -> None:
+    (runner.PROJECT_ROOT / ".env").write_text(content, encoding="utf-8")
+    live = Live(tmp_path)
+    assert live.run() == 0
+
+
+def test_the_key_comes_only_from_the_shell_environment_not_from_the_settings(tmp_path: Path, capsys, monkeypatch, sdk_never_built) -> None:
+    """Die Settings tragen einen Key, die Shell-Umgebung keinen: kein Live-Lauf, und der Text sagt „nur aus der Shell-Umgebung“."""
+    live = Live(tmp_path, env={"SCOUT_EVAL_LIVE": "1"})
+    assert live.settings.anthropic_api_key == FAKE_KEY
+    assert live.run() == 2
+    err = capsys.readouterr().err
+    assert err.strip() == runner.NO_KEY_TEXT and "Shell-Umgebung" in err and FAKE_KEY not in err
+    assert live.factory_calls == [] and live.settings_calls == 0 and sdk_never_built == []
+
+
+def test_the_sdk_client_gets_the_key_of_the_environment_not_the_one_of_the_settings(tmp_path: Path, monkeypatch, capsys) -> None:
+    built: list[str] = []
+    monkeypatch.setattr(runner, "make_sdk_client", lambda key: built.append(key) or "sdk")
+    monkeypatch.setattr(runner, "AnthropicAdapter", lambda sdk: ScriptedModelClient([]))
+    other = "sk-ant-ENV-0123456789abcdefgh"
+    live = Live(tmp_path, env={"SCOUT_EVAL_LIVE": "1", "ANTHROPIC_API_KEY": other}, settings=_settings(tmp_path, anthropic_api_key=None))
+    main([*SCENARIO, "--live", "--out", str(live.out)], budget_factory=lambda: SpendBudget(1.0, 3.0, SpendLedger(tmp_path / "l.json")),
+         env=live.env, isatty=live._isatty, input_fn=live._input, settings_loader=live._settings_loader)
+    assert built == [other] * 3
+
+
+@pytest.mark.parametrize("key", ["kurz-0123456789", "x" * 19, "x" * 257, "sk-ant-mit Leerzeichen-0123456789", "sk-ant-ümlaut-0123456789abc",
+                                 "sk-ant-0123456789abcdef\n", "sk-ant-0123456789abcdef\r", "sk-ant.punkt.0123456789abc",
+                                 "sk-ant-١٢٣-0123456789abc"])
+def test_a_key_of_the_wrong_form_refuses_with_a_fixed_text_without_the_value(tmp_path: Path, capsys, sdk_never_built, key: str) -> None:
+    live = Live(tmp_path, env={"SCOUT_EVAL_LIVE": "1", "ANTHROPIC_API_KEY": key})
+    err = _refused_early(live, capsys, KEY_FORM_TEXT)
+    assert key.strip() not in err and sdk_never_built == []
+
+
+def test_an_empty_key_counts_as_missing(tmp_path: Path, capsys) -> None:
+    live = Live(tmp_path, env={"SCOUT_EVAL_LIVE": "1", "ANTHROPIC_API_KEY": ""})
+    assert live.run() == 2 and capsys.readouterr().err.strip() == runner.NO_KEY_TEXT
+
+
+@pytest.mark.parametrize("key", ["a" * 20, "A" * 256, "sk-ant-api03-AbC_dEf-0123456789"])
+def test_keys_of_the_allowed_form_pass(tmp_path: Path, capsys, key: str) -> None:
+    live = Live(tmp_path, env={"SCOUT_EVAL_LIVE": "1", "ANTHROPIC_API_KEY": key}, settings=_settings(tmp_path, anthropic_api_key=key))
+    assert live.run() == 0
+
+
+@pytest.mark.parametrize("how", ["dirty", "untracked", "exit_nonzero", "not_executable", "timeout"])
+def test_a_dirty_or_unreadable_work_tree_refuses_before_client_and_preview(tmp_path: Path, capsys, monkeypatch, sdk_never_built, how: str) -> None:
+    def git(args, cwd, env):
+        if how == "dirty":
+            return 0, " M src/scout_research/live_guard.py\n"
+        if how == "untracked":
+            return 0, "?? neu.txt\n"
+        if how == "exit_nonzero":
+            return 128, ""
+        if how == "not_executable":
+            raise FileNotFoundError("git")
+        raise TimeoutError
+
+    monkeypatch.setattr(runner, "GIT_RUNNER", git)
+    live = Live(tmp_path)
+    err = _refused_early(live, capsys, runner.DIRTY_TREE_TEXT)
+    assert "live_guard" not in err and "neu.txt" not in err and sdk_never_built == []
+
+
+def test_the_work_tree_check_runs_in_the_project_root_with_a_minimal_environment(tmp_path: Path, monkeypatch, capsys) -> None:
+    seen: list[tuple] = []
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-PROCESS-0123456789abcdef")
+    monkeypatch.setenv("EDGAR_CONTACT_EMAIL", "x@y.example")
+    monkeypatch.setattr(runner, "GIT_RUNNER", lambda args, cwd, env: seen.append((list(args), cwd, dict(env))) or (0, ""))
+    assert Live(tmp_path).run() == 0
+    assert [a[1] for a, _, _ in seen] == ["status", "ls-files"]  # Arbeitsstand und `ls-files -v` (N5)
+    for args, cwd, env in seen:
+        assert Path(cwd) == runner.PROJECT_ROOT
+        assert set(env) <= {"PATH", "HOME", "LANG"} and not any("KEY" in k or "TOKEN" in k or "EDGAR" in k for k in env)
+    assert "--porcelain" in seen[0][0] and "-v" in seen[1][0]
+
+
+def test_the_checks_run_in_the_documented_order(tmp_path: Path, capsys, monkeypatch) -> None:
+    """Umgebung vor .env-Key vor fehlendem Key vor Form vor Arbeitsstand; jede Prüfung vor den Settings."""
+    (runner.PROJECT_ROOT / ".env").write_text("ANTHROPIC_API_KEY=abc\n", encoding="utf-8")
+    monkeypatch.setattr(runner, "GIT_RUNNER", lambda args, cwd, env: (0, " M x\n"))
+    base = {"SCOUT_EVAL_LIVE": "1"}
+    seen: list[str] = []
+    for env in ({**base, "https_proxy": VALUE, "ANTHROPIC_API_KEY": "kurz"}, {**base, "ANTHROPIC_API_KEY": "kurz"}, base):
+        live = Live(tmp_path, env=env)
+        assert live.run() == 2
+        seen.append(capsys.readouterr().err.strip())
+        assert live.settings_calls == 0
+    assert seen == [UNSAFE_TEXT.format(names="https_proxy"), runner.DOTENV_KEY_TEXT, runner.DOTENV_KEY_TEXT]
+    (runner.PROJECT_ROOT / ".env").unlink()
+    seen.clear()
+    for env in (base, {**base, "ANTHROPIC_API_KEY": "kurz"}, {**base, "ANTHROPIC_API_KEY": FAKE_KEY}):
+        assert Live(tmp_path, env=env).run() == 2
+        seen.append(capsys.readouterr().err.strip())
+    assert seen == [runner.NO_KEY_TEXT, KEY_FORM_TEXT, runner.DIRTY_TREE_TEXT]
+
+
+# --- Runde 2 (Review): Projektwurzel, zwei Key-Quellen, Key des Umgebung im Scan, ls-files ---------------------------------------
+
+
+def test_a_root_without_pyproject_refuses_first_after_the_two_conditions(tmp_path: Path, capsys, sdk_never_built) -> None:
+    """N6: Zeigt `PROJECT_ROOT` nicht auf das Projekt (z. B. site-packages), gibt es keinen Live-Lauf; erste Prüfung nach 1 und 2."""
+    (runner.PROJECT_ROOT / "pyproject.toml").unlink()
+    live = Live(tmp_path, env={"SCOUT_EVAL_LIVE": "1", "https_proxy": VALUE})  # auch unsichere Umgebung und fehlender Key stehen später
+    _refused_early(live, capsys, runner.NOT_A_PROJECT_TEXT)
+    assert sdk_never_built == []
+
+
+def test_a_settings_key_that_differs_from_the_shell_key_refuses_with_a_fixed_text(tmp_path: Path, capsys, sdk_never_built) -> None:
+    """N2: Zwei Quellen mit verschiedenem Key (z. B. ein kleingeschriebenes `anthropic_api_key` in der Umgebung) sind unklar."""
+    other = "sk-ant-SETTINGS-0123456789abcdef"
+    live = Live(tmp_path, settings=_settings(tmp_path, anthropic_api_key=other))
+    assert live.run() == 2
+    captured = capsys.readouterr()
+    assert captured.err.strip() == runner.KEY_SOURCES_DIFFER_TEXT and captured.out == ""
+    assert other not in captured.err and FAKE_KEY not in captured.err
+    assert live.factory_calls == [] and live.input_calls == 0 and not live.out.exists() and sdk_never_built == []
+
+
+def test_the_key_of_the_environment_is_scanned_for_even_if_the_settings_carry_none(tmp_path: Path, capsys) -> None:
+    """N2: Der Scan sucht auch den Key aus der Umgebung; die Fabrik schreibt ihn in eine Datei unter out/ -> Exit 6."""
+    env_key = "sk-ant-ENVONLY-0123456789abcdef"
+    live = Live(tmp_path, env={"SCOUT_EVAL_LIVE": "1", "ANTHROPIC_API_KEY": env_key}, settings=_settings(tmp_path, anthropic_api_key=None))
+
+    def leaking(scenario, run):
+        live.out.mkdir(parents=True, exist_ok=True)
+        (live.out / "leck.txt").write_text(f"Key {env_key}\n", encoding="utf-8")
+        return runner.dry_client(scenario, run)
+
+    live.factory = leaking
+    assert live.run() == 6
+    err = capsys.readouterr().err
+    assert "leck.txt" in err and env_key not in err
+
+
+@pytest.mark.parametrize("how", ["skip_worktree", "assume_unchanged"])
+def test_hidden_changes_make_the_work_tree_unclean(tmp_path: Path, capsys, monkeypatch, sdk_never_built, how: str) -> None:
+    """N5: `git ls-files -v` zeigt `S` (skip-worktree) und Kleinbuchstaben (assume-unchanged); beides gilt als unsauber."""
+    tag = {"skip_worktree": "S", "assume_unchanged": "h"}[how]
+    monkeypatch.setattr(runner, "GIT_RUNNER", lambda args, cwd, env: (0, f"{tag} src/x.py\n") if args[1] == "ls-files" else (0, ""))
+    _refused_early(Live(tmp_path), capsys, runner.DIRTY_TREE_TEXT)
+    assert sdk_never_built == []

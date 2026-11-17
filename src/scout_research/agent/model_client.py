@@ -18,6 +18,7 @@ from __future__ import annotations
 import copy
 import json
 import re
+import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
@@ -433,13 +434,51 @@ class AnthropicAdapter:
         )
 
 
-def make_sdk_client(api_key: str):  # pragma: no cover — erst im Live-Lauf (Schritt 9)
-    """Baut den SDK-Client. **Ungeprüft** und in Schritt 7 nie aufgerufen: `anthropic` ist optional und der
-    Schlüssel bleibt leer. `max_retries=2` und der Stillstands-Timeout folgen 12.14.5."""
-    import anthropic
+def _socket_options(socket: Any) -> list[tuple[int, int, int | bool]]:
+    """Keepalive-Optionen wie im SDK (`_DefaultHttpxClient`), damit der eigene Transport sich gleich verhält."""
+    options: list[tuple[int, int, int | bool]] = [(socket.SOL_SOCKET, socket.SO_KEEPALIVE, True)]
+    interval = getattr(socket, "TCP_KEEPINTVL", None)
+    if interval is not None:
+        options.append((socket.IPPROTO_TCP, interval, 60))
+    elif sys.platform == "darwin":
+        options.append((socket.IPPROTO_TCP, getattr(socket, "TCP_KEEPALIVE", 0x10), 60))
+    for name, value in (("TCP_KEEPCNT", 5), ("TCP_KEEPIDLE", 60)):
+        number = getattr(socket, name, None)
+        if number is not None:
+            options.append((socket.IPPROTO_TCP, number, value))
+    return options
 
+
+API_BASE_URL = "https://api.anthropic.com"
+"""Das feste Ziel des Clients (L-13): kein `ANTHROPIC_BASE_URL` aus der Umgebung."""
+
+
+def make_sdk_client(api_key: str):
+    """Baut den SDK-Client mit festem Ziel. `anthropic` ist optional und wird erst hier importiert. `max_retries=2` und der
+    Stillstands-Timeout folgen 12.14.5.
+
+    `base_url` ist fest (`API_BASE_URL`). Der HTTP-Client vertraut der Umgebung nicht (`trust_env=False`): weder Proxy-Variablen
+    noch die Proxy-Einstellung von macOS, `.netrc` oder CA-Variablen wirken (L-13, L-14). `open_telemetry=False` schaltet die
+    Telemetrie des SDKs aus (1.17.0 kennt den Parameter). Der Timeout steht am Client (je Anfrage) und am HTTP-Client.
+
+    Das SDK hängt Proxy-Transporte aus `get_environment_proxies()` (urllib.getproxies, unter macOS auch die Systemeinstellungen) an,
+    solange kein eigener `transport` übergeben ist, auch bei `trust_env=False` (H1). Darum bekommt der HTTP-Client einen eigenen
+    Transport ohne Proxy (`trust_env=False`, Keepalive wie im SDK). `follow_redirects=False`: bei einem Hostwechsel ginge sonst der
+    Key mit (N3)."""
+    import socket
+
+    import anthropic
+    import httpx2
+
+    timeout = anthropic.Timeout(connect=10.0, read=60.0, write=30.0, pool=10.0)
     return anthropic.Anthropic(
         api_key=api_key,
+        base_url=API_BASE_URL,
         max_retries=2,
-        timeout=anthropic.Timeout(connect=10.0, read=60.0, write=30.0, pool=10.0),
+        timeout=timeout,
+        open_telemetry=False,
+        http_client=anthropic.DefaultHttpxClient(
+            trust_env=False, timeout=timeout, follow_redirects=False,
+            transport=httpx2.HTTPTransport(trust_env=False, socket_options=_socket_options(socket)),
+        ),
     )

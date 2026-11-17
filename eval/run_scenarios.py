@@ -7,9 +7,11 @@ kein Messergebnis.
 
 `--live` (TA-16b) läuft nur, wenn alle drei Bedingungen gelten, in dieser Reihenfolge und bevor ein Client gebaut oder `anthropic`
 importiert wird: `SCOUT_EVAL_LIVE=1`, stdin ist ein Terminal, und der Nutzer gibt nach der Vorschau (Läufe, Modell, Deckel,
-bereits gebuchte Tageskosten) exakt `LIVE <Gesamtläufe>` ein. Sonst fester Text `LIVE_NOT_ALLOWED`, Exit 2, keine Ausgabe. Die
-Settings werden erst nach den ersten beiden Bedingungen gelesen (die Vorschau braucht Deckel und Kostenbuch); den Schlüssel
-bekommt nur die Standard-Fabrik, erst nach der Eingabe. Im Live-Modus gilt Schutz 12.10: Logging mit Schwärzung vor dem ersten
+bereits gebuchte Tageskosten) exakt `LIVE <Gesamtläufe>` ein. Sonst fester Text `LIVE_NOT_ALLOWED`, Exit 2, keine Ausgabe. Danach
+(TA-1, 9b-1a), ebenfalls vor Settings, Client und Vorschau: keine unsichere Umgebung (`ANTHROPIC_*` außer den Settings-Namen,
+Proxy-, CA- und `OTEL_*`-Variablen), kein Key in der .env der Projektwurzel, ein Key in der Shell-Umgebung (nur dort) mit gültiger
+Form, sauberer Arbeitsstand (`live_guard`); jede Verfehlung: fester Text ohne Wert, Exit 2. Die Settings werden erst danach
+gelesen (die Vorschau braucht Deckel und Kostenbuch); den Schlüssel bekommt nur die Standard-Fabrik, erst nach der Eingabe. Im Live-Modus gilt Schutz 12.10: Logging mit Schwärzung vor dem ersten
 Lauf, Scan des ganzen Ausgabeordners nach dem Satz (`scout_research.live_guard`); auch der Trockenlauf scannt, mit den Secrets
 der Testwelt.
 
@@ -49,8 +51,9 @@ from scout_research.agent.model_client import AnthropicAdapter, ModelClient, Mod
 from scout_research.agent.spend import SpendBudget
 from scout_research.agent.trace import current_git_commit
 from scout_research.cli import LIVE_NOT_ALLOWED, make_budget
-from scout_research.config import get_settings, secret_value
-from scout_research.live_guard import scan_findings, secrets_of, setup_logging, teardown_logging
+from scout_research.config import PROJECT_ROOT, get_settings, secret_value
+from scout_research.live_guard import (GitRunner, dotenv_has_key, git_status_clean, key_form_ok, scan_findings, secrets_of,
+                                       setup_logging, teardown_logging, unsafe_env_names)
 from scout_research.tools.sanitize import Redactor
 
 MIN_RUNS = 3
@@ -62,7 +65,16 @@ DRY_BANNER = "TROCKENLAUF – kein Messergebnis"
 MODES = ("dry", "live")
 LIVE_ENV = "SCOUT_EVAL_LIVE"
 LIVE_BANNER = "LIVE – echtes Modell, Kosten angefallen"
-NO_KEY_TEXT = "Live-Modus: ANTHROPIC_API_KEY fehlt in den Settings."
+KEY_ENV = "ANTHROPIC_API_KEY"
+NO_KEY_TEXT = "Live-Modus: ANTHROPIC_API_KEY fehlt in der Shell-Umgebung (der Key gilt nur aus der Shell-Umgebung)."
+UNSAFE_ENV_TEXT = "Live-Modus: unsichere Umgebungsvariablen gesetzt: {names}. Bitte in dieser Shell entfernen (unset)."
+DOTENV_KEY_TEXT = "Live-Modus: In der .env der Projektwurzel steht ein ANTHROPIC_API_KEY oder sie ist nicht prüfbar. Eintrag entfernen; der Key gilt nur aus der Shell-Umgebung."
+KEY_FORM_TEXT = "Live-Modus: ANTHROPIC_API_KEY hat keine gültige Form (Länge oder Zeichen)."
+NOT_A_PROJECT_TEXT = "Live-Modus: Die Projektwurzel ist nicht auffindbar (pyproject.toml fehlt); nur aus dem Checkout, editierbar installiert."
+KEY_SOURCES_DIFFER_TEXT = "Live-Modus: Settings und Shell-Umgebung liefern verschiedene ANTHROPIC_API_KEY-Werte; Quelle unklar."
+DIRTY_TREE_TEXT = "Live-Modus: Der Arbeitsstand ist nicht sauber oder nicht prüfbar (git status). Erst committen oder aufräumen."
+GIT_RUNNER: GitRunner | None = None
+"""Ersatz für den git-Aufruf des Arbeitsstands (nur Tests); `None` ruft das echte git in `PROJECT_ROOT`."""
 NO_SETTINGS_TEXT = "Live-Modus: Die Settings sind nicht lesbar (siehe .env)."
 LEDGER_UNREADABLE_TEXT = "Live-Modus: Das Kostenbuch ist nicht lesbar; ohne Tagessumme kein Live-Lauf."
 SECRET_FOUND_TEXT = "Secret in der Ausgabe gefunden (Wert nicht angezeigt). Betroffene Dateien: {files}. Ausgabe nicht weitergeben."
@@ -466,6 +478,27 @@ def _default_live_factory(api_key: str) -> ClientFactory:
     return lambda scenario, run: AnthropicAdapter(make_sdk_client(api_key))
 
 
+def _live_environment_refusal(env: Mapping[str, str]) -> str | None:
+    """Die Schutzprüfungen vor dem Live-Lauf in fester Reihenfolge (TA-1, erst Projektwurzel (`pyproject.toml`), L-02, L-13, L-14, L-17, L-53): unsichere Umgebung, Key in der
+    .env der Projektwurzel (oder .env nicht prüfbar), Key in `env` fehlt, Key hat keine gültige Form, Arbeitsstand nicht sauber. Gibt
+    den festen Text der ersten Verfehlung zurück, sonst `None`. Der Text nennt Namen, nie Werte."""
+    if not (PROJECT_ROOT / "pyproject.toml").is_file():  # N6: sonst wäre die Wurzel (und damit .env und git) nicht das Projekt
+        return NOT_A_PROJECT_TEXT
+    names = unsafe_env_names(env)
+    if names:
+        return UNSAFE_ENV_TEXT.format(names=", ".join(names))
+    if dotenv_has_key(PROJECT_ROOT / ".env") is not False:  # Key vorhanden oder nicht prüfbar (fail closed)
+        return DOTENV_KEY_TEXT
+    key = env.get(KEY_ENV)
+    if not key:
+        return NO_KEY_TEXT
+    if not key_form_ok(key):
+        return KEY_FORM_TEXT
+    if not git_status_clean(PROJECT_ROOT, GIT_RUNNER):
+        return DIRTY_TREE_TEXT
+    return None
+
+
 def _confirm_live(args: argparse.Namespace, scenarios: list[Scenario], settings: Any, config: LoopConfig, budget: SpendBudget,
                   input_fn: Callable[[str], str]) -> bool:
     """Vorschau und Bestätigung (Bedingung 3). Jede andere Eingabe als `LIVE <Gesamtläufe>`, EOF und Strg+C: Abbruch."""
@@ -495,6 +528,10 @@ def main(argv: list[str] | None = None, *, test_client_factory: ClientFactory | 
     if args.live:  # Bedingungen 1 und 2, bevor irgendetwas gelesen oder gebaut wird (Settings, Client, SDK)
         if (os.environ if env is None else env).get(LIVE_ENV) != "1" or not (isatty or _stdin_isatty)():
             print(LIVE_NOT_ALLOWED, file=sys.stderr)
+            return EXIT_USAGE
+        refusal = _live_environment_refusal(os.environ if env is None else env)  # vor Settings, Client, Vorschau (TA-1)
+        if refusal is not None:
+            print(refusal, file=sys.stderr)
             return EXIT_USAGE
     if args.runs < MIN_RUNS:
         print(f"Mindestens {MIN_RUNS} Läufe je Szenario (Plan 12.12, Stichprobe).", file=sys.stderr)
@@ -527,9 +564,10 @@ def main(argv: list[str] | None = None, *, test_client_factory: ClientFactory | 
         except Exception:  # noqa: BLE001 — fester Text, nie `str(exc)` (Validierungsfehler können Werte enthalten)
             print(NO_SETTINGS_TEXT, file=sys.stderr)
             return EXIT_USAGE
-        api_key = secret_value(settings.anthropic_api_key)
-        if not api_key:
-            print(NO_KEY_TEXT, file=sys.stderr)
+        api_key = (os.environ if env is None else env)[KEY_ENV]  # der Key nur aus der Shell-Umgebung, nie aus Settings oder .env
+        settings_key = secret_value(settings.anthropic_api_key)
+        if settings_key is not None and settings_key != api_key:  # zwei Quellen, zwei Werte: unklar (N2)
+            print(KEY_SOURCES_DIFFER_TEXT, file=sys.stderr)
             return EXIT_USAGE
         config = LoopConfig.from_settings(settings)  # eine Quelle für Vorschau, Loop, Bericht, Trace-Kopf und Request
         try:
@@ -546,7 +584,7 @@ def main(argv: list[str] | None = None, *, test_client_factory: ClientFactory | 
         if not _confirm_live(args, chosen, settings, config, budget, input_fn or input):
             print(LIVE_NOT_ALLOWED, file=sys.stderr)
             return EXIT_USAGE
-        mode, secrets = "live", secrets_of(settings)
+        mode, secrets = "live", list(dict.fromkeys([*secrets_of(settings), api_key]))
         run_kwargs = {"client_factory": live_client_factory or _default_live_factory(api_key),
                       "budget_factory": budget_factory, "loop_config": config, "budget_hook": budget_injected}
         setup_logging(Redactor(secrets), log_path=out / "run.log", env=env)

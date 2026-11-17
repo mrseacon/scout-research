@@ -176,7 +176,9 @@ def test_knob_defaults_equal_the_settings_defaults() -> None:
         assert getattr(knobs, field) == Settings.model_fields[field].default
 
 
-def test_dotenv_is_read_without_edgar_email_and_other_fields_are_never_printed(tmp_path, capsys) -> None:
+def test_dotenv_is_read_without_edgar_email_and_other_fields_are_never_printed(tmp_path, capsys, monkeypatch) -> None:
+    # Vorbedingung seit TA-1 (N7): die .env kommt aus `PROJECT_ROOT`; dieser Test liest die seines Arbeitsordners (Setup, keine Zusicherung geändert)
+    monkeypatch.setitem(estimate_cost.Knobs.model_config, "env_file", Path(".env").resolve())
     Path(".env").write_text("BUDGET_DAY_USD=2\nFINNHUB_API_KEY=geheim-wert\nANTHROPIC_MAX_TOKENS=1000\n")
     _, out, err = _run(capsys, "--prices", str(_prices_file(tmp_path)), *ASSUME)
     assert "je Tag höchstens 2.0000 USD" in out

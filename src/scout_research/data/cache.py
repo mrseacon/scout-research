@@ -14,10 +14,12 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from scout_research.config import PROJECT_ROOT
+
 
 class SqliteCache:
     def __init__(
-        self, db_path: str | Path = "scout_research_cache.sqlite", clock: Callable[[], float] = time.time
+        self, db_path: str | Path = PROJECT_ROOT / "scout_research_cache.sqlite", clock: Callable[[], float] = time.time
     ) -> None:
         self._clock = clock
         self._conn = sqlite3.connect(db_path)

@@ -25,7 +25,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from scout_research.agent.budgets import PRICES, LoopConfig  # noqa: E402
 from scout_research.agent.trace import validate_trace_file  # noqa: E402
-from scout_research.config import Settings  # noqa: E402
+from scout_research.config import PROJECT_ROOT, Settings  # noqa: E402
 
 PRICE_FIELDS = ("input", "output", "cache_read", "cache_write")
 ENTRY_KEYS = frozenset(("source", "checked", *PRICE_FIELDS))
@@ -41,7 +41,7 @@ class Knobs(BaseSettings):
     """Die Felder aus `Settings`, die das Skript braucht (Modell, `max_tokens`, Deckel). Gleiche Quellen (Umgebung,
     `.env`), gleiche Defaults (aus `Settings.model_fields`), aber ohne `EDGAR_CONTACT_EMAIL` zu verlangen."""
 
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(env_file=PROJECT_ROOT / ".env", env_file_encoding="utf-8", extra="ignore")
 
     anthropic_model: str = Settings.model_fields["anthropic_model"].default
     anthropic_max_tokens: int = Settings.model_fields["anthropic_max_tokens"].default
