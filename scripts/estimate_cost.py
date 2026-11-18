@@ -24,6 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
 from scout_research.agent.budgets import PRICES, LoopConfig  # noqa: E402
+from scout_research.agent.spend import MAX_DAY_USD, MAX_RUN_USD  # noqa: E402
 from scout_research.agent.trace import validate_trace_file  # noqa: E402
 from scout_research.config import PROJECT_ROOT, Settings  # noqa: E402
 
@@ -64,9 +65,12 @@ class Knobs(BaseSettings):
 
     @field_validator("budget_run_usd", "budget_day_usd")
     @classmethod
-    def _positive(cls, value: float) -> float:
+    def _positive(cls, value: float, info) -> float:
         if not (value > 0 and math.isfinite(value)):
             raise ValueError("endlich und größer als 0")
+        cap = MAX_RUN_USD if info.field_name == "budget_run_usd" else MAX_DAY_USD  # wie `Settings`: Höchstwerte gelten auch hier (L-20)
+        if value > cap:
+            raise ValueError("über dem festen Höchstwert")
         return value
 
 

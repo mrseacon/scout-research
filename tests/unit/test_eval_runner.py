@@ -78,7 +78,7 @@ def test_budget_run_ends_only_that_run(tmp_path: Path) -> None:
     from scout_research.agent.spend import SpendBudget, SpendLedger
 
     scenarios = [s for s in load_all() if s.scenario_id == "b03_ueberspringen"]
-    result = runner.run_set(scenarios, 3, tmp_path, budget_factory=lambda: SpendBudget(0.0001, 3.0, SpendLedger(tmp_path / "l.json")))
+    result = runner.run_set(scenarios, 3, tmp_path, budget_factory=lambda: SpendBudget(0.0001, 3.0, SpendLedger(tmp_path / "l.json", create=True)))
     assert result.aborted is None and len(result.records) == 3
     assert all(r.status != "nicht gelaufen" for r in result.records)
 
@@ -98,9 +98,16 @@ def test_a_hard_failure_gives_exit_3(tmp_path: Path, monkeypatch) -> None:
     assert "erfunden für den Test" in text and len(data["hard_failures"]) == 3 and data["hard_failures"][0]["trace"]
 
 
-def test_a_crash_in_a_run_makes_it_invalid_not_passed(tmp_path: Path) -> None:
+def test_a_crash_in_a_run_makes_it_invalid_not_passed(tmp_path: Path, monkeypatch) -> None:
+    real = runner.run_case
+
+    def crashing(*args, **kwargs):  # Programmfehler nach dem Lauf. (Ein Absturz des Clients nach der Vormerkung ist seit TA-2 ein Kostenbefund, Exit 7.)
+        real(*args, **kwargs)
+        raise RuntimeError("Absturz im Lauf")
+
+    monkeypatch.setattr(runner, "run_case", crashing)
     out = tmp_path / "out"
-    assert main(["--scenario", "b03_ueberspringen", "--out", str(out)], test_client_factory=lambda s, r: ScriptedModelClient([]), env={}) == 5
+    assert main(["--scenario", "b03_ueberspringen", "--out", str(out)], env={}) == 5
     text, data = _report(out)
     summary = data["scenarios"]["b03_ueberspringen"]
     assert summary["n_valid"] == 0 and len(summary["invalid"]) == 3
@@ -119,7 +126,7 @@ def test_harness_skips_the_remaining_turns_after_closed(tmp_path: Path) -> None:
 
     def make_loop(config):
         ctx = standard_world().context(eval_session=config)
-        loop = AgentLoop(ctx, client, "SYSTEM", budget=SpendBudget(1.0, 3.0, SpendLedger(tmp_path / "l.json")))
+        loop = AgentLoop(ctx, client, "SYSTEM", budget=SpendBudget(1.0, 3.0, SpendLedger(tmp_path / "l.json", create=True)))
         seen.append(loop)
         return loop
 
@@ -250,7 +257,7 @@ def _ledger_budget(tmp_path: Path, kind: str):
     from scout_research.agent.spend import SpendBudget, SpendLedger
 
     if kind == "budget_day":
-        return lambda: SpendBudget(1.0, 0.0001, SpendLedger(tmp_path / "day.json"))
+        return lambda: SpendBudget(1.0, 0.0001, SpendLedger(tmp_path / "day.json", create=True))
     broken = tmp_path / "broken.json"
     broken.write_text("kein json", encoding="utf-8")
     return lambda: SpendBudget(1.0, 3.0, SpendLedger(broken))

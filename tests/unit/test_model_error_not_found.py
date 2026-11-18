@@ -87,7 +87,7 @@ def test_ta13_not_found_closes_the_session_with_the_fixed_text_and_calls_the_mod
 def test_ta13_not_found_is_booked_like_any_failed_call_with_usage(tmp_path: Path) -> None:
     from tests.unit.test_spend_budget import _budget
 
-    budget = _budget(tmp_path, run=10.0, day=30.0, clock=_Day())
+    budget = _budget(tmp_path, run=1.0, day=3.0, clock=_Day())
     run = _run([ModelCallError("not_found", "NotFoundError", 404, usage=_USAGE, usage_estimated=True)], budget=budget)
     result = run.say("Frage")
     cost = cost_usd(_USAGE, LoopConfig().price)
@@ -168,7 +168,7 @@ def test_ta13_the_trace_schema_knows_the_new_kinds_and_closing_reason() -> None:
         validate_loop_event({**end, "closing": "erfunden"})
     error = {"event": "model_error", "kind": "unprocessable", "error_class": None, "status_code": 422,
              "request_id": None, "input_tokens": None, "output_tokens": None, "cache_read_input_tokens": None,
-             "cache_creation_input_tokens": None, "cost_usd": 0.0, "usage_estimated": False, "session_cost_usd": 0.0}
+             "cache_creation_input_tokens": None, "cost_usd": 0.0, "charged_usd": 0.0, "usage_estimated": False, "session_cost_usd": 0.0}
     validate_loop_event(error)
     validate_loop_event({**error, "kind": "not_found"})
     with pytest.raises(TraceSchemaError):
@@ -201,7 +201,7 @@ def test_ta13_not_found_overrides_an_earlier_budget_closing_and_still_books_the_
     from tests.unit.test_spend_budget import _budget
 
     cost = cost_usd(_USAGE, LoopConfig().price)
-    budget = _budget(tmp_path, run=cost / 2, day=30.0, clock=_Day())
+    budget = _budget(tmp_path, run=cost / 2, day=3.0, clock=_Day())
     run = _run([ModelCallError("not_found", "NotFoundError", 404, usage=_USAGE, usage_estimated=True)], budget=budget)
     result = run.say("Frage")
     assert any(e["event"] == "budget_stop" and e["reason"] == "budget_run" for e in run.loop.events)
@@ -216,7 +216,7 @@ def test_ta13_not_found_overrides_an_earlier_budget_closing_and_still_books_the_
 def test_ta13_unprocessable_with_usage_is_booked_in_the_budget_and_the_ledger(tmp_path: Path) -> None:
     from tests.unit.test_spend_budget import _budget
 
-    budget = _budget(tmp_path, run=10.0, day=30.0, clock=_Day())
+    budget = _budget(tmp_path, run=1.0, day=3.0, clock=_Day())
     run = _run([ModelCallError("unprocessable", "UnprocessableEntityError", 422, usage=_USAGE, usage_estimated=True)],
                budget=budget)
     run.say("Frage")
@@ -275,7 +275,7 @@ def test_ta13_not_found_in_the_correction_round_closes() -> None:
 def test_ta13_the_trace_schema_rejects_an_unknown_model_error_kind() -> None:
     event = {"event": "model_error", "kind": "not_found", "error_class": "NotFoundError", "status_code": 404,
              "request_id": None, "input_tokens": None, "output_tokens": None, "cache_read_input_tokens": None,
-             "cache_creation_input_tokens": None, "cost_usd": 0.0, "usage_estimated": False, "session_cost_usd": 0.0}
+             "cache_creation_input_tokens": None, "cost_usd": 0.0, "charged_usd": 0.0, "usage_estimated": False, "session_cost_usd": 0.0}
     for kind in ("not_found", "unprocessable", "bad_request", "auth", "unavailable", "stalled", "deadline",
                  "unexpected", "interrupted"):
         validate_loop_event({**event, "kind": kind})

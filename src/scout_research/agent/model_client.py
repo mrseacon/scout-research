@@ -409,8 +409,8 @@ class AnthropicAdapter:
         try:
             with self._sdk.messages.stream(**build_api_kwargs(request)) as stream:
                 for event in stream:
+                    tally.feed(event)  # zuerst zählen, dann die Frist prüfen: kommt `message_start` erst nach 60 s, ist seine Nutzung bekannt (L-27)
                     watch.tick()
-                    tally.feed(event)
                     on_event(str(getattr(event, "type", "event")))
                 final = stream.get_final_message()
                 watch.tick()

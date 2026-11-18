@@ -388,8 +388,10 @@ class AgentLoop:
         lang = self.config.language
         request = self._request(blocks, facts, tool_choice)
         upper_tokens = self._upper_input_tokens(request)
-        if self._budget is not None:  # Vorprüfung im schlechtesten Fall: bei erreichter Grenze gar kein Aufruf (O-24)
-            reason = self._budget.exhausted(self._upper_usd(request, upper_tokens))
+        upper_usd = self._upper_usd(request, upper_tokens)
+        token: str | None = None
+        if self._budget is not None:  # Vorprüfung im schlechtesten Fall und Vormerkung im Buch: bei erreichter Grenze kein Aufruf (O-24, L-22)
+            reason, token = self._budget.reserve(upper_usd)
             if reason is not None:
                 self._budget_stop(reason)
                 return self._finish(turn, "closed", reason, [])
@@ -403,6 +405,8 @@ class AgentLoop:
             # wie nach einem Erfolg geprüft (M2, 12.8)
             usage = exc.usage
             call_cost = cost_usd(usage, self.config.price) if usage is not None else 0.0
+            # gebucht wird bei bekannter Nutzung der Istwert, sonst die Obergrenze, nie null (L-23); ohne Budget gibt es nichts zu buchen
+            charged = call_cost if usage is not None or self._budget is None else upper_usd
             self.session_cost += call_cost
             self.events.append({"event": "model_error", "kind": exc.kind, "error_class": exc.error_class,
                                 "status_code": exc.status_code, "request_id": exc.request_id,
@@ -410,11 +414,11 @@ class AgentLoop:
                                 "output_tokens": usage.output_tokens if usage else None,
                                 "cache_read_input_tokens": usage.cache_read_input_tokens if usage else None,
                                 "cache_creation_input_tokens": usage.cache_creation_input_tokens if usage else None,
-                                "cost_usd": call_cost, "usage_estimated": exc.usage_estimated,
+                                "cost_usd": call_cost, "charged_usd": charged, "usage_estimated": exc.usage_estimated,
                                 "session_cost_usd": self.session_cost})
             try:  # nach dem Ereignis; Grenzen gelten auch, wenn Strg+C das Buchen unterbricht (fail closed)
                 if self._budget is not None:
-                    self._budget.charge(call_cost)
+                    self._budget.settle(token, call_cost if usage is not None else None)
             finally:
                 if usage is not None:
                     self._check_limits(turn, usage)
@@ -447,12 +451,13 @@ class AgentLoop:
                             "input_tokens": response.usage.input_tokens, "output_tokens": response.usage.output_tokens,
                             "cache_read_input_tokens": response.usage.cache_read_input_tokens,
                             "cache_creation_input_tokens": response.usage.cache_creation_input_tokens,
-                            "cost_usd": call_cost, "session_cost_usd": self.session_cost, "tool_choice": tool_choice["type"],
+                            "cost_usd": call_cost, "charged_usd": call_cost, "session_cost_usd": self.session_cost,
+                            "tool_choice": tool_choice["type"],
                             "messages": len(request.messages), "latency_s": self._clock() - started,
                             "upper_input_tokens": upper_tokens})
         try:  # nach dem Ereignis; Grenzen gelten auch, wenn Strg+C das Buchen unterbricht (fail closed)
             if self._budget is not None:
-                self._budget.charge(call_cost)
+                self._budget.settle(token, call_cost)
         finally:
             self._check_limits(turn, response.usage)
             self._check_budget()

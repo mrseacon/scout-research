@@ -352,7 +352,7 @@ def test_the_eval_runner_gives_the_sdk_factory_a_str_from_the_environment(tmp_pa
     monkeypatch.setattr(runner, "make_sdk_client", lambda key: built.append(key) or "sdk")
     monkeypatch.setattr(runner, "AnthropicAdapter", lambda sdk: ScriptedModelClient([]))
     settings = _settings(runs_dir=tmp_path / "runs")
-    budget = SpendBudget(1.0, 3.0, SpendLedger(tmp_path / "ledger.json"))
+    budget = SpendBudget(1.0, 3.0, SpendLedger(tmp_path / "ledger.json", create=True))
     main([*SCENARIO, "--live", "--out", str(tmp_path / "out")], budget_factory=lambda: budget, env={"SCOUT_EVAL_LIVE": "1", "ANTHROPIC_API_KEY": FAKE_KEY},
          isatty=lambda: True, input_fn=lambda prompt: "LIVE 3", settings_loader=lambda: settings)
     assert built and all(type(key) is str and key == FAKE_KEY for key in built)

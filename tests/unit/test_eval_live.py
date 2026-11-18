@@ -12,7 +12,8 @@ import pytest
 
 import eval.run_scenarios as runner
 from eval.run_scenarios import main
-from scout_research.agent.model_client import ScriptedModelClient
+from scout_research.agent.budgets import Usage
+from scout_research.agent.model_client import ModelResponse, ScriptedModelClient
 from scout_research.agent.spend import SpendBudget, SpendLedger
 from scout_research.cli import LIVE_NOT_ALLOWED
 
@@ -39,6 +40,8 @@ def _clean_project(tmp_path: Path, monkeypatch):
 
 SCENARIO = ["--scenario", "b03_ueberspringen"]
 FAKE_KEY = "sk-ant-FAKE-0123456789abcdef"
+_DRY_STEPS = [ModelResponse([{"type": "text", "text": "x"}], "end_turn", Usage(1000, 50), f"req_{i}") for i in range(20)]
+"""Antworten für die Attrappen-Adapter: Ein leeres Skript würfe nach der Vormerkung, und das ist seit TA-2 ein Kostenbefund (Abbruch)."""
 FAKE_FINNHUB = "FAKE-FINNHUB-live-0123456789"
 FAKE_MAIL = "live.tester@example.invalid"
 
@@ -85,7 +88,7 @@ class Live:
         return self.settings
 
     def run(self, extra: list[str] | None = None) -> int:
-        budget = SpendBudget(1.0, 3.0, SpendLedger(self.tmp_path / "ledger.json"))
+        budget = SpendBudget(1.0, 3.0, SpendLedger(self.tmp_path / "ledger.json", create=True))
         return main([*SCENARIO, "--live", "--out", str(self.out), *(extra or [])], live_client_factory=self.factory,
                     budget_factory=lambda: budget, env=self.env, isatty=self._isatty, input_fn=self._input,
                     settings_loader=self._settings_loader)
@@ -140,12 +143,12 @@ def test_the_default_factory_is_built_only_after_the_gate_and_gets_the_key(tmp_p
     built: list[str] = []
 
     def fake_adapter(sdk):
-        return ScriptedModelClient([])
+        return ScriptedModelClient(list(_DRY_STEPS))
 
     monkeypatch.setattr(runner, "make_sdk_client", lambda key: built.append(key) or "sdk")
     monkeypatch.setattr(runner, "AnthropicAdapter", fake_adapter)
     live = Live(tmp_path, answer="nein")
-    budget = SpendBudget(1.0, 3.0, SpendLedger(tmp_path / "l.json"))
+    budget = SpendBudget(1.0, 3.0, SpendLedger(tmp_path / "l.json", create=True))
     kwargs = dict(budget_factory=lambda: budget, env=live.env, isatty=live._isatty, input_fn=live._input,
                   settings_loader=live._settings_loader)
     assert main([*SCENARIO, "--live", "--out", str(live.out)], **kwargs) == 2 and built == []
@@ -318,13 +321,16 @@ def test_the_scan_also_runs_when_the_run_raises_and_a_leak_gives_exit_6(tmp_path
     assert real is not None
 
 
-def test_live_without_an_injected_budget_books_into_the_day_ledger_of_the_settings(tmp_path: Path, capsys) -> None:
+def test_live_without_an_injected_budget_books_into_the_day_ledger_at_the_fixed_place(tmp_path: Path, capsys) -> None:
+    from scout_research.agent import spend
+
+    ledger = spend.create_book(spend.ledger_dir() / spend.LEDGER_FILE_NAME)  # ausdrücklich angelegt (L-21); je Test umgeleitet
     live = Live(tmp_path)
     kwargs = dict(live_client_factory=live.factory, env=live.env, isatty=live._isatty, input_fn=live._input,
                   settings_loader=live._settings_loader)
     assert main([*SCENARIO, "--live", "--out", str(live.out)], **kwargs) == 0
-    ledger = live.settings.runs_dir / "spend_ledger.json"
-    assert ledger.exists() and sum(json.loads(ledger.read_text(encoding="utf-8")).values()) > 0
+    assert ledger.exists() and sum(json.loads(ledger.read_text(encoding="utf-8"))["days"].values()) > 0
+    assert not (live.settings.runs_dir / "spend_ledger.json").exists()  # nicht unter runs_dir
     assert not (live.out / "ledger").exists()
     assert "Test-Hook (Budget)" not in (live.out / "report.md").read_text(encoding="utf-8")
 
@@ -476,7 +482,7 @@ def test_every_main_call_in_the_runner_tests_passes_env() -> None:
 def test_an_abbreviated_option_is_a_usage_error_and_never_the_live_option(tmp_path: Path, capsys, abbreviation: str) -> None:
     """TA-20.4 (E-05): argparse würde `--liv` sonst als die Live-Option annehmen, und der Hook erkennt nur den vollen Namen."""
     live = Live(tmp_path)  # volle Freigabe: Würde die Abkürzung angenommen, liefe der Lauf bis zum Client
-    budget = SpendBudget(1.0, 3.0, SpendLedger(tmp_path / "ledger.json"))
+    budget = SpendBudget(1.0, 3.0, SpendLedger(tmp_path / "ledger.json", create=True))
     code = main([*SCENARIO, abbreviation, "--out", str(live.out)], live_client_factory=live.factory, budget_factory=lambda: budget,
                 env=live.env, isatty=live._isatty, input_fn=live._input, settings_loader=live._settings_loader)
     assert code == 2
@@ -579,10 +585,10 @@ def test_the_key_comes_only_from_the_shell_environment_not_from_the_settings(tmp
 def test_the_sdk_client_gets_the_key_of_the_environment_not_the_one_of_the_settings(tmp_path: Path, monkeypatch, capsys) -> None:
     built: list[str] = []
     monkeypatch.setattr(runner, "make_sdk_client", lambda key: built.append(key) or "sdk")
-    monkeypatch.setattr(runner, "AnthropicAdapter", lambda sdk: ScriptedModelClient([]))
+    monkeypatch.setattr(runner, "AnthropicAdapter", lambda sdk: ScriptedModelClient(_DRY_STEPS))
     other = "sk-ant-ENV-0123456789abcdefgh"
     live = Live(tmp_path, env={"SCOUT_EVAL_LIVE": "1", "ANTHROPIC_API_KEY": other}, settings=_settings(tmp_path, anthropic_api_key=None))
-    main([*SCENARIO, "--live", "--out", str(live.out)], budget_factory=lambda: SpendBudget(1.0, 3.0, SpendLedger(tmp_path / "l.json")),
+    main([*SCENARIO, "--live", "--out", str(live.out)], budget_factory=lambda: SpendBudget(1.0, 3.0, SpendLedger(tmp_path / "l.json", create=True)),
          env=live.env, isatty=live._isatty, input_fn=live._input, settings_loader=live._settings_loader)
     assert built == [other] * 3
 

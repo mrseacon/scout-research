@@ -53,12 +53,14 @@ BANNER = (f"Scout Research, Demo-Modus (--scripted): erfundene Firmen, festes Sk
 
 def make_budget(*, scripted: bool, ledger_dir: Path | None = None, settings: Any = None) -> SpendBudget:
     """Der Budgetdeckel einer Sitzung. Scripted: eigenes Kostenbuch in `ledger_dir` (ein temporärer Ordner des Aufrufers),
-    nie das Tagesbuch unter `runs_dir`: Demo-Kosten sind erfunden und dürfen den echten Tagesdeckel nicht belasten. Der
-    spätere Live-Modus nimmt `SpendBudget.from_settings(settings)`."""
+    nie das Tagesbuch am festen Ort: Demo-Kosten sind erfunden und dürfen den echten Tagesdeckel nicht belasten. Der
+    Live-Modus nimmt `SpendBudget.from_settings(settings)` (Buch am festen Ort, muss vorhanden sein)."""
     if scripted:
         if ledger_dir is None:
             raise ValueError("scripted verlangt ein eigenes Verzeichnis für das Kostenbuch")
-        return SpendBudget(DEMO_RUN_LIMIT_USD, DEMO_DAY_LIMIT_USD, SpendLedger(Path(ledger_dir) / DEMO_LEDGER_NAME))
+        # das eigene Buch der Demo wird ausdrücklich angelegt (create=True): nur hier und im Trockenlauf, nie das echte (L-21)
+        return SpendBudget(DEMO_RUN_LIMIT_USD, DEMO_DAY_LIMIT_USD,
+                           SpendLedger(Path(ledger_dir) / DEMO_LEDGER_NAME, create=True))
     return SpendBudget.from_settings(settings)
 
 

@@ -68,11 +68,11 @@ def _trace(tmp_path: Path, name: str = "t.jsonl", run_mode: str = "eval", model:
         _event("header", 0, session_id=session, run_mode=run_mode, git_commit=None, model=model, effort="medium",
                output_language="de", prompt_version="0", prompt_sha256="a" * 64, tools_sha256="b" * 64, params=params),
         _event("model_call", 1, stop_reason="end_turn", request_id=None, input_tokens=1000, output_tokens=200,
-               cache_read_input_tokens=4000, cache_creation_input_tokens=500, cost_usd=0.0, session_cost_usd=0.0,
+               cache_read_input_tokens=4000, cache_creation_input_tokens=500, cost_usd=0.0, charged_usd=0.0, session_cost_usd=0.0,
                tool_choice="auto", messages=1, latency_s=0.1, upper_input_tokens=0),
         _event("model_error", 2, kind="unavailable", error_class=None, status_code=529, request_id=None,
                input_tokens=100, output_tokens=None, cache_read_input_tokens=50, cache_creation_input_tokens=None,
-               cost_usd=0.0, usage_estimated=True, session_cost_usd=0.0, latency_s=None),
+               cost_usd=0.0, charged_usd=0.0, usage_estimated=True, session_cost_usd=0.0, latency_s=None),
         _event("end", 3, state="idle", session_cost_usd=0.0, model_calls=end_calls, last_outcome=None,
                last_reason=None, reason=None, error_class=None, dropped_events=dropped),
     ]

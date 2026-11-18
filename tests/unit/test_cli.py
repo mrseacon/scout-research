@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 
 from scout_research import cli
-from scout_research.agent import model_client
+from scout_research.agent import model_client, spend
 from scout_research.agent.loop import AgentLoop
 from scout_research.agent.model_client import ScriptedModelClient
 from scout_research.agent.spend import SpendBudget
@@ -307,7 +307,7 @@ def test_make_budget_scripted_uses_its_own_ledger_and_live_uses_the_settings(tmp
         cli.make_budget(scripted=True)
     settings = Settings(edgar_contact_email="demo@example.invalid", runs_dir=tmp_path / "runs", _env_file=None)
     live = cli.make_budget(scripted=False, settings=settings)
-    assert live.ledger.path == tmp_path / "runs" / "spend_ledger.json" and live.ledger.path != scripted.ledger.path
+    assert live.ledger.path == spend.ledger_dir() / "spend_ledger.json" and live.ledger.path != scripted.ledger.path  # fester Ort, nicht runs_dir (N-2)
     assert (live.run_limit_usd, live.day_limit_usd) == (settings.budget_run_usd, settings.budget_day_usd)
 
 

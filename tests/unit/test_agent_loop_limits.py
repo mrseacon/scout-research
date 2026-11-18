@@ -198,7 +198,7 @@ def test_lt_44_every_failure_kind_gives_a_fixed_notice_and_exposes_only_class_st
     assert event == {"event": "model_error", "kind": kind, "error_class": "RateLimitError", "status_code": 429,
                      "request_id": "req_abc", "input_tokens": None, "output_tokens": None,
                      "cache_read_input_tokens": None, "cache_creation_input_tokens": None, "cost_usd": 0.0,
-                     "usage_estimated": False, "session_cost_usd": 0.0}
+                     "charged_usd": 0.0, "usage_estimated": False, "session_cost_usd": 0.0}
     assert "Traceback" not in " ".join(shown_texts(result))
 
 

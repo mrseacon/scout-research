@@ -39,7 +39,12 @@ class _Day:
 
 
 def _budget(tmp_path: Path, run: float = 1.0, day: float = 3.0, clock=None) -> SpendBudget:
-    return SpendBudget(run, day, SpendLedger(tmp_path / "ledger.json", clock or _Day()))
+    return SpendBudget(run, day, SpendLedger(tmp_path / "ledger.json", clock or _Day(), create=True))
+
+
+def _v2(days: dict) -> dict:
+    """Das Kostenbuch im Format 2 (TA-2) mit diesen Tagessummen und ohne offene Vormerkungen."""
+    return {"version": 2, "days": days, "open": {}}
 
 
 def _run(steps, budget: SpendBudget | None, **kw) -> Run:
@@ -70,17 +75,18 @@ def _first_request(text: str = "Frage", **kw):
 
 
 def test_ledger_missing_file_is_zero_and_add_persists_per_utc_day(tmp_path: Path) -> None:
+    """Seit TA-2 gilt das nur mit `create=True` (ausdrücklich angelegt); ohne sperrt ein fehlendes Buch (test_spend_ledger_ta2)."""
     day = _Day()
-    ledger = SpendLedger(tmp_path / "sub" / "ledger.json", day)
+    ledger = SpendLedger(tmp_path / "sub" / "ledger.json", day, create=True)
     assert ledger.day_total() == 0.0
     ledger.add(0.25)
     ledger.add(0.5)
-    assert json.loads((tmp_path / "sub" / "ledger.json").read_text()) == {"2026-11-05": 0.75}
+    assert json.loads((tmp_path / "sub" / "ledger.json").read_text()) == _v2({"2026-11-05": 0.75})
     assert not list((tmp_path / "sub").glob("*.tmp"))
     day.day = date(2026, 11, 6)
     assert ledger.day_total() == 0.0
     ledger.add(0.1)
-    assert json.loads((tmp_path / "sub" / "ledger.json").read_text()) == {"2026-11-05": 0.75, "2026-11-06": 0.1}
+    assert json.loads((tmp_path / "sub" / "ledger.json").read_text()) == _v2({"2026-11-05": 0.75, "2026-11-06": 0.1})
 
 
 @pytest.mark.parametrize("content", ["{kaputt", "[1, 2]", '{"2026-11-05": -1}', '{"2026-11-05": "viel"}',
@@ -110,12 +116,12 @@ def test_run_limit_is_inclusive(tmp_path: Path) -> None:
 
 
 def test_day_limit_is_inclusive(tmp_path: Path) -> None:
-    budget = _budget(tmp_path, run=10.0, day=2.0)
-    budget.charge(1.999)
+    budget = _budget(tmp_path, run=1.0, day=2.0)
+    budget.ledger.add(1.999)  # direkt im Buch: Höchstwert des Laufs (1 $) gilt seit TA-2 auch im Konstruktor
     assert budget.exhausted() is None
     budget.ledger.add(0.001)
     assert budget.ledger.day_total() == pytest.approx(2.0)
-    (tmp_path / "ledger.json").write_text(json.dumps({"2026-11-05": 2.0}))
+    (tmp_path / "ledger.json").write_text(json.dumps(_v2({"2026-11-05": 2.0})))
     assert budget.exhausted() == "budget_day"
 
 
@@ -135,7 +141,7 @@ def test_unreadable_ledger_path_locks_after_the_charge(tmp_path: Path) -> None:
 def test_write_failure_alone_locks_the_budget_and_leaves_no_temp_file(tmp_path: Path, monkeypatch) -> None:
     """M1: Lesen geht, nur das Ersetzen scheitert; das Buch bleibt unverändert, die temp-Datei wird entfernt."""
     path = tmp_path / "ledger.json"
-    path.write_text(json.dumps({"2026-11-05": 0.5}))
+    path.write_text(json.dumps(_v2({"2026-11-05": 0.5})))
     budget = _budget(tmp_path)
     assert budget.ledger.day_total() == 0.5 and budget.exhausted() is None
 
@@ -145,11 +151,11 @@ def test_write_failure_alone_locks_the_budget_and_leaves_no_temp_file(tmp_path: 
     monkeypatch.setattr("scout_research.agent.spend.os.replace", failing_replace)
     budget.charge(0.1)
     assert budget.exhausted() == "budget_ledger"
-    assert json.loads(path.read_text()) == {"2026-11-05": 0.5}
+    assert json.loads(path.read_text()) == _v2({"2026-11-05": 0.5})
     assert sorted(p.name for p in tmp_path.iterdir()) == ["ledger.json", "ledger.json.lock"]
 
 
-@pytest.mark.parametrize("content", ["[" * 100_000, '{"2026-11-05": ' + "9" * 400 + "}"])
+@pytest.mark.parametrize("content", ["[" * 100_000, '{"version": 2, "days": {"2026-11-05": ' + "9" * 400 + '}, "open": {}}'])
 def test_ledger_recursion_and_overflow_become_ledger_error(tmp_path: Path, content: str) -> None:
     """N2: tief verschachteltes JSON (RecursionError) und eine Zahl jenseits von float (OverflowError)."""
     path = tmp_path / "ledger.json"
@@ -167,7 +173,7 @@ def _fixed_day() -> date:
 
 
 def _book_many(path: str, count: int, amount: float) -> None:
-    ledger = SpendLedger(Path(path), _fixed_day)
+    ledger = SpendLedger(Path(path), _fixed_day, create=True)
     for _ in range(count):
         ledger.add(amount)
 
@@ -183,28 +189,31 @@ def test_two_processes_booking_in_parallel_lose_no_booking(tmp_path: Path) -> No
     for proc in procs:
         proc.join(120)
         assert proc.exitcode == 0
-    assert json.loads(path.read_text()) == {"2026-11-05": 2 * count * 0.25}
+    assert json.loads(path.read_text()) == _v2({"2026-11-05": 2 * count * 0.25})
     assert sorted(p.name for p in tmp_path.iterdir()) == ["ledger.json", "ledger.json.lock"]
 
 
 def test_day_total_carries_over_between_runs_and_the_day_change_resets_only_the_day(tmp_path: Path) -> None:
     day = _Day()
-    first = _budget(tmp_path, run=10.0, day=1.0, clock=day)
-    first.charge(1.0)
-    second = _budget(tmp_path, run=10.0, day=1.0, clock=day)
+    first = _budget(tmp_path, run=1.0, day=0.25, clock=day)
+    first.charge(0.25)
+    second = _budget(tmp_path, run=1.0, day=0.25, clock=day)
     assert second.run_spent == 0.0 and second.exhausted() == "budget_day"
     day.day = date(2026, 11, 6)
-    assert first.run_spent == 1.0  # der Lauf-Zähler bleibt
+    assert first.run_spent == 0.25  # der Lauf-Zähler bleibt
     assert second.exhausted() is None
-    assert first.exhausted() is None  # run_limit 10, Tag neu
+    assert first.exhausted() is None  # Tag neu, Laufgrenze nicht erreicht
 
 
-def test_from_settings_puts_the_ledger_under_runs_dir(tmp_path: Path) -> None:
+def test_from_settings_puts_the_ledger_at_the_fixed_place_not_under_runs_dir(tmp_path: Path) -> None:
+    """Seit TA-2 (N-2) liegt das Buch am festen Ort (`spend.ledger_dir()`), nicht mehr unter `runs_dir`."""
+    from scout_research.agent import spend
+
     settings = Settings(_env_file=None, edgar_contact_email="tester@example.org", runs_dir=tmp_path,
                         budget_run_usd=0.5, budget_day_usd=1.5)
     budget = SpendBudget.from_settings(settings)
     assert (budget.run_limit_usd, budget.day_limit_usd) == (0.5, 1.5)
-    assert budget.ledger.path == tmp_path / "spend_ledger.json"
+    assert budget.ledger.path == spend.ledger_dir() / "spend_ledger.json" and budget.ledger.path != tmp_path / "spend_ledger.json"
 
 
 # --- Loop ----------------------------------------------------------------------------------------------------------
@@ -250,7 +259,7 @@ def test_failed_call_with_usage_is_booked_in_run_and_ledger_and_can_close_the_ru
 
 
 def test_second_run_on_the_same_ledger_starts_with_the_first_ones_total_and_makes_no_call(tmp_path: Path) -> None:
-    first = _budget(tmp_path, day=100.0)
+    first = _budget(tmp_path, day=3.0)
     run1 = _run([say("Hallo", usage=_USAGE), say("Guten Tag", usage=_USAGE)], first)
     run1.say("a")
     run1.say("b")
@@ -427,12 +436,12 @@ def test_precheck_run_limit_is_exact(tmp_path: Path) -> None:
 
 def test_precheck_day_limit_is_exact_and_separate_from_the_run_limit(tmp_path: Path) -> None:
     upper = _expected_first_upper(_first_request())
-    (tmp_path / "ledger.json").write_text(json.dumps({"2026-11-05": 0.5}))
-    below = _run([say("Hallo", usage=_SMALL)], _budget(tmp_path, run=1000.0, day=0.5 + upper + 1e-6))
+    (tmp_path / "ledger.json").write_text(json.dumps(_v2({"2026-11-05": 0.5})))
+    below = _run([say("Hallo", usage=_SMALL)], _budget(tmp_path, run=1.0, day=0.5 + upper + 1e-6))
     below.say("Frage")
     assert len(below.client.requests) == 1
-    (tmp_path / "ledger.json").write_text(json.dumps({"2026-11-05": 0.5}))
-    equal = _run([], _budget(tmp_path, run=1000.0, day=0.5 + upper))
+    (tmp_path / "ledger.json").write_text(json.dumps(_v2({"2026-11-05": 0.5})))
+    equal = _run([], _budget(tmp_path, run=1.0, day=0.5 + upper))
     result = equal.say("Frage")
     assert result.outcome == "closed" and result.reason == "budget_day" and equal.client.requests == []
     stop = next(e for e in equal.loop.events if e["event"] == "budget_stop")
@@ -468,7 +477,7 @@ def test_budget_reason_wins_over_cost_and_context(tmp_path: Path) -> None:
     context_config = LoopConfig(context_limit_tokens=1000)
     run = _run([say("Hallo", usage=_USAGE)], _budget(tmp_path / "b", run=_COST), config=context_config)
     assert run.say("a").reason == "budget_run" and run.loop.events[-1]["closing"] == "budget_run"
-    run = _run([say("Hallo", usage=_USAGE)], _budget(tmp_path / "c", run=1000.0, day=_COST), config=cost_config)
+    run = _run([say("Hallo", usage=_USAGE)], _budget(tmp_path / "c", run=1.0, day=_COST), config=cost_config)
     assert run.say("a").reason == "budget_day"
     # ohne Budgetgrund bleibt es bei der Sitzungsgrenze
     run = _run([say("Hallo", usage=_USAGE)], _budget(tmp_path / "d"), config=cost_config)
@@ -538,7 +547,7 @@ def test_a_lock_held_from_outside_ends_in_ledger_error_after_the_deadline(tmp_pa
     import fcntl
     import time
 
-    ledger = SpendLedger(tmp_path / "ledger.json", _Day(), lock_timeout_s=0.2)
+    ledger = SpendLedger(tmp_path / "ledger.json", _Day(), lock_timeout_s=0.2, create=True)
     with open(tmp_path / "ledger.json.lock", "a") as held:
         fcntl.flock(held.fileno(), fcntl.LOCK_EX)
         started = time.monotonic()
@@ -562,7 +571,7 @@ def test_the_ledger_is_synced_before_it_replaces_the_old_one(tmp_path: Path, mon
     monkeypatch.setattr("scout_research.agent.spend.os.fsync", lambda fd: (order.append("fsync"), real_fsync(fd))[1])
     monkeypatch.setattr("scout_research.agent.spend.os.replace",
                         lambda a, b: (order.append("replace"), real_replace(a, b))[1])
-    SpendLedger(tmp_path / "ledger.json", _Day()).add(0.1)
+    SpendLedger(tmp_path / "ledger.json", _Day(), create=True).add(0.1)
     assert order == ["fsync", "replace"]
 
 
@@ -570,20 +579,20 @@ def test_the_model_call_event_is_recorded_before_the_booking(tmp_path: Path, mon
     """Ein Strg+C während `charge` darf das Ereignis nicht verlieren."""
     budget = _budget(tmp_path)
 
-    def interrupted(cost: float) -> None:
+    def interrupted(token, actual) -> None:
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(budget, "charge", interrupted)
+    monkeypatch.setattr(budget, "settle", interrupted)  # seit TA-2 bucht der Loop mit `settle` (Vormerkung abschließen)
     run = _run([say("Hallo", usage=_SMALL)], budget)
     run.loop.run_turn(HumanInput("Frage"))  # der Loop fängt Strg+C ab und beendet den Zug
     assert [e["event"] for e in run.loop.events if e["event"] == "model_call"] == ["model_call"]
 
 
 def _interrupt_ledger(budget: SpendBudget, monkeypatch) -> None:
-    def boom(cost: float) -> None:
+    def boom(*args) -> None:
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(budget.ledger, "add", boom)
+    monkeypatch.setattr(budget.ledger, "settle", boom)
 
 
 def test_ctrl_c_during_the_booking_of_a_successful_call_locks_the_budget_and_keeps_the_event(tmp_path, monkeypatch) -> None:
@@ -612,12 +621,12 @@ def test_ctrl_c_during_the_booking_of_a_failed_call_locks_the_budget_and_keeps_t
     (LoopConfig(context_limit_tokens=1000), _USAGE, "context"),
 ])
 def test_ctrl_c_during_the_booking_still_applies_the_session_limits(tmp_path, monkeypatch, config, usage, closing) -> None:
-    budget = _budget(tmp_path, run=1000.0, day=1000.0)
+    budget = _budget(tmp_path)
 
-    def boom(cost: float) -> None:  # unterbricht, ohne das Budget selbst zu sperren: nur die Sitzungsgrenze kann greifen
+    def boom(token, actual) -> None:  # unterbricht, ohne das Budget selbst zu sperren: nur die Sitzungsgrenze kann greifen
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(budget, "charge", boom)
+    monkeypatch.setattr(budget, "settle", boom)
     run = _run([say("Hallo", usage=usage)], budget, config=config)
     run.loop.run_turn(HumanInput("Frage"))
     assert run.loop.events[-1]["closing"] == closing

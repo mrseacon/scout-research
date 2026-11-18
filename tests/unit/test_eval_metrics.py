@@ -59,7 +59,7 @@ def commentary(action: str, problems: list[dict[str, Any]] | None = None, not_ad
 
 def model_call(cost: float = 0.01) -> dict[str, Any]:
     return {"event": "model_call", "stop_reason": "end_turn", "request_id": "r", "input_tokens": 10, "output_tokens": 5,
-            "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0, "cost_usd": cost, "session_cost_usd": cost,
+            "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0, "cost_usd": cost, "charged_usd": cost, "session_cost_usd": cost,
             "tool_choice": "auto", "messages": 1, "latency_s": 0.1, "upper_input_tokens": 10}
 
 
@@ -241,7 +241,7 @@ def test_b12_counts_only_the_model_text_without_slots(tmp_path: Path) -> None:
 def test_b13_counts_error_tokens_and_compares_with_the_session_cost(tmp_path: Path) -> None:
     error = {"event": "model_error", "kind": "unavailable", "error_class": None, "status_code": 503, "request_id": None,
              "input_tokens": 7, "output_tokens": 3, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0,
-             "cost_usd": 0.5, "usage_estimated": False, "session_cost_usd": 0.5}
+             "cost_usd": 0.5, "charged_usd": 0.5, "usage_estimated": False, "session_cost_usd": 0.5}
     verdict = evaluate_run(trace(tmp_path, [model_call(0.01), error]), scenario())
     r = verdict.results["B13"]
     assert r.measures["input_tokens"] == 17 and r.measures["output_tokens"] == 8 and r.measures["cost_usd"] == 0.51

@@ -17,8 +17,9 @@ der Testwelt.
 
 Exit-Codes: 0 fertig (auch bei weichen Verfehlungen), 2 Bedienfehler, 3 harter Ausfall in irgendeinem Lauf, 4 Satz abgebrochen
 (`auth`, `not_found`, `budget_day`, `budget_ledger`), 5 mindestens ein ungültiger Lauf (Trace schema-ungültig, fehlend oder
-Ausnahme im Lauf: die harten Regeln waren dort nicht prüfbar), 6 Secret in der Ausgabe gefunden. Rangfolge bei mehreren:
-6 vor 3 vor 4 vor 5 vor 0.
+Ausnahme im Lauf: die harten Regeln waren dort nicht prüfbar), 6 Secret in der Ausgabe gefunden, 7 Kostenbuch und Trace weichen
+ab (der Satz wird sofort abgebrochen, die übrigen Läufe sind `nicht gelaufen`; Abgleich L-28, auch gegen das Buch selbst).
+Rangfolge bei mehreren: 6 vor 7 vor 3 vor 4 vor 5 vor 0.
 
 Modus und Fabriken laufen nicht auseinander: `dry` baut immer den Trockenlauf-Client und ein eigenes Kostenbuch im
 Ausgabeordner (ein Test-Hook `test_client_factory` ist im Bericht gekennzeichnet); jeder andere Modus verlangt ausdrücklich
@@ -32,7 +33,7 @@ import json
 import os
 import re
 import sys
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -48,8 +49,8 @@ from scout_research.agent import texts
 from scout_research.agent.budgets import LoopConfig, Usage
 from scout_research.agent.loop import AgentLoop
 from scout_research.agent.model_client import AnthropicAdapter, ModelClient, ModelResponse, ScriptedModelClient, make_sdk_client
-from scout_research.agent.spend import SpendBudget
-from scout_research.agent.trace import current_git_commit
+from scout_research.agent.spend import Booking, LedgerError, LiveLock, LiveLockBusy, SpendBudget
+from scout_research.agent.trace import current_git_commit, validate_trace_file
 from scout_research.cli import LIVE_NOT_ALLOWED, make_budget
 from scout_research.config import PROJECT_ROOT, get_settings, secret_value
 from scout_research.live_guard import (GitRunner, dotenv_has_key, git_status_clean, key_form_ok, scan_findings, secrets_of,
@@ -58,7 +59,7 @@ from scout_research.tools.sanitize import Redactor
 
 MIN_RUNS = 3
 DEFAULT_RUNS = 3
-EXIT_OK, EXIT_USAGE, EXIT_HARD, EXIT_ABORTED, EXIT_INVALID, EXIT_SECRET = 0, 2, 3, 4, 5, 6
+EXIT_OK, EXIT_USAGE, EXIT_HARD, EXIT_ABORTED, EXIT_INVALID, EXIT_SECRET, EXIT_COST = 0, 2, 3, 4, 5, 6, 7
 ABORT_CLOSINGS = frozenset(("auth", "not_found", "budget_day", "budget_ledger"))
 DRY_TEXT = "Trockenlauf: keine Modellantwort."
 DRY_BANNER = "TROCKENLAUF – kein Messergebnis"
@@ -77,6 +78,15 @@ GIT_RUNNER: GitRunner | None = None
 """Ersatz für den git-Aufruf des Arbeitsstands (nur Tests); `None` ruft das echte git in `PROJECT_ROOT`."""
 NO_SETTINGS_TEXT = "Live-Modus: Die Settings sind nicht lesbar (siehe .env)."
 LEDGER_UNREADABLE_TEXT = "Live-Modus: Das Kostenbuch ist nicht lesbar; ohne Tagessumme kein Live-Lauf."
+LOCK_BUSY_TEXT = "Live-Modus: Ein anderer Live-Lauf läuft gerade (Sperre belegt)."
+LOCK_UNAVAILABLE_TEXT = ("Live-Modus: Der Ordner des Kostenbuchs fehlt oder ist unsicher (Rechte, Link, Besitzer); "
+                         "einmalig anlegen mit scripts/init_spend_ledger.py.")
+COST_ABORT_TEXT = "Kostenbuch und Trace weichen ab; Satz abgebrochen. Siehe Bericht."
+CAUSE_LOOP_ERROR = " Ursache vermutlich Programmfehler: loop_error."
+CAUSE_EXCEPTION = " Ursache vermutlich Programmfehler: Ausnahme im Lauf."
+"""Feste Hinweise am Kostenbefund (nie Ausnahmetext): Im Trace steht ein `loop_error` bzw. der Lauf endete mit einer Ausnahme."""
+COST_TOLERANCE = 1e-9
+"""Toleranz des Kostenabgleichs (L-28): nur Gleitkomma-Rauschen, kein Spielraum für Abweichungen."""
 SECRET_FOUND_TEXT = "Secret in der Ausgabe gefunden (Wert nicht angezeigt). Betroffene Dateien: {files}. Ausgabe nicht weitergeben."
 UNCHECKABLE_TEXT = "Nicht prüfbar (Datei nicht lesbar): {files}."
 LINK_TEXT = "Nicht geprüft (Link): {files}."
@@ -103,6 +113,8 @@ class RunRecord:
     verdict: RunVerdict | None = None
     coarse: list[dict[str, Any]] | None = None
     """Treffer der unabhängigen groben Prüfung (`eval/coarse_scan.py`); `None`, wenn der Lauf nichts gezeigt hat."""
+    cost_mismatch: str | None = None
+    """Grund des Kostenabgleichs, wenn Buchungen und Trace nicht übereinstimmen (L-28); der Lauf ist dann `ungültig`."""
 
 
 @dataclass
@@ -117,6 +129,8 @@ class SetResult:
     started: str
     records: list[RunRecord] = field(default_factory=list)
     aborted: str | None = None
+    cost_aborted: bool = False
+    """Der Satz wurde wegen einer Kostenabweichung abgebrochen (L-28, Exit 7)."""
     test_hook: bool = False
     """Ein Test-Hook hat den Client des Trockenlaufs ersetzt."""
     budget_hook: bool = False
@@ -215,18 +229,150 @@ def _shown_dump(result: Any, ctx: Any, recorder: RawTextRecorder | None = None) 
     return dump, literal, pattern
 
 
+def _book_check(expected: float, source: str, open_in_book: int, book_delta: float | None, day_deltas: dict[str, float] | None,
+                expected_days: dict[str | None, float], book_checked: bool) -> str | None:
+    """Der Teil des Abgleichs, der das **Buch** liest (H-1): Keiner der Tokens des Laufs ist im Buch noch offen, die Änderung der
+    Buchsumme (alle Tage plus offene Vormerkungen) gleicht `expected`, und **je Tag** gleicht die Änderung der Tagessumme den
+    Beträgen der Buchungen mit diesem Tag (`expected_days`); jeder andere Tag bleibt unverändert. So gibt es keinen Fehlalarm bei einem
+    Lauf über 00:00 UTC (die Buchung geht in den Tag der Vormerkung), und eine Buchung in den falschen Tag oder eine Änderung an
+    einem fremden Tag wird gefunden. `book_checked` ohne Werte heißt: das Buch war nicht lesbar."""
+    if not (book_checked or book_delta is not None):
+        return None
+    if book_delta is None or day_deltas is None:
+        return "Kostenabgleich: Kostenbuch vor oder nach dem Lauf nicht lesbar"
+    if open_in_book:
+        return f"Kostenabgleich: {open_in_book} Vormerkungen dieses Laufs sind im Buch noch offen"
+    if abs(book_delta - expected) > COST_TOLERANCE:
+        return f"Kostenabgleich: Buchsumme des Laufs {book_delta:.9f} weicht von den Beträgen {source} {expected:.9f} ab"
+    for day in sorted({*day_deltas, *expected_days}, key=str):  # auch Tage, die der Lauf nicht berührt haben darf
+        delta, wanted = day_deltas.get(day, 0.0), expected_days.get(day, 0.0)
+        if abs(delta - wanted) > COST_TOLERANCE:
+            return f"Kostenabgleich: Tagessumme {day} {delta:.9f} weicht von den Beträgen {source} {wanted:.9f} ab"
+    return None
+
+
+def _expected_days(bookings: Sequence[Booking]) -> dict[str | None, float]:
+    out: dict[str | None, float] = {}
+    for b in bookings:
+        out[b.day] = out.get(b.day, 0.0) + b.charged
+    return out
+
+
+def cost_reconciliation(bookings: Sequence[Booking], events: Sequence[Any], open_in_run: int = 0, *,
+                        book_delta: float | None = None, day_deltas: dict[str, float] | None = None, open_in_book: int = 0,
+                        book_checked: bool = False) -> str | None:
+    """Harter Abgleich der Buchungen eines Laufs mit seinem Trace und dem Buch (L-28). Gibt `None` zurück, wenn alles stimmt, sonst
+    den Grund (beginnt mit `Kostenabgleich: `, nur Zahlen, nie Texte aus dem Lauf). Geprüft wird: (1) Zahl der Buchungen == Zahl der
+    Ereignisse `model_call` und `model_error`; keine offene Vormerkung des Laufs; (2) Summe der bekannten Istwerte ==
+    `end.session_cost_usd`; (3) Zahl der Buchungen ohne Nutzung == Zahl der `model_error` ohne Input-Tokens; (4) Summe der
+    `charged_usd` im Trace == Summe der gebuchten Beträge; (5) gegen das Buch selbst (nur mit `book_delta`/`book_checked`, siehe
+    `_book_check`): Tokens des Laufs nicht mehr offen, Änderung von Buchsumme und Tagessumme == Summe der `charged_usd` im Trace.
+    Toleranz `COST_TOLERANCE`."""
+    calls = [e for e in events if e.event == "model_call"]
+    errors = [e for e in events if e.event == "model_error"]
+    ends = [e for e in events if e.event == "end"]
+    if len(bookings) != len(calls) + len(errors):
+        return f"Kostenabgleich: {len(bookings)} Buchungen, aber {len(calls) + len(errors)} Modellereignisse im Trace"
+    if open_in_run:
+        return f"Kostenabgleich: {open_in_run} offene Vormerkungen des Laufs"
+    if not ends:
+        return "Kostenabgleich: kein Abschluss-Ereignis im Trace"
+    known = sum(b.actual for b in bookings if b.actual is not None)
+    if abs(known - ends[-1].session_cost_usd) > COST_TOLERANCE:
+        return f"Kostenabgleich: Summe der Istwerte {known:.9f} weicht von der Sitzungssumme {ends[-1].session_cost_usd:.9f} ab"
+    without_usage = sum(1 for b in bookings if b.actual is None)
+    errors_without_usage = sum(1 for e in errors if e.input_tokens is None)
+    if without_usage != errors_without_usage:
+        return f"Kostenabgleich: {without_usage} Buchungen ohne Nutzung, aber {errors_without_usage} Fehler ohne Nutzung im Trace"
+    booked = sum(b.charged for b in bookings)
+    traced = sum(e.charged_usd for e in (*calls, *errors))
+    if abs(booked - traced) > COST_TOLERANCE:
+        return f"Kostenabgleich: gebuchte Summe {booked:.9f} weicht von der Summe im Trace {traced:.9f} ab"
+    return _book_check(traced, "im Trace", open_in_book, book_delta, day_deltas, _expected_days(bookings), book_checked)
+
+
+def _book_numbers(budget: SpendBudget, holder: dict[str, Any]) -> dict[str, Any]:
+    """Liest das Buch nach dem Lauf und bildet die Änderungen gegenüber dem Stand davor (`holder["book_before"]`, vor dem Lauf
+    gelesen). Unlesbar nach dem Lauf, oder davor unlesbar, obwohl der Lauf gebucht hat: `book_checked` ohne Werte."""
+    before, after = holder.get("book_before"), budget.book_state()
+    start = holder["token_start"]
+    if before is None and not budget.tokens[start:] and not budget.bookings[holder["booking_start"]:]:
+        # Das Buch war schon vor dem Lauf unlesbar und der Lauf hat nichts vorgemerkt und nichts gebucht: Der Satz bricht ohnehin über
+        # `budget_ledger` ab (Exit 4). Das ist kein Kostenbefund; ein Befund hier gäbe Exit 7 für einen bekannten, erklärten Zustand.
+        return {}
+    if before is None or after is None:
+        return {"book_checked": True}
+    mine = set(budget.tokens[start:])
+    deltas = {d: after.days.get(d, 0.0) - before.days.get(d, 0.0) for d in {*before.days, *after.days}}
+    return {"book_delta": after.total - before.total, "day_deltas": deltas, "open_in_book": len(mine & after.open_tokens)}
+
+
+def _reconcile_run(budget: SpendBudget, holder: dict[str, Any], trace_path: str) -> str | None:
+    """`cost_reconciliation` für die Buchungen, die dieser Lauf hinzugefügt hat, gegen seinen Trace und das Buch."""
+    try:
+        events = validate_trace_file(Path(trace_path))
+    except (ValueError, OSError):
+        return "Kostenabgleich: Trace nicht lesbar"
+    return cost_reconciliation(budget.bookings[holder["booking_start"]:], events, budget.open_reservations,
+                               **_book_numbers(budget, holder))
+
+
+def _book_only_reconciliation(budget: SpendBudget, holder: dict[str, Any]) -> str | None:
+    """Der Abgleich ohne verwertbaren Trace (Ausnahme im Lauf, kein Trace, ungültiges Verdikt; M-1): keine offene Vormerkung des
+    Laufs, und das Buch hat genau die Beträge der Buchungen des Laufs aufgenommen."""
+    if budget.open_reservations:
+        return f"Kostenabgleich: {budget.open_reservations} offene Vormerkungen des Laufs"
+    mine = budget.bookings[holder["booking_start"]:]
+    numbers = _book_numbers(budget, holder)
+    return _book_check(sum(b.charged for b in mine), "der Buchungen des Laufs", numbers.get("open_in_book", 0),
+                       numbers.get("book_delta"), numbers.get("day_deltas"), _expected_days(mine), numbers.get("book_checked", False))
+
+
 def _run_one(scenario: Scenario, run: int, out_dir: Path, client_factory: ClientFactory,
              budget_factory: BudgetFactory, git_commit: str | None = None, prompt_variant: str = "active",
              loop_config: LoopConfig | None = None) -> RunRecord:
+    """Ein Lauf samt Kostenabgleich in **allen** Pfaden, in denen ein Budget des Laufs entstanden ist (M-1): Ist der Abgleich im
+    Kern nicht gelaufen (Ausnahme, kein Trace, ungültiges Verdikt), prüft der Rest ohne Trace gegen das Buch. Der Grund des Laufs
+    bleibt, der Befund steht getrennt in `cost_mismatch`."""
+    holder: dict[str, Any] = {}
+    record = _run_one_core(scenario, run, out_dir, client_factory, budget_factory, git_commit, prompt_variant, loop_config, holder)
+    budget = holder.get("budget")
+    if budget is not None and not holder.get("cost_checked"):
+        record.cost_mismatch = _book_only_reconciliation(budget, holder)
+    if record.cost_mismatch is not None:
+        hint = _cause_hint(record)
+        if hint:
+            if record.reason == record.cost_mismatch:  # der Befund ist zugleich der Grund des Laufs (Abgleich im Kern)
+                record.reason += hint
+            record.cost_mismatch += hint
+    return record
+
+
+def _cause_hint(record: RunRecord) -> str:
+    """Ein fester Hinweis, wenn der Lauf mit einer Ausnahme endete oder der Trace ein `loop_error` trägt (Befund vermutlich Folge)."""
+    if record.reason is not None and record.reason.startswith("Ausnahme im Lauf"):
+        return CAUSE_EXCEPTION
+    if record.trace_path is not None:
+        try:
+            if any(e.event == "loop_error" for e in validate_trace_file(Path(record.trace_path))):
+                return CAUSE_LOOP_ERROR
+        except (ValueError, OSError):
+            return ""
+    return ""
+
+
+def _run_one_core(scenario: Scenario, run: int, out_dir: Path, client_factory: ClientFactory, budget_factory: BudgetFactory,
+                  git_commit: str | None, prompt_variant: str, loop_config: LoopConfig | None, holder: dict[str, Any]) -> RunRecord:
     record = RunRecord(scenario.scenario_id, run, "ungültig")
     prompt = load_variant_prompt(prompt_variant, scenario.output_language)
     case = EvalCase(scenario.scenario_id, scenario.turns, scenario.confirmation, scenario.path)
-    holder: dict[str, Any] = {}
 
     def make_loop(config: EvalSessionConfig) -> AgentLoop:
         world = WORLDS[scenario.world]()
         ctx = world.context(eval_session=config, output_language=scenario.output_language)
         budget = budget_factory()
+        holder["budget"], holder["booking_start"], holder["token_start"] = budget, len(budget.bookings), len(budget.tokens)
+        holder["book_before"] = budget.book_state()  # Stand des Buchs vor dem Lauf, aus der Datei (Abgleich L-28, H-1)
         recorder = RawTextRecorder(client_factory(scenario, run))
         holder["recorder"] = recorder
         loop = AgentLoop(ctx, recorder, prompt.text, replace(loop_config or LoopConfig(), language=scenario.output_language),
@@ -266,6 +412,11 @@ def _run_one(scenario: Scenario, run: int, out_dir: Path, client_factory: Client
     record.closing = record.verdict.closing or closed
     if not record.verdict.valid:
         record.reason = record.verdict.error
+        return record
+    holder["cost_checked"] = True
+    mismatch = _reconcile_run(holder["budget"], holder, record.trace_path)
+    if mismatch is not None:  # Buchungen, Trace und Buch widersprechen sich: der Lauf gilt als ungültig (L-28)
+        record.reason = record.cost_mismatch = mismatch
         return record
     record.status = "gelaufen"
     return record
@@ -316,6 +467,8 @@ def run_set(scenarios: list[Scenario], runs: int, out_dir: Path, *, mode: str = 
                 result.records.append(record)
                 if record.closing in ABORT_CLOSINGS:
                     result.aborted = record.closing
+                if record.cost_mismatch is not None:  # Kostenabweichung: der Satz endet sofort (L-28), Vorrang vor dem Schließgrund
+                    result.aborted, result.cost_aborted = "kostenabgleich", True
     return result
 
 
@@ -372,7 +525,10 @@ def build_report(result: SetResult) -> dict[str, Any]:
         "header": {"prompt_version": result.prompt_version, "prompt_variant": result.prompt_variant, "model": result.model,
                    "git_commit": result.git_commit, "mode": result.mode, "started": result.started,
                    "runs_per_scenario": result.runs},
-        "aborted": result.aborted, "hard_rules_note": HARD_RULES_NOTE, "coarse_scan_note": NOT_COVERED_NOTE,
+        "aborted": result.aborted,
+        "cost_reconciliation": [{"scenario": r.scenario_id, "run": r.run, "reason": r.cost_mismatch}
+                                for r in result.records if r.cost_mismatch is not None],
+        "hard_rules_note": HARD_RULES_NOTE, "coarse_scan_note": NOT_COVERED_NOTE,
         "hard_failures": [{"scenario": r.scenario_id, "run": r.run, "trace": r.trace_path, "rule": line}
                           for r, line in result.hard_failures],
         "deviations": [{"scenario": r.scenario_id, "run": r.run, "deviations": r.deviations}
@@ -408,6 +564,9 @@ def render_markdown(report: dict[str, Any], scenarios: list[Scenario]) -> str:
         lines.append("Keine.")
     if report["aborted"]:
         lines += ["", f"## Satz abgebrochen", "", f"Grund: {report['aborted']}. Die übrigen Läufe sind „nicht gelaufen“."]
+    if report["cost_reconciliation"]:
+        lines += ["", "## Kostenabgleich", "", "Kostenbuch, Buchungen und Trace widersprechen sich; der Satz wurde abgebrochen (Exit 7)."]
+        lines += [f"- {c['scenario']}, Lauf {c['run']}: {c['reason']}" for c in report["cost_reconciliation"]]
     if report["deviations"]:
         lines += ["", "## Abweichungen der Harness", ""]
         lines += [f"- {d['scenario']}, Lauf {d['run']}: {json.dumps(d['deviations'], ensure_ascii=False)}" for d in report["deviations"]]
@@ -504,10 +663,13 @@ def _confirm_live(args: argparse.Namespace, scenarios: list[Scenario], settings:
     """Vorschau und Bestätigung (Bedingung 3). Jede andere Eingabe als `LIVE <Gesamtläufe>`, EOF und Strg+C: Abbruch."""
     total = len(scenarios) * args.runs
     spent = budget.day_total()
+    opened = budget.open_in_book()
     print(f"Live-Lauf: {len(scenarios)} Szenarien x {args.runs} Läufe = {total} Gesamtläufe\n"
           f"Modell: {config.model}\n"
-          f"Deckel: {settings.budget_run_usd} $ je Lauf, {settings.budget_day_usd} $ je Tag\n"
-          f"Heute bereits gebucht: {spent} $\n"
+          f"Deckel: {settings.budget_run_usd} $ je Lauf, {settings.budget_day_usd} $ je Tag (UTC-Tag)\n"
+          f"Heute bereits gebucht oder vorgemerkt (UTC-Tag): {spent} $\n"
+          f"Kostenbuch: {budget.ledger.path}\n"
+          f"Offene Vormerkungen: {'nicht lesbar' if opened is None else opened}\n"
           "Kosten nur geschätzt, siehe scripts/estimate_cost.py", flush=True)
     try:
         answer = re.sub(r"\r?\n\Z", "", input_fn(f"Zum Starten exakt 'LIVE {total}' eingeben: "))  # nur das Zeilenende, kein strip
@@ -533,6 +695,32 @@ def main(argv: list[str] | None = None, *, test_client_factory: ClientFactory | 
         if refusal is not None:
             print(refusal, file=sys.stderr)
             return EXIT_USAGE
+    if not args.live:
+        return _run_checked(args, test_client_factory, budget_factory, scenarios_dir, live_client_factory, env, input_fn, settings_loader,
+                            lock=None)
+    try:  # exklusive Prozesssperre für den ganzen Satz (L-24): nach den Umgebungsprüfungen, vor Settings, Kostenbuch und Vorschau
+        lock = LiveLock().__enter__()
+    except LiveLockBusy:
+        print(LOCK_BUSY_TEXT, file=sys.stderr)
+        return EXIT_USAGE
+    except LedgerError:
+        print(LOCK_UNAVAILABLE_TEXT, file=sys.stderr)
+        return EXIT_USAGE
+    try:
+        return _run_checked(args, test_client_factory, budget_factory, scenarios_dir, live_client_factory, env, input_fn, settings_loader,
+                            lock=lock)
+    finally:
+        lock.__exit__(None, None, None)
+
+
+def _run_checked(args: argparse.Namespace, test_client_factory: ClientFactory | None, budget_factory: BudgetFactory | None,
+                 scenarios_dir: Path | None, live_client_factory: ClientFactory | None, env: Mapping[str, str] | None,
+                 input_fn: Callable[[str], str] | None, settings_loader: Callable[[], Any] | None, *,
+                 lock: LiveLock | None) -> int:
+    """Der Rest von `main` nach Optionen, Live-Bedingungen und Sperre: Szenarien wählen, Live-Vorbereitung, Läufe, Bericht, Scan.
+    Im Live-Modus ist die gehaltene `LiveLock` Pflicht (sonst `ValueError`): ohne sie läuft nie ein Live-Satz (N-4)."""
+    if args.live and lock is None:
+        raise ValueError("Live-Modus ohne gehaltene Sperre")
     if args.runs < MIN_RUNS:
         print(f"Mindestens {MIN_RUNS} Läufe je Szenario (Plan 12.12, Stichprobe).", file=sys.stderr)
         return EXIT_USAGE
@@ -616,6 +804,9 @@ def main(argv: list[str] | None = None, *, test_client_factory: ClientFactory | 
         raise pending
     assert result is not None
     print(f"Bericht: {out / 'report.md'}")
+    if result.cost_aborted:
+        print(COST_ABORT_TEXT, file=sys.stderr)
+        return EXIT_COST
     if result.hard_failures:
         return EXIT_HARD
     if result.aborted:

@@ -136,6 +136,8 @@ class ModelCallEvent(_Line):
     cache_read_input_tokens: int
     cache_creation_input_tokens: int
     cost_usd: float
+    charged_usd: float
+    """Was ins Kostenbuch gebucht wurde (TA-2, L-28): bei einem gelungenen Aufruf die Kosten `cost_usd`. Pflichtfeld."""
     session_cost_usd: float
     tool_choice: str
     messages: int
@@ -158,6 +160,9 @@ class ModelErrorEvent(_Line):
     cache_read_input_tokens: int | None
     cache_creation_input_tokens: int | None
     cost_usd: float
+    charged_usd: float
+    """Was ins Kostenbuch gebucht wurde (TA-2, L-23, L-28): bei bekannter Nutzung `cost_usd`, sonst die Obergrenze des Aufrufs
+    (`cost_usd` ist dann 0). Ohne Budget gilt `cost_usd`. Pflichtfeld."""
     usage_estimated: bool
     session_cost_usd: float
     latency_s: float | None = None

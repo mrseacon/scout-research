@@ -4,6 +4,8 @@ from typing import Literal
 from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from scout_research.agent.spend import MAX_DAY_USD, MAX_RUN_USD
+
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 """Die Projektwurzel, aus dem Paketpfad bestimmt (`src/scout_research/config.py` -> zwei Ebenen höher), nicht aus dem Arbeitsverzeichnis
@@ -34,10 +36,12 @@ class Settings(BaseSettings):
     runs_dir: Path = Path("runs")
     """Ordner der Trace-Dateien (Plan 6, 12.10). Der Desktop liegt in iCloud: für Live-Läufe ein lokaler Pfad außerhalb."""
 
-    budget_run_usd: float = 1.0
-    """Budgetdeckel je Lauf in US-Dollar (Plan 12.8, TA-12b); zusätzlich zur Sitzungsgrenze, es gilt die strengste."""
-    budget_day_usd: float = 3.0
-    """Budgetdeckel je UTC-Tag über alle Läufe (Kostenbuch unter `runs_dir`)."""
+    budget_run_usd: float = MAX_RUN_USD
+    """Budgetdeckel je Lauf in US-Dollar (Plan 12.8, TA-12b); zusätzlich zur Sitzungsgrenze, es gilt die strengste. Der Default ist der
+    feste Höchstwert (`spend.MAX_RUN_USD`); Settings dürfen nur senken (L-20)."""
+    budget_day_usd: float = MAX_DAY_USD
+    """Budgetdeckel je UTC-Tag über alle Läufe (Kostenbuch am festen Ort `spend.ledger_dir()`, nicht unter `runs_dir`); Default und
+    Höchstwert `spend.MAX_DAY_USD`."""
 
     edgar_requests_per_second: int = 10
     finnhub_requests_per_minute: int = 55
@@ -76,6 +80,20 @@ class Settings(BaseSettings):
     def _positive_budget(cls, value: float) -> float:
         if not value > 0 or value == float("inf"):
             raise ValueError("BUDGET_RUN_USD und BUDGET_DAY_USD müssen größer als 0 sein.")
+        return value
+
+    @field_validator("budget_run_usd")
+    @classmethod
+    def _run_budget_at_most_the_maximum(cls, value: float) -> float:
+        if value > MAX_RUN_USD:
+            raise ValueError("BUDGET_RUN_USD darf den festen Höchstwert nicht übersteigen (Settings dürfen nur senken).")
+        return value
+
+    @field_validator("budget_day_usd")
+    @classmethod
+    def _day_budget_at_most_the_maximum(cls, value: float) -> float:
+        if value > MAX_DAY_USD:
+            raise ValueError("BUDGET_DAY_USD darf den festen Höchstwert nicht übersteigen (Settings dürfen nur senken).")
         return value
 
     @field_validator("anthropic_model", "anthropic_effort", "output_language", "runs_dir", mode="before")
