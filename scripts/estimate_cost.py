@@ -3,8 +3,9 @@
     python scripts/estimate_cost.py --trace runs/2026-11-06/x.jsonl [...]
     python scripts/estimate_cost.py --runs 39 --calls-per-run 6 --input-tokens 20000 --output-tokens 1500
 
-Die Ausgabe ist eine SCHÄTZUNG, keine Abrechnung. Die Preise stehen in `config/prices.toml` und werden **nicht** vom
-Skript oder aus dem Code übernommen; fehlt ein Wert, bricht das Skript ab und rechnet nie mit Ersatzwerten.
+Die Ausgabe ist eine SCHÄTZUNG, keine Abrechnung. Die Preise stehen in `config/prices.local.toml` (gitignort; Vorlage:
+`config/prices.toml`, Validator: `scout_research/prices.py`) und werden **nicht** vom Skript oder aus dem Code übernommen;
+fehlt ein Wert, bricht das Skript ab und rechnet nie mit Ersatzwerten.
 Kein Netzwerk, kein Modellaufruf.
 """
 
@@ -13,8 +14,6 @@ from __future__ import annotations
 import argparse
 import math
 import sys
-import tomllib
-from datetime import date
 from pathlib import Path
 
 from pydantic import ValidationError, field_validator
@@ -27,15 +26,9 @@ from scout_research.agent.budgets import PRICES, LoopConfig  # noqa: E402
 from scout_research.agent.spend import MAX_DAY_USD, MAX_RUN_USD  # noqa: E402
 from scout_research.agent.trace import validate_trace_file  # noqa: E402
 from scout_research.config import PROJECT_ROOT, Settings  # noqa: E402
+from scout_research.prices import ENTRY_KEYS, LOCAL_PRICES, PRICE_FIELDS, PricesError, load_prices  # noqa: E402,F401
 
-PRICE_FIELDS = ("input", "output", "cache_read", "cache_write")
-ENTRY_KEYS = frozenset(("source", "checked", *PRICE_FIELDS))
-DEFAULT_PRICES = ROOT / "config" / "prices.toml"
 _KNOB_FIELDS = ("anthropic_model", "anthropic_max_tokens", "budget_run_usd", "budget_day_usd")
-
-
-class PricesError(Exception):
-    """Preisdatei, Konfiguration oder Trace-Datei sind unbrauchbar; die Meldung nennt nie Werte aus der `.env`."""
 
 
 class Knobs(BaseSettings):
@@ -82,57 +75,6 @@ def load_knobs() -> Knobs:
         fields = sorted({str(err["loc"][0]).upper() for err in exc.errors() if err["loc"]})
         raise PricesError(f"Ungültige Konfiguration ({', '.join(fields)}): Wert muss gültig, endlich und positiv "
                           "sein. Keine Rechnung mit Ersatzwerten.") from None
-
-
-def _incomplete(path: Path, field: str, why: str) -> PricesError:
-    return PricesError(f"Preise in {path} sind nicht vollständig gepflegt: {field} {why}. "
-                       "Keine Rechnung mit Ersatzwerten.")
-
-
-def load_prices(path: Path, model: str) -> dict:
-    """Liest die Preise eines Modells; jede Lücke ist ein Fehler."""
-    try:
-        with open(path, "rb") as handle:
-            data = tomllib.load(handle)
-    except FileNotFoundError:
-        raise PricesError(f"Preisdatei {path} nicht gefunden.") from None
-    except (tomllib.TOMLDecodeError, OSError, ValueError):
-        raise PricesError(f"Preisdatei {path} nicht lesbar (kein gültiges TOML in UTF-8).") from None
-    models = data.get("models")
-    unknown_top = sorted(set(data) - {"models"})
-    if unknown_top:
-        raise PricesError(f"Preise in {path} sind nicht vollständig gepflegt: unbekannter Schlüssel "
-                          f"{unknown_top[0]!r}. Keine Rechnung mit Ersatzwerten.")
-    entry = models.get(model) if isinstance(models, dict) else None
-    if not isinstance(entry, dict):
-        raise PricesError(f"Preise in {path} sind nicht vollständig gepflegt: Modell {model!r} fehlt. "
-                          "Keine Rechnung mit Ersatzwerten.")
-    unknown = sorted(set(entry) - ENTRY_KEYS)
-    if unknown:
-        raise _incomplete(path, f"unbekannter Schlüssel {unknown[0]!r}", "(Tippfehler?)")
-    out: dict = {}
-    for field in ("source", "checked"):
-        value = entry.get(field)
-        if field == "checked" and isinstance(value, str) and value.strip():
-            try:
-                value = date.fromisoformat(value.strip())
-            except ValueError:
-                raise _incomplete(path, field, "ist kein Datum (JJJJ-MM-TT)") from None
-        if isinstance(value, date):
-            value = value.isoformat()
-        if not isinstance(value, str) or not value.strip():
-            raise _incomplete(path, field, "fehlt")
-        out[field] = value.strip()
-    for field in PRICE_FIELDS:
-        if field not in entry:
-            raise _incomplete(path, field, "fehlt")
-        value = entry[field]
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
-            raise _incomplete(path, field, "ist keine Zahl")
-        if not (math.isfinite(value) and value > 0):
-            raise _incomplete(path, field, "muss endlich und positiv sein (> 0 verlangt)")
-        out[field] = float(value)
-    return out
 
 
 def usd(tokens: dict[str, float], prices: dict) -> float:
@@ -198,9 +140,8 @@ def _deviation(prices: dict, model: str) -> str | None:
     diff = [f for f in PRICE_FIELDS if not math.isclose(prices[f], getattr(code, f), rel_tol=1e-9, abs_tol=1e-12)]
     if not diff:
         return None
-    return (f"WARNUNG: Der Loop rechnet den Budgetdeckel mit anderen Preisen (src/scout_research/agent/budgets.py: "
-            f"{', '.join(diff)}). Deckel und Schätzung weichen dann voneinander ab; die Code-Tabelle wird hier nicht "
-            "geändert.")
+    return ("Hinweis: budgets.PRICES gilt nur für Demo, Trockenlauf und Tests; der Live-Lauf rechnet mit "
+            f"config/prices.local.toml (Abweichung in: {', '.join(diff)}).")
 
 
 def _head(path: Path, prices: dict) -> list[str]:
@@ -312,7 +253,8 @@ def _share(text: str) -> float:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Kostenschätzung (keine Abrechnung); rechnet nur mit gepflegten Preisen. "
                                      "Modell, max_tokens und Deckel kommen wie beim Loop aus Umgebung und .env.")
-    parser.add_argument("--prices", type=Path, default=DEFAULT_PRICES)
+    parser.add_argument("--prices", type=Path, default=LOCAL_PRICES,
+                        help="Standard: config/prices.local.toml (gitignort, Format der Vorlage config/prices.toml)")
     parser.add_argument("--model", default=None, help="Default: ANTHROPIC_MODEL; im Trace-Modus der Kopf der Datei")
     parser.add_argument("--max-tokens", type=_positive_int, default=None, help="Default: ANTHROPIC_MAX_TOKENS")
     parser.add_argument("--trace", type=Path, nargs="+")

@@ -342,13 +342,14 @@ def test_the_eval_runner_gives_the_sdk_factory_a_str_from_the_environment(tmp_pa
     import eval.run_scenarios as runner
     from scout_research.agent.model_client import ScriptedModelClient
     from scout_research.agent.spend import SpendBudget, SpendLedger
-    from tests.unit.test_eval_live import SCENARIO
+    from tests.unit.test_eval_live import SCENARIO, write_local_prices
 
     built: list[object] = []
     (tmp_path / "project").mkdir()  # Vorbedingung der Schutzprüfungen (TA-1): Wurzel ohne .env, sauberer Arbeitsstand
     (tmp_path / "project" / "pyproject.toml").write_text("", encoding="utf-8")
     monkeypatch.setattr(runner, "PROJECT_ROOT", tmp_path / "project", raising=False)
     monkeypatch.setattr(runner, "GIT_RUNNER", lambda args, cwd, env: (0, ""), raising=False)
+    monkeypatch.setattr(runner, "LOCAL_PRICES", write_local_prices(tmp_path / "project"), raising=False)  # Vorbedingung (TA-3): lokale Preisdatei
     monkeypatch.setattr(runner, "make_sdk_client", lambda key: built.append(key) or "sdk")
     monkeypatch.setattr(runner, "AnthropicAdapter", lambda sdk: ScriptedModelClient([]))
     settings = _settings(runs_dir=tmp_path / "runs")

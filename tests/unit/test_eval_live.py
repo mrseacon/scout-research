@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import sys
+from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -36,6 +37,31 @@ def _clean_project(tmp_path: Path, monkeypatch):
     (root / "pyproject.toml").write_text("", encoding="utf-8")  # N6: die Wurzel muss das Projekt sein
     monkeypatch.setattr(runner, "PROJECT_ROOT", root, raising=False)
     monkeypatch.setattr(runner, "GIT_RUNNER", lambda args, cwd, env: (0, ""), raising=False)
+
+
+FILE_PRICE = {"input": 1.7, "output": 13.0, "cache_read": 0.9, "cache_write": 2.3}
+"""Frei erfundene Preise der Attrappen-Preisdatei (TA-3): bewusst verschieden von `budgets.PRICES`."""
+FILE_SOURCE, FILE_CHECKED = "https://example.test/preise", "2026-01-01"
+
+
+def write_local_prices(root: Path, models: tuple[str, ...] = ("claude-sonnet-5-5", "claude-test-9"), *, source: str = FILE_SOURCE,
+                       checked: str = FILE_CHECKED, **over) -> Path:
+    """Schreibt `config/prices.local.toml` der Fake-Projektwurzel (Format der Vorlage); `over` ersetzt oder entfernt (`None`) Felder."""
+    values = {"source": f'"{source}"', "checked": f'"{checked}"', **{k: str(v) for k, v in FILE_PRICE.items()}, **over}
+    path = root / "config" / "prices.local.toml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(f'[models."{m}"]\n' + "".join(f"{k} = {v}\n" for k, v in values.items() if v is not None) + "\n"
+                            for m in models), encoding="utf-8")
+    return path
+
+
+@pytest.fixture(autouse=True)
+def _local_prices(_clean_project, monkeypatch) -> Path:
+    """Vorbedingung des Live-Pfads (TA-3, O-45): eine gültige lokale Preisdatei in der Fake-Projektwurzel; der Pfad ist die
+    Modulkonstante `LOCAL_PRICES` des Runners."""
+    path = write_local_prices(runner.PROJECT_ROOT)
+    monkeypatch.setattr(runner, "LOCAL_PRICES", path, raising=False)
+    return path
 
 
 SCENARIO = ["--scenario", "b03_ueberspringen"]
@@ -710,3 +736,158 @@ def test_hidden_changes_make_the_work_tree_unclean(tmp_path: Path, capsys, monke
     monkeypatch.setattr(runner, "GIT_RUNNER", lambda args, cwd, env: (0, f"{tag} src/x.py\n") if args[1] == "ls-files" else (0, ""))
     _refused_early(Live(tmp_path), capsys, runner.DIRTY_TREE_TEXT)
     assert sdk_never_built == []
+
+
+# --- Preise aus einer Quelle (TA-3, O-45) -------------------------------------------------------------------------------------
+
+
+def _refused(live: Live, capsys) -> str:
+    assert live.run() == 2
+    captured = capsys.readouterr()
+    assert runner.NO_PRICE_TEXT in captured.err and "config/prices.local.toml" in captured.err
+    assert "Live-Lauf:" not in captured.out and live.input_calls == 0 and live.factory_calls == [] and not live.out.exists()
+    assert not (live.tmp_path / "ledger.json").exists()  # kein Kostenbuchzugriff: die Fabrik wurde nie gerufen
+    return captured.err
+
+
+def test_without_a_local_price_file_the_live_run_refuses_before_factory_preview_and_ledger(tmp_path: Path, capsys, _local_prices) -> None:
+    _local_prices.unlink()
+    live = Live(tmp_path)
+    err = _refused(live, capsys)
+    assert err.strip() == runner.NO_PRICE_TEXT
+    assert str(tmp_path) not in err  # fester Text, kein Pfad und kein Wert
+
+
+@pytest.mark.parametrize("over", [
+    {"input": None}, {"output": None}, {"cache_read": None}, {"cache_write": None}, {"source": None}, {"checked": None},
+    {"input": "0"}, {"output": "-2.0"}, {"cache_read": "inf"}, {"cache_write": "1000.5"},
+    {"source": '"http://example.test/preise"'}, {"checked": '"2999-01-01"'},
+], ids=lambda o: "-".join(f"{k}={v}" for k, v in o.items()))
+def test_an_incomplete_or_implausible_price_file_refuses_with_the_fixed_text(tmp_path: Path, capsys, over) -> None:
+    write_local_prices(runner.PROJECT_ROOT, **over)
+    live = Live(tmp_path)
+    err = _refused(live, capsys)
+    assert err.strip() == runner.NO_PRICE_TEXT and "2999" not in err and "1000.5" not in err
+
+
+def test_a_price_file_for_another_model_refuses(tmp_path: Path, capsys) -> None:
+    write_local_prices(runner.PROJECT_ROOT, models=("claude-anderes-9",))
+    _refused(Live(tmp_path), capsys)
+
+
+def test_the_live_run_costs_and_caps_with_the_values_of_the_file_not_budgets_prices(tmp_path: Path, monkeypatch, capsys) -> None:
+    from scout_research.agent import budgets
+    from scout_research.agent.trace import validate_trace_file
+
+    loops: list = []
+
+    class Spy(runner.AgentLoop):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            loops.append(self)
+
+    monkeypatch.setattr(runner, "AgentLoop", Spy)
+    model = "claude-sonnet-5-5"
+    code_price = budgets.PRICES[model]
+    assert (code_price.input, code_price.output) != (FILE_PRICE["input"], FILE_PRICE["output"])  # Vorbedingung des Tests
+    live = Live(tmp_path)
+    assert live.run() == 0
+    assert loops and all(set(l.config.prices) == {model} for l in loops)
+    for loop in loops:
+        got = loop.config.price
+        assert (got.input, got.output, got.cache_read, got.cache_write) == tuple(FILE_PRICE.values())
+        top = max(FILE_PRICE["input"], FILE_PRICE["cache_read"], FILE_PRICE["cache_write"])  # Obergrenze des nächsten Aufrufs
+        assert loop._upper_usd(SimpleNamespace(max_tokens=100), 1000) == pytest.approx((1000 * top + 100 * FILE_PRICE["output"]) / 1e6)
+    traces = sorted((live.out / "traces").rglob("*.jsonl"))
+    assert traces
+    for trace in traces:
+        events = validate_trace_file(trace)
+        assert events[0].params.price.model_dump() == FILE_PRICE
+        calls = [e for e in events if e.event == "model_call"]
+        assert calls
+        for call in calls:  # Fake-Aufruf mit bekannter Nutzung (1000 Input, 50 Output): Kosten nur aus den Datei-Werten
+            assert call.cost_usd == pytest.approx((1000 * FILE_PRICE["input"] + 50 * FILE_PRICE["output"]) / 1e6)
+            assert call.cost_usd != pytest.approx(cost_usd_of(code_price))
+
+
+def cost_usd_of(price) -> float:
+    return (1000 * price.input + 50 * price.output) / 1e6
+
+
+def test_preview_and_report_name_the_price_source_and_check_date(tmp_path: Path, capsys) -> None:
+    live = Live(tmp_path)
+    assert live.run() == 0
+    shown = capsys.readouterr().out
+    assert FILE_SOURCE in shown and FILE_CHECKED in shown
+    data = json.loads((live.out / "report.json").read_text(encoding="utf-8"))
+    assert data["header"]["prices_source"] == FILE_SOURCE and data["header"]["prices_checked"] == FILE_CHECKED
+    text = (live.out / "report.md").read_text(encoding="utf-8")
+    assert FILE_SOURCE in text and FILE_CHECKED in text
+
+
+def test_a_dry_report_carries_no_price_source(tmp_path: Path) -> None:
+    out = tmp_path / "dry"
+    assert main([*SCENARIO, "--out", str(out)], env={}) == 0
+    header = json.loads((out / "report.json").read_text(encoding="utf-8"))["header"]
+    assert "prices_source" not in header and "prices_checked" not in header
+    assert FILE_SOURCE not in (out / "report.md").read_text(encoding="utf-8")
+
+
+def test_the_live_branch_takes_no_prices_from_the_code_table() -> None:
+    """Architektur: `eval/run_scenarios.py` nennt `PRICES` der Code-Tabelle nirgends (der Live-Pfad bezieht Preise nur aus der Datei)."""
+    import ast
+
+    tree = ast.parse(Path(runner.__file__).read_text(encoding="utf-8"))
+    names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)} | {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
+    imported = {a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) for a in n.names}
+    assert "PRICES" not in names | imported
+
+
+def test_the_preview_shows_the_four_values_the_upper_bound_and_the_age_of_the_check_date(tmp_path: Path, capsys) -> None:
+    from datetime import datetime, timezone
+
+    live = Live(tmp_path)
+    assert live.run() == 0
+    shown = capsys.readouterr().out
+    for key, label in (("input", "Input"), ("output", "Output"), ("cache_read", "Cache-Read"), ("cache_write", "Cache-Write")):
+        assert f"{label} {FILE_PRICE[key]}" in shown
+    assert "$ je Million Token" in shown
+    upper = (10_000 * max(FILE_PRICE["input"], FILE_PRICE["cache_read"], FILE_PRICE["cache_write"]) + 8000 * FILE_PRICE["output"]) / 1e6
+    assert "10000 Input-Token" in shown and "8000 Output-Token" in shown and f"{upper:.4f} $" in shown
+    age = (datetime.now(timezone.utc).date() - date.fromisoformat(FILE_CHECKED)).days
+    assert f"vor {age} Tagen" in shown
+
+
+def test_the_report_header_carries_the_four_values(tmp_path: Path) -> None:
+    live = Live(tmp_path)
+    assert live.run() == 0
+    data = json.loads((live.out / "report.json").read_text(encoding="utf-8"))
+    assert data["header"]["prices_usd_per_mtok"] == FILE_PRICE
+    text = (live.out / "report.md").read_text(encoding="utf-8")
+    for key, label in (("input", "Input"), ("output", "Output"), ("cache_read", "Cache-Read"), ("cache_write", "Cache-Write")):
+        assert f"{label} {FILE_PRICE[key]}" in text
+
+
+def test_run_set_in_live_mode_needs_the_loop_config_and_the_price_info(tmp_path: Path) -> None:
+    from eval.scenarios import load_all
+    from scout_research.agent.budgets import LoopConfig
+
+    sc = load_all()[:1]
+    kw = dict(mode="live", client_factory=runner.dry_client, budget_factory=lambda: None)
+    with pytest.raises(ValueError):
+        runner.run_set(sc, 3, tmp_path, **kw)
+    with pytest.raises(ValueError):
+        runner.run_set(sc, 3, tmp_path, loop_config=LoopConfig(), **kw)
+    with pytest.raises(ValueError):
+        runner.run_set(sc, 3, tmp_path, prices_info={"source": "https://x.test", "checked": "2026-01-01", **FILE_PRICE}, **kw)
+
+
+def test_a_loose_or_linked_price_file_refuses_with_the_fixed_text(tmp_path: Path, capsys, _local_prices) -> None:
+    _local_prices.chmod(0o664)
+    _refused(Live(tmp_path), capsys)
+    _local_prices.chmod(0o600)
+    real = tmp_path / "real.toml"
+    real.write_text(_local_prices.read_text(encoding="utf-8"), encoding="utf-8")
+    _local_prices.unlink()
+    _local_prices.symlink_to(real)
+    _refused(Live(tmp_path), capsys)

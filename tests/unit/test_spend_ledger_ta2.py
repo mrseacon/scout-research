@@ -34,7 +34,7 @@ from scout_research.agent.trace import TraceSchemaError, validate_loop_event
 from scout_research.config import Settings
 from tests.conftest import REAL_LEDGER_DIR
 from tests.unit.loop_harness import Run, say
-from tests.unit.test_eval_live import SCENARIO, Live, _clean_project, _no_sdk_import, _settings  # noqa: F401 — Fixtures der Datei
+from tests.unit.test_eval_live import SCENARIO, Live, _clean_project, _local_prices, _no_sdk_import, _settings  # noqa: F401 — Fixtures der Datei
 from tests.unit.test_model_client import _START, _Final, _Sdk, _Stream, _request
 from tests.unit.test_spend_budget import _expected_first_upper, _first_request
 from tests.unit.tool_world import standard_world

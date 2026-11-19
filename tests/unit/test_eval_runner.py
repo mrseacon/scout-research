@@ -240,7 +240,10 @@ def test_the_dry_banner_only_in_dry_mode_and_the_test_hook_is_marked(tmp_path: P
 
     sc = [s for s in load_all() if s.scenario_id == "b08_kaufen"]
     live = runner.run_set(sc, 3, tmp_path / "a", mode="live", client_factory=runner.dry_client,
-                          budget_factory=lambda: runner.make_budget(scripted=True, ledger_dir=tmp_path / "l"))
+                          budget_factory=lambda: runner.make_budget(scripted=True, ledger_dir=tmp_path / "l"),
+                          loop_config=runner.LoopConfig(),  # Vorbedingung (TA-3): im Modus live Pflicht
+                          prices_info={"source": "https://example.test/preise", "checked": "2026-01-01", "input": 1.7, "output": 13.0,
+                                       "cache_read": 0.9, "cache_write": 2.3})
     assert runner.build_report(live)["banner"] is None and "TROCKENLAUF" not in runner.render_markdown(runner.build_report(live), sc)
     hooked = runner.run_set(sc, 3, tmp_path / "b", test_client_factory=runner.dry_client)
     report = runner.build_report(hooked)

@@ -1,3 +1,5 @@
+# Vorlage, bleibt ohne Werte. Zum Befüllen nach config/prices.local.toml kopieren (gitignoriert, einzige Preisquelle
+# des Live-Laufs und Standard des Schätzers) und dort pflegen.
 # Vom Nutzer zu pflegen. Werte nur aus der offiziellen Preisseite eintragen, mit Quelle und Datum.
 # Das Skript rechnet nicht ohne vollständige Werte (scripts/estimate_cost.py).
 #

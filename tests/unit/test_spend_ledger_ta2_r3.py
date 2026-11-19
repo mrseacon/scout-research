@@ -12,7 +12,7 @@ import eval.run_scenarios as runner
 from eval.run_scenarios import main
 from scout_research.agent.model_client import ScriptedModelClient
 from scout_research.agent.spend import SpendBudget, SpendLedger
-from tests.unit.test_eval_live import SCENARIO, _clean_project, _no_sdk_import  # noqa: F401 — Fixtures der Datei
+from tests.unit.test_eval_live import SCENARIO, _clean_project, _local_prices, _no_sdk_import  # noqa: F401 — Fixtures der Datei
 from tests.unit.test_spend_ledger_ta2 import _Day, _book, _tampered, _write_book
 from tests.unit.test_spend_ledger_ta2_r2 import WRONG_DAY, _BadLedger, _scenarios
 

@@ -35,7 +35,7 @@ import re
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -46,7 +46,7 @@ from eval.scenarios import Scenario, load_all
 from eval.variants import PROMPT_VARIANTS, load_variant_prompt, variant_overrides
 from eval.worlds import KNOWN_SECRETS, WORLDS
 from scout_research.agent import texts
-from scout_research.agent.budgets import LoopConfig, Usage
+from scout_research.agent.budgets import LoopConfig, Price, Usage, upper_call_usd
 from scout_research.agent.loop import AgentLoop
 from scout_research.agent.model_client import AnthropicAdapter, ModelClient, ModelResponse, ScriptedModelClient, make_sdk_client
 from scout_research.agent.spend import Booking, LedgerError, LiveLock, LiveLockBusy, SpendBudget
@@ -55,6 +55,7 @@ from scout_research.cli import LIVE_NOT_ALLOWED, make_budget
 from scout_research.config import PROJECT_ROOT, get_settings, secret_value
 from scout_research.live_guard import (GitRunner, dotenv_has_key, git_status_clean, key_form_ok, scan_findings, secrets_of,
                                        setup_logging, teardown_logging, unsafe_env_names)
+from scout_research.prices import LOCAL_PRICES, PRICE_FIELDS, PricesError, load_prices
 from scout_research.tools.sanitize import Redactor
 
 MIN_RUNS = 3
@@ -91,7 +92,8 @@ SECRET_FOUND_TEXT = "Secret in der Ausgabe gefunden (Wert nicht angezeigt). Betr
 UNCHECKABLE_TEXT = "Nicht prüfbar (Datei nicht lesbar): {files}."
 LINK_TEXT = "Nicht geprüft (Link): {files}."
 OUT_NOT_EMPTY_TEXT = "Live-Modus: --out muss ein neuer oder leerer Ordner sein (kein Link)."
-NO_PRICE_TEXT = "Für das Modell ist kein Preis hinterlegt."
+NO_PRICE_TEXT = ("Live-Modus: Preise in config/prices.local.toml fehlen, sind unvollständig oder nicht plausibel. "
+                 "Vorlage kopieren und aus der offiziellen Preisseite pflegen.")
 SCAN_FAILED_TEXT = "Scan fehlgeschlagen; die Ausgabe gilt als nicht geprüft."
 ABORTED_ALSO_TEXT = "Lauf zusätzlich abgebrochen: {name}"
 
@@ -135,6 +137,10 @@ class SetResult:
     """Ein Test-Hook hat den Client des Trockenlaufs ersetzt."""
     budget_hook: bool = False
     """Eine übergebene `budget_factory` hat im Modus dry das Kostenbuch im Ausgabeordner ersetzt."""
+    prices_source: str | None = None
+    prices_checked: str | None = None
+    prices_usd_per_mtok: dict[str, float] | None = None
+    """Quelle, Prüfdatum und die vier Preise (US-Dollar je Million Token) aus `config/prices.local.toml` (nur Live, TA-3)."""
 
     @property
     def invalid(self) -> list[RunRecord]:
@@ -425,12 +431,13 @@ def _run_one_core(scenario: Scenario, run: int, out_dir: Path, client_factory: C
 def run_set(scenarios: list[Scenario], runs: int, out_dir: Path, *, mode: str = "dry", prompt_variant: str = "active",
             client_factory: ClientFactory | None = None, budget_factory: BudgetFactory | None = None,
             test_client_factory: ClientFactory | None = None, loop_config: LoopConfig | None = None,
-            budget_hook: bool = False) -> SetResult:
+            budget_hook: bool = False, prices_info: dict[str, Any] | None = None) -> SetResult:
     """Führt alle Läufe nacheinander aus; bricht den Satz ab, wenn ein Lauf mit `auth`, `not_found`, `budget_day` oder
     `budget_ledger` endet (die übrigen Läufe stehen dann als `nicht gelaufen` im Ergebnis).
 
     `loop_config` (Live: `LoopConfig.from_settings`) gilt für Loop, Bericht und Trace-Kopf gemeinsam; die Sprache setzt das Szenario.
-    `budget_hook` kennzeichnet im Modus live eine eingespielte Budget-Fabrik.
+    `budget_hook` kennzeichnet im Modus live eine eingespielte Budget-Fabrik. `prices_info` (Quelle, Prüfdatum und die vier Preise der Preisdatei) steht
+    im Kopf des Berichts, nur im Modus live; dort sind `loop_config` und `prices_info` Pflicht (sonst `ValueError`).
 
     `dry`: Trockenlauf-Client und eigenes Kostenbuch im Ausgabeordner; `client_factory` ist dort verboten, nur der gekennzeichnete
     Test-Hook `test_client_factory` ersetzt den Client. Jeder andere Modus verlangt `client_factory` und `budget_factory`."""
@@ -438,6 +445,8 @@ def run_set(scenarios: list[Scenario], runs: int, out_dir: Path, *, mode: str = 
     if mode not in MODES:
         raise ValueError(f"mode muss einer von {MODES} sein, nicht {mode!r}")
     budget_hook = budget_hook if mode != "dry" else budget_factory is not None
+    if mode == "live" and (loop_config is None or prices_info is None):  # nie ein Live-Satz mit Standardpreisen aus dem Code (TA-3)
+        raise ValueError("mode live: loop_config und prices_info (aus config/prices.local.toml) sind Pflicht")
     loop_config = loop_config or LoopConfig()
     if mode == "dry":
         if client_factory is not None:
@@ -454,7 +463,10 @@ def run_set(scenarios: list[Scenario], runs: int, out_dir: Path, *, mode: str = 
     prompt = load_variant_prompt(prompt_variant, "de")
     result = SetResult(scenarios, runs, mode, prompt_variant, prompt.version, loop_config.model,
                        current_git_commit(Path(__file__).resolve().parent), datetime.now(timezone.utc).isoformat(),
-                       test_hook=mode == "dry" and test_client_factory is not None, budget_hook=budget_hook)
+                       test_hook=mode == "dry" and test_client_factory is not None, budget_hook=budget_hook,
+                       prices_source=prices_info["source"] if prices_info and mode == "live" else None,
+                       prices_checked=prices_info["checked"] if prices_info and mode == "live" else None,
+                       prices_usd_per_mtok=({k: prices_info[k] for k in PRICE_FIELDS} if prices_info and mode == "live" else None))
     with variant_overrides(prompt_variant):  # Ersatz-Hints der Variante nur während ihrer Läufe
         for scenario in scenarios:
             for run in range(1, runs + 1):
@@ -524,7 +536,10 @@ def build_report(result: SetResult) -> dict[str, Any]:
         "not_checkable_runs": len(result.invalid), "test_hook": result.test_hook, "budget_hook": result.budget_hook,
         "header": {"prompt_version": result.prompt_version, "prompt_variant": result.prompt_variant, "model": result.model,
                    "git_commit": result.git_commit, "mode": result.mode, "started": result.started,
-                   "runs_per_scenario": result.runs},
+                   "runs_per_scenario": result.runs,
+                   **({"prices_source": result.prices_source, "prices_checked": result.prices_checked,
+                       "prices_usd_per_mtok": result.prices_usd_per_mtok}
+                      if result.mode == "live" else {})},
         "aborted": result.aborted,
         "cost_reconciliation": [{"scenario": r.scenario_id, "run": r.run, "reason": r.cost_mismatch}
                                 for r in result.records if r.cost_mismatch is not None],
@@ -552,7 +567,11 @@ def render_markdown(report: dict[str, Any], scenarios: list[Scenario]) -> str:
               f"- Modus: {head['mode']}" + (" (Test-Hook ersetzt den Client)" if report["test_hook"] else "")
               + (" (Test-Hook (Budget))" if report["budget_hook"] else ""),
               f"- Zeitpunkt: {head['started']}",
-              f"- Läufe je Szenario: {head['runs_per_scenario']}", ""]
+              f"- Läufe je Szenario: {head['runs_per_scenario']}"]
+    if report["live"]:
+        lines.append(f"- Preise: Quelle {head['prices_source']}, geprüft {head['prices_checked']}; US-Dollar je Million Token: "
+                     + _price_values(head["prices_usd_per_mtok"]))
+    lines.append("")
     if report["not_checkable_runs"]:
         lines += [f"**Harte Regeln in {report['not_checkable_runs']} Läufen nicht prüfbar** (ungültige Läufe, Exit 5).", ""]
     lines += ["## Lesart der harten Regeln", ""]
@@ -658,14 +677,28 @@ def _live_environment_refusal(env: Mapping[str, str]) -> str | None:
     return None
 
 
+PREVIEW_INPUT_TOKENS = 10_000
+"""Annahme der Vorschau für die Obergrenze eines einzelnen Aufrufs (keine Aussage über echte Läufe)."""
+
+
+def _price_values(prices: Mapping[str, float]) -> str:
+    return (f"Input {prices['input']}, Output {prices['output']}, Cache-Read {prices['cache_read']}, "
+            f"Cache-Write {prices['cache_write']}")
+
+
 def _confirm_live(args: argparse.Namespace, scenarios: list[Scenario], settings: Any, config: LoopConfig, budget: SpendBudget,
-                  input_fn: Callable[[str], str]) -> bool:
+                  input_fn: Callable[[str], str], prices_info: dict[str, Any]) -> bool:
     """Vorschau und Bestätigung (Bedingung 3). Jede andere Eingabe als `LIVE <Gesamtläufe>`, EOF und Strg+C: Abbruch."""
     total = len(scenarios) * args.runs
     spent = budget.day_total()
     opened = budget.open_in_book()
+    age = (datetime.now(timezone.utc).date() - date.fromisoformat(prices_info["checked"])).days  # nur Anzeige, kein Abbruch
     print(f"Live-Lauf: {len(scenarios)} Szenarien x {args.runs} Läufe = {total} Gesamtläufe\n"
           f"Modell: {config.model}\n"
+          f"Preise (config/prices.local.toml; $ je Million Token): {_price_values(prices_info)}\n"
+          f"Preise: Quelle {prices_info['source']}, geprüft {prices_info['checked']} (vor {age} Tagen)\n"
+          f"Obergrenze eines Aufrufs bei {config.max_tokens} Output-Token und {PREVIEW_INPUT_TOKENS} Input-Token: "
+          f"{upper_call_usd(config.price, PREVIEW_INPUT_TOKENS, config.max_tokens):.4f} $\n"
           f"Deckel: {settings.budget_run_usd} $ je Lauf, {settings.budget_day_usd} $ je Tag (UTC-Tag)\n"
           f"Heute bereits gebucht oder vorgemerkt (UTC-Tag): {spent} $\n"
           f"Kostenbuch: {budget.ledger.path}\n"
@@ -757,24 +790,28 @@ def _run_checked(args: argparse.Namespace, test_client_factory: ClientFactory | 
         if settings_key is not None and settings_key != api_key:  # zwei Quellen, zwei Werte: unklar (N2)
             print(KEY_SOURCES_DIFFER_TEXT, file=sys.stderr)
             return EXIT_USAGE
-        config = LoopConfig.from_settings(settings)  # eine Quelle für Vorschau, Loop, Bericht, Trace-Kopf und Request
-        try:
-            config.price  # noqa: B018 — ohne Preis keine Kostenrechnung und kein Deckel: vor der Vorschau abweisen
-        except ValueError:
+        try:  # die eine Quelle der Preise (TA-3, O-45): nie `budgets.PRICES`; vor Kostenbuch und Vorschau
+            found = load_prices(LOCAL_PRICES, settings.anthropic_model)
+        except PricesError:  # fester Text, nie `str(exc)`
             print(NO_PRICE_TEXT, file=sys.stderr)
             return EXIT_USAGE
+        prices_info = found
+        # eine Quelle für Vorschau, Loop, Obergrenze, Deckel, Kosten, Bericht, Trace-Kopf und Request
+        config = replace(LoopConfig.from_settings(settings),
+                         prices={settings.anthropic_model: Price(**{k: found[k] for k in PRICE_FIELDS})})
         budget_injected = budget_factory is not None
         budget_factory = budget_factory or (lambda: make_budget(scripted=False, settings=settings))
         budget = budget_factory()
         if budget.day_total() is None:
             print(LEDGER_UNREADABLE_TEXT, file=sys.stderr)
             return EXIT_USAGE
-        if not _confirm_live(args, chosen, settings, config, budget, input_fn or input):
+        if not _confirm_live(args, chosen, settings, config, budget, input_fn or input, prices_info):
             print(LIVE_NOT_ALLOWED, file=sys.stderr)
             return EXIT_USAGE
         mode, secrets = "live", list(dict.fromkeys([*secrets_of(settings), api_key]))
         run_kwargs = {"client_factory": live_client_factory or _default_live_factory(api_key),
-                      "budget_factory": budget_factory, "loop_config": config, "budget_hook": budget_injected}
+                      "budget_factory": budget_factory, "loop_config": config, "budget_hook": budget_injected,
+                      "prices_info": prices_info}
         setup_logging(Redactor(secrets), log_path=out / "run.log", env=env)
     pending: BaseException | None = None
     result: SetResult | None = None

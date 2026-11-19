@@ -27,7 +27,7 @@ from enum import Enum
 from typing import Any, Literal
 
 from scout_research.agent import texts
-from scout_research.agent.budgets import LoopConfig, Usage, cost_usd
+from scout_research.agent.budgets import LoopConfig, Usage, cost_usd, upper_call_usd
 from scout_research.agent.model_client import (
     ModelCallError,
     ModelClient,
@@ -530,9 +530,7 @@ class AgentLoop:
     def _upper_usd(self, request: ModelRequest, input_tokens: int) -> float:
         """Obergrenze der Kosten des nächsten Aufrufs aus der Preistabelle der Konfiguration: Input mit dem teuersten
         Satz (Input, Cache-Read, Cache-Write), Output mit `max_tokens` zum Output-Preis."""
-        price = self.config.price
-        input_rate = max(price.input, price.cache_read, price.cache_write)
-        return (input_tokens * input_rate + request.max_tokens * price.output) / 1_000_000
+        return upper_call_usd(self.config.price, input_tokens, request.max_tokens)
 
     def _next_call_upper_usd(self, request: ModelRequest) -> float:
         return self._upper_usd(request, self._upper_input_tokens(request))

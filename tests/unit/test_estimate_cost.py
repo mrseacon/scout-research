@@ -211,7 +211,7 @@ def test_trace_mode_sums_calls_and_errors(tmp_path, capsys) -> None:
     assert "input 1100, output 200, cache_read 4050, cache_write 500" in out
     # (1100 * 1,7 + 200 * 13 + 4050 * 0,9 + 500 * 2,3) / 1e6 = 9265 / 1e6
     assert "0.0093 USD" in out
-    assert "Demo" not in out and "WARNUNG: Ende" not in out and "wurden nicht geschrieben" not in out
+    assert "ACHTUNG: Die Trace-Datei stammt aus einem Demo-Lauf" not in out and "WARNUNG: Ende" not in out and "wurden nicht geschrieben" not in out
     assert "meldet" not in out
 
 
@@ -312,11 +312,13 @@ def test_unreadable_prices_file_aborts_with_fixed_text(tmp_path, capsys) -> None
 # --- Abweichung zur Code-Tabelle -------------------------------------------------------------------------------------
 
 
-def test_deviation_from_code_table_warns_and_equal_values_do_not(tmp_path, capsys) -> None:
+def test_deviation_from_code_table_notes_and_equal_values_do_not(tmp_path, capsys) -> None:
     _, out, _ = _run(capsys, "--prices", str(_prices_file(tmp_path)), *ASSUME)
-    assert "Der Loop rechnet den Budgetdeckel mit anderen Preisen" in out
+    assert ("budgets.PRICES gilt nur für Demo, Trockenlauf und Tests; der Live-Lauf rechnet mit config/prices.local.toml"
+            in out)
+    assert "WARNUNG" not in out and "angleichen" not in out
     code = PRICES[MODEL]
     same = _prices_file(tmp_path, input=str(code.input), output=str(code.output), cache_read=str(code.cache_read),
                         cache_write=str(code.cache_write))
     _, out, _ = _run(capsys, "--prices", str(same), *ASSUME)
-    assert "anderen Preisen" not in out
+    assert "budgets.PRICES gilt nur" not in out

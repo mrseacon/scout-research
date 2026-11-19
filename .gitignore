@@ -13,3 +13,4 @@ dist/
 /eval/golden_set/*.xlsx
 runs/
 /.orchestrator/
+/config/prices.local.toml

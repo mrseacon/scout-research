@@ -24,7 +24,7 @@ from scout_research.agent.budgets import Usage
 from scout_research.agent.model_client import ModelCallError, ModelResponse, ScriptedModelClient
 from scout_research.agent.spend import Booking, LedgerError, SpendBudget, SpendLedger
 from tests.unit.loop_harness import Run, say
-from tests.unit.test_eval_live import SCENARIO, Live, _clean_project, _no_sdk_import  # noqa: F401 — Fixtures der Datei
+from tests.unit.test_eval_live import SCENARIO, Live, _clean_project, _local_prices, _no_sdk_import  # noqa: F401 — Fixtures der Datei
 from tests.unit.test_spend_ledger_ta2 import (_Day, _Tampered, _book, _budget, _init_script, _private_dir, _SMALL, _tampered,
                                               _write_book)
 from tests.unit.tool_world import standard_world
