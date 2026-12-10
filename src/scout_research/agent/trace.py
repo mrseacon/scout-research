@@ -18,6 +18,7 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import json
+import os
 import re
 import secrets
 import subprocess
@@ -457,8 +458,10 @@ def validate_loop_event(event: dict[str, Any]) -> None:
 
 def current_git_commit(cwd: Path | None = None) -> str | None:
     """`git rev-parse HEAD`; bei jedem Fehler (kein Repository, kein git) `None`."""
+    child_env = {name: os.environ[name] for name in ("PATH", "HOME", "LANG") if name in os.environ}  # kein Key, kein Token
     try:
-        done = subprocess.run(["git", "rev-parse", "HEAD"], cwd=cwd, capture_output=True, text=True, timeout=10, check=False)
+        done = subprocess.run(["git", "rev-parse", "HEAD"], cwd=cwd, env=child_env, capture_output=True, text=True, timeout=10,
+                              check=False)
     except (OSError, subprocess.SubprocessError):
         return None
     commit = done.stdout.strip()

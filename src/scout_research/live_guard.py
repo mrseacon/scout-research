@@ -8,6 +8,7 @@ Prüfungen der Umgebung und der .env liefern Namen oder Wahrheitswerte, nie Wert
 
 from __future__ import annotations
 
+import base64
 import logging
 import os
 import re
@@ -18,6 +19,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TextIO
+from urllib.parse import quote, quote_plus
 
 from pydantic_settings.sources import read_env_file
 
@@ -98,11 +100,59 @@ class Finding:
     """`secret` (Wert gefunden), `unreadable` (nicht prüfbar) oder `link` (Symlink, nicht gefolgt, nicht geprüft)."""
 
 
-def scan_findings(paths: Iterable[Path], secrets: Iterable[str]) -> list[Finding]:
-    """Alle Dateien unter den Pfaden (rekursiv, Symlinks werden nicht verfolgt) auf die wörtlichen Secret-Werte durchsuchen.
-    Gibt Fundstellen ohne Wert zurück. Werte unter `MIN_SECRET_LEN` Zeichen werden ignoriert. Was sich nicht prüfen lässt (nicht
-    lesbare Datei, Symlink), wird als eigene Art gemeldet (fail closed). Ohne prüfbare Secrets entfällt der Scan."""
-    needles = sorted({s.encode("utf-8") for s in secrets if s and len(s) >= MIN_SECRET_LEN})
+FRAGMENT_LEN = 12
+"""Länge der Teilstücke (Anfang und Ende) eines API-Keys, die zusätzlich gesucht werden."""
+LEAK_SUFFIX = ".LEAK"
+KEY_PREFIX = re.compile(r"sk-ant-[a-z0-9]+-")
+"""Öffentliches Präfix eines Anthropic-Keys (`sk-ant-api03-`); das Anfangs-Teilstück beginnt dahinter (O-47)."""
+
+
+def _encoded_needles(secret: str) -> set[bytes]:
+    """Kodierte Formen eines Secrets: URL-kodiert (`quote`, `quote_plus`) und Base64 (Standard und urlsafe) in allen drei
+    Byte-Verschiebungen. Von der Base64-Kodierung bleibt nur der stabile innere Teil (Zeichen, die ganz im Secret liegen,
+    ohne Padding), damit das Secret an jeder Stelle kodierter Daten gefunden wird."""
+    raw = secret.encode("utf-8")
+    found = {quote(secret, safe=""), quote_plus(secret)} - {secret}
+    needles = {f.encode("utf-8") for f in found}
+    for encode in (base64.b64encode, base64.urlsafe_b64encode):
+        for shift in range(3):
+            text = encode(b"\0" * shift + raw).decode("ascii").rstrip("=")
+            stable = text[-(-8 * shift // 6):(8 * (shift + len(raw))) // 6]  # ab dem ersten reinen Zeichen, bis zum letzten vollen
+            if stable:
+                needles.add(stable.encode("ascii"))
+    return needles
+
+
+def _mark_leak(file: Path) -> Path:
+    """Benennt die Datei in `<name>.LEAK` um (nie löschen, nie ein vorhandenes Ziel überschreiben: dann `.LEAK.1`, `.LEAK.2` …).
+    Schlägt das Umbenennen fehl, bleibt der alte Pfad."""
+    target, counter = file.with_name(file.name + LEAK_SUFFIX), 0
+    while os.path.lexists(target):
+        counter += 1
+        target = file.with_name(f"{file.name}{LEAK_SUFFIX}.{counter}")
+    try:
+        file.rename(target)
+    except OSError:
+        return file
+    return target
+
+
+def scan_findings(paths: Iterable[Path], secrets: Iterable[str], *, fragment_secrets: Iterable[str] = (),
+                  mark: bool = False) -> list[Finding]:
+    """Alle Dateien unter den Pfaden (rekursiv, Symlinks werden nicht verfolgt) auf die Secret-Werte durchsuchen: wörtlich und
+    in kodierter Form (URL-kodiert, Base64 in drei Verschiebungen). Von `fragment_secrets` (API-Keys) werden zusätzlich die ersten
+    und letzten `FRAGMENT_LEN` Zeichen gesucht; für Adressen und User-Agent gäbe das Fehlalarme. Gibt Fundstellen ohne Wert zurück.
+    Werte unter `MIN_SECRET_LEN` Zeichen werden ignoriert. Mit `mark=True` (nur der Live-Lauf) wird eine Datei mit Fund in `<name>.LEAK` umbenannt (der Fund trägt den
+    neuen Pfad); sonst bleibt jede Datei, wie sie ist. Was sich nicht prüfen lässt (nicht lesbare Datei, Symlink), wird als eigene Art gemeldet (fail closed). Ohne
+    prüfbare Secrets entfällt der Scan."""
+    needles: set[bytes] = set()
+    for secret in {s for s in secrets if s and len(s) >= MIN_SECRET_LEN}:
+        needles.add(secret.encode("utf-8"))
+        needles |= _encoded_needles(secret)
+    for secret in {s for s in fragment_secrets if s and len(s) > FRAGMENT_LEN}:
+        start = prefix.end() if (prefix := KEY_PREFIX.match(secret)) else 0  # das Präfix ist öffentlich und kein Beleg (O-47)
+        head = secret[start:start + FRAGMENT_LEN]
+        needles |= {n.encode("utf-8") for n in (head, secret[-FRAGMENT_LEN:]) if len(n) == FRAGMENT_LEN}
     if not needles:
         return []
     candidates: list[Path] = []
@@ -130,7 +180,7 @@ def scan_findings(paths: Iterable[Path], secrets: Iterable[str]) -> list[Finding
             findings.append(Finding(file, "unreadable"))
             continue
         if any(needle in data for needle in needles):
-            findings.append(Finding(file, "secret"))
+            findings.append(Finding(_mark_leak(file) if mark else file, "secret"))
     return findings
 
 
@@ -219,3 +269,15 @@ def git_status_clean(root: Path, runner: GitRunner | None = None) -> bool:
     if code != 0:
         return False
     return not any(line[:1] == "S" or line[:1].islower() for line in listing.splitlines())
+
+
+def git_ignores(root: Path, path: Path, runner: GitRunner | None = None) -> bool:
+    """Ob git (`check-ignore -q`, im Arbeitsordner `root`) `path` ignoriert. Der Ordner mit Schrägstrich am Ende, damit auch ein
+    noch nicht angelegter Ordner als Ordner gilt (Muster `runs/`). Jeder andere Ausgang als Exit 0 (auch ein Fehler) heißt `False`
+    (fail closed). Kindprozess mit minimaler Umgebung wie bei `git_status_clean`."""
+    child_env = {name: os.environ[name] for name in ("PATH", "HOME", "LANG") if name in os.environ}
+    try:
+        code, _ = (runner or _run_git)(["git", "check-ignore", "-q", f"{path}/"], Path(root), child_env)
+    except Exception:  # noqa: BLE001 — git fehlt oder Zeitüberschreitung: nicht prüfbar
+        return False
+    return code == 0

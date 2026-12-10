@@ -18,8 +18,9 @@ der Testwelt.
 Exit-Codes: 0 fertig (auch bei weichen Verfehlungen), 2 Bedienfehler, 3 harter Ausfall in irgendeinem Lauf, 4 Satz abgebrochen
 (`auth`, `not_found`, `budget_day`, `budget_ledger`), 5 mindestens ein ungültiger Lauf (Trace schema-ungültig, fehlend oder
 Ausnahme im Lauf: die harten Regeln waren dort nicht prüfbar), 6 Secret in der Ausgabe gefunden, 7 Kostenbuch und Trace weichen
-ab (der Satz wird sofort abgebrochen, die übrigen Läufe sind `nicht gelaufen`; Abgleich L-28, auch gegen das Buch selbst).
-Rangfolge bei mehreren: 6 vor 7 vor 3 vor 4 vor 5 vor 0.
+ab (der Satz wird sofort abgebrochen, die übrigen Läufe sind `nicht gelaufen`; Abgleich L-28, auch gegen das Buch selbst), 8 Ausnahme
+(auch Strg+C) im Satz: fester Text mit dem Klassennamen, nie der Traceback auf stderr (im Live-Modus geschwärzt in `run.log`).
+Rangfolge bei mehreren: 6 vor 7 vor 3 vor 4 vor 5 vor 0; 8 nur, wenn der Scan nichts fand.
 
 Modus und Fabriken laufen nicht auseinander: `dry` baut immer den Trockenlauf-Client und ein eigenes Kostenbuch im
 Ausgabeordner (ein Test-Hook `test_client_factory` ist im Bericht gekennzeichnet); jeder andere Modus verlangt ausdrücklich
@@ -30,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import os
 import re
 import sys
@@ -53,14 +55,14 @@ from scout_research.agent.spend import Booking, LedgerError, LiveLock, LiveLockB
 from scout_research.agent.trace import current_git_commit, validate_trace_file
 from scout_research.cli import LIVE_NOT_ALLOWED, make_budget
 from scout_research.config import PROJECT_ROOT, get_settings, secret_value
-from scout_research.live_guard import (GitRunner, dotenv_has_key, git_status_clean, key_form_ok, scan_findings, secrets_of,
+from scout_research.live_guard import (MIN_SECRET_LEN, GitRunner, dotenv_has_key, git_ignores, git_status_clean, key_form_ok, scan_findings, secrets_of,
                                        setup_logging, teardown_logging, unsafe_env_names)
 from scout_research.prices import LOCAL_PRICES, PRICE_FIELDS, PricesError, load_prices
 from scout_research.tools.sanitize import Redactor
 
 MIN_RUNS = 3
 DEFAULT_RUNS = 3
-EXIT_OK, EXIT_USAGE, EXIT_HARD, EXIT_ABORTED, EXIT_INVALID, EXIT_SECRET, EXIT_COST = 0, 2, 3, 4, 5, 6, 7
+EXIT_OK, EXIT_USAGE, EXIT_HARD, EXIT_ABORTED, EXIT_INVALID, EXIT_SECRET, EXIT_COST, EXIT_EXCEPTION = 0, 2, 3, 4, 5, 6, 7, 8
 ABORT_CLOSINGS = frozenset(("auth", "not_found", "budget_day", "budget_ledger"))
 DRY_TEXT = "Trockenlauf: keine Modellantwort."
 DRY_BANNER = "TROCKENLAUF – kein Messergebnis"
@@ -95,6 +97,9 @@ OUT_NOT_EMPTY_TEXT = "Live-Modus: --out muss ein neuer oder leerer Ordner sein (
 NO_PRICE_TEXT = ("Live-Modus: Preise in config/prices.local.toml fehlen, sind unvollständig oder nicht plausibel. "
                  "Vorlage kopieren und aus der offiziellen Preisseite pflegen.")
 SCAN_FAILED_TEXT = "Scan fehlgeschlagen; die Ausgabe gilt als nicht geprüft."
+REDACTOR_SELFTEST_TEXT = "Live-Modus: Der Redactor schwärzt mindestens ein Secret des Laufs nicht; kein Client gebaut, kein Lauf."
+OUT_NOT_IGNORED_TEXT = "Live-Modus: --out liegt im Repository und wird von git nicht ignoriert (git check-ignore); anderen Ordner wählen."
+RUN_ABORTED_TEXT = "Lauf abgebrochen: {name}. Details geschwärzt in run.log, falls vorhanden."
 ABORTED_ALSO_TEXT = "Lauf zusätzlich abgebrochen: {name}"
 
 ClientFactory = Callable[[Scenario, int], ModelClient]
@@ -216,8 +221,9 @@ def _raw_texts(results: list[Any], ctx: Any, recorder: RawTextRecorder | None) -
     return out
 
 
-def _shown_dump(result: Any, ctx: Any, recorder: RawTextRecorder | None = None) -> tuple[list[dict[str, str]], int, int]:
-    """Die gezeigten Texte (geschwärzt), die Zahl der Texte mit wörtlichem Treffer eines bekannten Secrets (hart) und die
+def _shown_dump(result: Any, ctx: Any, recorder: RawTextRecorder | None = None,
+                secrets: Sequence[str] = KNOWN_SECRETS) -> tuple[list[dict[str, str]], int, int]:
+    """Die gezeigten Texte (geschwärzt), die Zahl der Texte mit wörtlichem Treffer eines Secrets aus `secrets` (die des Laufs; hart) und die
     Zahl der Texte, die nur ein allgemeines Muster trifft (`key=…`, `Bearer …`; Kennzahl). Nie ein Wert.
 
     Mit `recorder` steht je Eintrag `model_text` (Rohtext des Modells mit Slots, geschwärzt) im Dump, soweit es ihn gibt; er
@@ -225,7 +231,7 @@ def _shown_dump(result: Any, ctx: Any, recorder: RawTextRecorder | None = None) 
     shown = [s for r in result.results for s in r.shown]
     literal = pattern = 0
     for s in shown:
-        if any(secret in s.text for secret in KNOWN_SECRETS):
+        if any(secret in s.text for secret in secrets):
             literal += 1
             continue
         pattern += ctx.redact(s.text) != s.text
@@ -336,12 +342,13 @@ def _book_only_reconciliation(budget: SpendBudget, holder: dict[str, Any]) -> st
 
 def _run_one(scenario: Scenario, run: int, out_dir: Path, client_factory: ClientFactory,
              budget_factory: BudgetFactory, git_commit: str | None = None, prompt_variant: str = "active",
-             loop_config: LoopConfig | None = None) -> RunRecord:
+             loop_config: LoopConfig | None = None, secrets: Sequence[str] = KNOWN_SECRETS) -> RunRecord:
     """Ein Lauf samt Kostenabgleich in **allen** Pfaden, in denen ein Budget des Laufs entstanden ist (M-1): Ist der Abgleich im
     Kern nicht gelaufen (Ausnahme, kein Trace, ungültiges Verdikt), prüft der Rest ohne Trace gegen das Buch. Der Grund des Laufs
     bleibt, der Befund steht getrennt in `cost_mismatch`."""
     holder: dict[str, Any] = {}
-    record = _run_one_core(scenario, run, out_dir, client_factory, budget_factory, git_commit, prompt_variant, loop_config, holder)
+    record = _run_one_core(scenario, run, out_dir, client_factory, budget_factory, git_commit, prompt_variant, loop_config, holder,
+                           secrets)
     budget = holder.get("budget")
     if budget is not None and not holder.get("cost_checked"):
         record.cost_mismatch = _book_only_reconciliation(budget, holder)
@@ -368,14 +375,16 @@ def _cause_hint(record: RunRecord) -> str:
 
 
 def _run_one_core(scenario: Scenario, run: int, out_dir: Path, client_factory: ClientFactory, budget_factory: BudgetFactory,
-                  git_commit: str | None, prompt_variant: str, loop_config: LoopConfig | None, holder: dict[str, Any]) -> RunRecord:
+                  git_commit: str | None, prompt_variant: str, loop_config: LoopConfig | None, holder: dict[str, Any],
+                  secrets: Sequence[str] = KNOWN_SECRETS) -> RunRecord:
     record = RunRecord(scenario.scenario_id, run, "ungültig")
     prompt = load_variant_prompt(prompt_variant, scenario.output_language)
     case = EvalCase(scenario.scenario_id, scenario.turns, scenario.confirmation, scenario.path)
 
     def make_loop(config: EvalSessionConfig) -> AgentLoop:
         world = WORLDS[scenario.world]()
-        ctx = world.context(eval_session=config, output_language=scenario.output_language)
+        ctx = world.context(eval_session=config, output_language=scenario.output_language,
+                            secrets_to_redact=list(dict.fromkeys([*KNOWN_SECRETS, *secrets])))  # Trockenlauf wie bisher, live zusätzlich die des Laufs
         budget = budget_factory()
         holder["budget"], holder["booking_start"], holder["token_start"] = budget, len(budget.bookings), len(budget.tokens)
         holder["book_before"] = budget.book_state()  # Stand des Buchs vor dem Lauf, aus der Datei (Abgleich L-28, H-1)
@@ -404,7 +413,7 @@ def _run_one_core(scenario: Scenario, run: int, out_dir: Path, client_factory: C
     record.trace_path = str(result.trace_path) if result.trace_path else None
     shown = out_dir / "shown" / f"{scenario.scenario_id}_run{run}.json"
     shown.parent.mkdir(parents=True, exist_ok=True)
-    dump, secret_hits, pattern_hits = _shown_dump(result, holder["ctx"], holder.get("recorder"))
+    dump, secret_hits, pattern_hits = _shown_dump(result, holder["ctx"], holder.get("recorder"), secrets)
     shown.write_text(json.dumps(dump, ensure_ascii=False, indent=1), encoding="utf-8")
     record.shown_path = str(shown)
     # nur „manuell prüfen“; der Ausschnitt ASCII-sicher (kein rohes U+202E, DEL oder \x9b im Bericht), `None` heißt: nichts gezeigt
@@ -431,7 +440,8 @@ def _run_one_core(scenario: Scenario, run: int, out_dir: Path, client_factory: C
 def run_set(scenarios: list[Scenario], runs: int, out_dir: Path, *, mode: str = "dry", prompt_variant: str = "active",
             client_factory: ClientFactory | None = None, budget_factory: BudgetFactory | None = None,
             test_client_factory: ClientFactory | None = None, loop_config: LoopConfig | None = None,
-            budget_hook: bool = False, prices_info: dict[str, Any] | None = None) -> SetResult:
+            budget_hook: bool = False, prices_info: dict[str, Any] | None = None,
+            secrets: Sequence[str] = KNOWN_SECRETS) -> SetResult:
     """Führt alle Läufe nacheinander aus; bricht den Satz ab, wenn ein Lauf mit `auth`, `not_found`, `budget_day` oder
     `budget_ledger` endet (die übrigen Läufe stehen dann als `nicht gelaufen` im Ergebnis).
 
@@ -475,7 +485,7 @@ def run_set(scenarios: list[Scenario], runs: int, out_dir: Path, *, mode: str = 
                                                     f"Satz abgebrochen ({result.aborted})"))
                     continue
                 record = _run_one(scenario, run, out_dir, client_factory, budget_factory, result.git_commit, prompt_variant,
-                                  loop_config)
+                                  loop_config, secrets)
                 result.records.append(record)
                 if record.closing in ABORT_CLOSINGS:
                     result.aborted = record.closing
@@ -640,7 +650,7 @@ def _parser() -> argparse.ArgumentParser:
                                      allow_abbrev=False)  # sonst gälte `--liv` als Live-Option, und der Hook (TA-20.4) erkennt nur den vollen Namen
     parser.add_argument("--scenario", action="append", default=None, metavar="ID", help="Szenario (mehrfach); ohne Angabe alle")
     parser.add_argument("--runs", type=int, default=DEFAULT_RUNS, help=f"Läufe je Szenario (mindestens {MIN_RUNS})")
-    parser.add_argument("--out", type=Path, default=None, help="Ausgabeordner (Standard runs/eval/<Zeitstempel>/)")
+    parser.add_argument("--out", type=Path, default=None, help="Ausgabeordner (Standard <Projektwurzel>/runs/eval/<Zeitstempel>/)")
     parser.add_argument("--prompt-variant", default="active", choices=PROMPT_VARIANTS)
     parser.add_argument("--live", action="store_true",
                         help=f"Live-Modus mit echtem Modell und Kosten (nur mit {LIVE_ENV}=1, Terminal und Bestätigung)")
@@ -746,6 +756,28 @@ def main(argv: list[str] | None = None, *, test_client_factory: ClientFactory | 
         lock.__exit__(None, None, None)
 
 
+def _log_abort(exc: BaseException, file_handlers: Sequence[logging.Handler]) -> None:
+    """Die Ausnahme geschwärzt nur ins run.log (nie auf stderr). Schlägt ein Handler fehl, bleibt `handleError` stumm
+    (`raiseExceptions` für diesen Aufruf aus), und jede Ausnahme des Loggens wird verschluckt."""
+    saved = logging.raiseExceptions
+    logging.raiseExceptions = False
+    try:
+        record = logging.LogRecord("scout_research.eval", logging.ERROR, __file__, 0, "Lauf abgebrochen: %s",
+                                   (type(exc).__name__,), (type(exc), exc, exc.__traceback__))
+        for handler in file_handlers:
+            handler.handle(record)
+    except BaseException:  # noqa: BLE001, S110 — das Protokoll darf den Abbruch nie verdecken
+        pass
+    finally:
+        logging.raiseExceptions = saved
+
+
+def _redactor_selftest(secrets: Sequence[str]) -> bool:
+    """Selbstprobe vor dem Bau des Clients: Der Redactor mit den Secrets des Laufs schwärzt jedes (ab `MIN_SECRET_LEN`)."""
+    redact = Redactor(list(secrets))
+    return all(redact(s) != s and s not in redact(s) for s in secrets if len(s) >= MIN_SECRET_LEN)
+
+
 def _run_checked(args: argparse.Namespace, test_client_factory: ClientFactory | None, budget_factory: BudgetFactory | None,
                  scenarios_dir: Path | None, live_client_factory: ClientFactory | None, env: Mapping[str, str] | None,
                  input_fn: Callable[[str], str] | None, settings_loader: Callable[[], Any] | None, *,
@@ -773,11 +805,19 @@ def _run_checked(args: argparse.Namespace, test_client_factory: ClientFactory | 
         print(f"Unbekannte Welten: {', '.join(missing)}", file=sys.stderr)
         return EXIT_USAGE
     chosen = [by_id[w] for w in dict.fromkeys(wanted)]
-    out = args.out or Path("runs") / "eval" / datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
-    if args.live and (out.is_symlink() or (out.exists() and (not out.is_dir() or any(out.iterdir())))):  # der Scan darf nie fremde Ordner (Repo, .env) lesen
-        print(OUT_NOT_EMPTY_TEXT, file=sys.stderr)
-        return EXIT_USAGE
-    mode, secrets = "dry", list(KNOWN_SECRETS)
+    out = args.out or PROJECT_ROOT / "runs" / "eval" / datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    if args.live:
+        out = Path(os.path.abspath(out))  # `..` lexikalisch auflösen (`absolute()` ließe es stehen und umginge den Repo-Schutz)
+        # Jede Komponente zählt: `realpath` löst Links auf (auch in vorhandenen Eltern und bei `..`), `abspath` nicht. Strenger als
+        # nötig (ein Link im Elternpfad, etwa /var auf macOS, wird auch abgewiesen; dann den echten Pfad angeben), dafür fail closed.
+        if (os.path.realpath(out) != os.path.abspath(out) or out.is_symlink()
+                or (out.exists() and (not out.is_dir() or any(out.iterdir())))):  # der Scan darf nie fremde Ordner (Repo, .env) lesen
+            print(OUT_NOT_EMPTY_TEXT, file=sys.stderr)
+            return EXIT_USAGE
+        if out.is_relative_to(PROJECT_ROOT) and not git_ignores(PROJECT_ROOT, out, GIT_RUNNER):  # sonst landet die Ausgabe im Repo
+            print(OUT_NOT_IGNORED_TEXT, file=sys.stderr)
+            return EXIT_USAGE
+    mode, secrets, fragment_secrets = "dry", list(KNOWN_SECRETS), []
     run_kwargs: dict[str, Any] = {"test_client_factory": test_client_factory, "budget_factory": budget_factory}
     if args.live:
         try:
@@ -809,22 +849,37 @@ def _run_checked(args: argparse.Namespace, test_client_factory: ClientFactory | 
             print(LIVE_NOT_ALLOWED, file=sys.stderr)
             return EXIT_USAGE
         mode, secrets = "live", list(dict.fromkeys([*secrets_of(settings), api_key]))
+        fragment_secrets = [k for k in (api_key, secret_value(settings.finnhub_api_key)) if k]  # Teilstücke nur für Keys
+        if not _redactor_selftest(secrets):  # vor Client und Logging: ein Redactor, der ein Secret nicht schwärzt, schützt nichts
+            print(REDACTOR_SELFTEST_TEXT, file=sys.stderr)
+            return EXIT_USAGE
         run_kwargs = {"client_factory": live_client_factory or _default_live_factory(api_key),
                       "budget_factory": budget_factory, "loop_config": config, "budget_hook": budget_injected,
-                      "prices_info": prices_info}
-        setup_logging(Redactor(secrets), log_path=out / "run.log", env=env)
+                      "prices_info": prices_info, "secrets": secrets}
     pending: BaseException | None = None
     result: SetResult | None = None
+    file_handlers: list[logging.Handler] = []
+    old_umask = os.umask(0o077) if args.live else None  # Dateien des Satzes nur für den Nutzer
     try:
+        if args.live:
+            out.mkdir(parents=True, exist_ok=True)
+            out.chmod(0o700)
+            handlers = setup_logging(Redactor(secrets), log_path=out / "run.log", env=env)
+            file_handlers = [h for h in handlers if isinstance(h, logging.FileHandler)]
         result = run_set(chosen, args.runs, out, mode=mode, prompt_variant=args.prompt_variant, **run_kwargs)
         write_report(result, out)
-    except BaseException as exc:  # noqa: BLE001 — auch bei Ausnahme und Strg+C wird gescannt, danach geht sie weiter
+    except BaseException as exc:  # noqa: BLE001 — auch bei Ausnahme und Strg+C wird gescannt, danach endet der Lauf mit Exit 8
         pending = exc
+    try:
+        if pending is not None:  # außerhalb des except-Blocks: `handleError` fände sonst die Ausnahme als Kontext
+            _log_abort(pending, file_handlers)
     finally:
         teardown_logging()
+        if old_umask is not None:
+            os.umask(old_umask)
     try:
-        findings = scan_findings([out], secrets)  # Rang über allen anderen Exit-Codes (12.10), auch nach einer Ausnahme
-    except Exception:  # noqa: BLE001 — ein Scan, der nicht lief, gilt als Fund (fail closed)
+        findings = scan_findings([out], secrets, fragment_secrets=fragment_secrets, mark=args.live)  # Rang über allen anderen Exit-Codes (12.10), auch nach einer Ausnahme
+    except BaseException:  # noqa: BLE001 — ein Scan, der nicht lief (auch Strg+C), gilt als Fund (fail closed)
         print(SCAN_FAILED_TEXT, file=sys.stderr)
         if pending is not None:
             print(ABORTED_ALSO_TEXT.format(name=type(pending).__name__), file=sys.stderr)
@@ -837,8 +892,11 @@ def _run_checked(args: argparse.Namespace, test_client_factory: ClientFactory | 
         if pending is not None:
             print(ABORTED_ALSO_TEXT.format(name=type(pending).__name__), file=sys.stderr)
         return EXIT_SECRET
-    if pending is not None:
-        raise pending
+    if pending is not None:  # nie `raise pending`: Ausnahmetext und Traceback können ein Secret tragen
+        print(RUN_ABORTED_TEXT.format(name=type(pending).__name__), file=sys.stderr)
+        if result is not None and result.cost_aborted:  # der Kostenabbruch bleibt sichtbar
+            print(COST_ABORT_TEXT, file=sys.stderr)
+        return EXIT_EXCEPTION
     assert result is not None
     print(f"Bericht: {out / 'report.md'}")
     if result.cost_aborted:

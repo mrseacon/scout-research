@@ -339,11 +339,11 @@ def test_the_scan_also_runs_when_the_run_raises_and_a_leak_gives_exit_6(tmp_path
     assert ".jsonl" in err and FINNHUB_KEY not in err and "Lauf zusätzlich abgebrochen: RuntimeError" in err
     assert "Bericht kaputt" not in err
     monkeypatch.setattr(runner, "write_report", lambda r, o: (_ for _ in ()).throw(KeyboardInterrupt()))
-    with pytest.raises(KeyboardInterrupt):
-        main([*SCENARIO, "--out", str(tmp_path / "out2")], env={})
+    assert main([*SCENARIO, "--out", str(tmp_path / "out2")], env={}) == 8  # TA-4: kein Durchreichen mehr, Exit 8
+    assert "Lauf abgebrochen: KeyboardInterrupt" in capsys.readouterr().err
     monkeypatch.setattr(runner, "write_report", lambda r, o: (_ for _ in ()).throw(RuntimeError("x")))
-    with pytest.raises(RuntimeError):
-        main([*SCENARIO, "--out", str(tmp_path / "out3")], env={})
+    assert main([*SCENARIO, "--out", str(tmp_path / "out3")], env={}) == 8
+    assert "Lauf abgebrochen: RuntimeError" in capsys.readouterr().err
     assert real is not None
 
 
