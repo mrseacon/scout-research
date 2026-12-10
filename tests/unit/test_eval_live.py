@@ -12,12 +12,23 @@ from types import SimpleNamespace
 import pytest
 
 import eval.run_scenarios as runner
-from eval.run_scenarios import main
+from eval.run_scenarios import main as _main
 from scout_research.agent.budgets import Usage
 from scout_research.agent.model_client import ModelResponse, ScriptedModelClient
 from scout_research.agent.spend import SpendBudget, SpendLedger
 from scout_research.cli import LIVE_NOT_ALLOWED
 
+
+
+def main(*args, **kwargs) -> int:
+    """`main` des Runners; eine BaseException, die keine `Exception` ist (Strg+C, `SystemExit`), würde pytest abbrechen und den Test
+    nicht scheitern lassen. Hier wird sie ein Fehlschlag, nie mit dem Ausnahmetext (er kann einen Fake-Key tragen)."""
+    try:
+        return _main(*args, **kwargs)
+    except Exception:
+        raise
+    except BaseException as exc:
+        pytest.fail(f"entwich aus main: {type(exc).__name__}", pytrace=False)
 
 
 @pytest.fixture(autouse=True)

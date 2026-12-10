@@ -16,12 +16,11 @@ from urllib.parse import quote, quote_plus
 import pytest
 
 import eval.run_scenarios as runner
-from eval.run_scenarios import main
 from scout_research.agent import trace as trace_mod
 from scout_research.agent.budgets import Usage
 from scout_research.agent.model_client import ModelResponse, ScriptedModelClient
 from scout_research.live_guard import git_ignores, scan_findings
-from tests.unit.test_eval_live import (FAKE_KEY, SCENARIO, Live, _clean_project, _local_prices, _no_sdk_import,  # noqa: F401
+from tests.unit.test_eval_live import (FAKE_KEY, main, SCENARIO, Live, _clean_project, _local_prices, _no_sdk_import,  # noqa: F401
                                        _settings)
 
 ROOT = Path(__file__).resolve().parents[2]
