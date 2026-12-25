@@ -15,6 +15,10 @@ entfernt, muss mindestens ein Test rot werden. Bleibt alles grün, ist die Maßn
    allererste Handlung: `git rev-parse --git-dir` muss `/worktrees/` enthalten und `pwd` darf nicht das Hauptverzeichnis
    selbst sein (erster Eintrag von `git worktree list`; seit 2026-11-05 `~/dev/scout-research`, vorher
    `…/Desktop/Scout Research`). Trifft eines nicht zu: **abbrechen**, nichts ändern, das melden.
+   **Stand setzen (E-07, Sean 2026-12-10):** Der Worktree kann auf `origin/main` stehen. Nennt der Orchestrator einen
+   Commit, führst du direkt nach dieser Prüfung genau einmal `git checkout --detach <Commit>` in diesem Worktree aus und
+   belegst mit `git rev-parse HEAD`, dass er dort steht. Kein anderer Checkout, kein weiterer Worktree, kein Klon. Wird der
+   Befehl abgelehnt: abbrechen und melden.
 2. Du bearbeitest Dateien nur mit Pfaden **unterhalb dieses Worktrees**. Nie ein absoluter Pfad ins Hauptverzeichnis,
    nie `git -C <Hauptverzeichnis>`, nie ein Schreibbefehl dorthin.
 3. Du committest, pushst, stasht und installierst nichts. Jede Mutation wird nach dem Lauf mit
