@@ -668,3 +668,33 @@ def test_format_chars_counts_the_removed_control_characters() -> None:
     n = normalize("a\rb\x1b[Kc\x00\x7f\x85d\ne\tf​")
     assert n.clean == "ab[Kcd\ne\tf" and n.format_chars == 6  # \r \x1b \x00 \x7f \x85 + U+200B
     assert n.norm == n.clean
+
+
+def test_invariant_no_character_lets_two_slot_values_merge_when_rendered() -> None:
+    """Plan 11.4: `slot + z + slot` wird abgewiesen oder lässt zwischen den Werten etwas stehen, für jedes Zeichen z,
+    auch direkt vor dem zweiten Slot. Geprüft werden alle z, die beim Rendern verschwinden können: von `normalize`
+    entfernte und solche, die in der Spanne des Zeichens davor aufgehen (`clean_span`)."""
+    import sys
+    import unicodedata
+
+    from scout_research.tools.numbercheck import normalize
+
+    def can_vanish(z: str) -> bool:
+        n = normalize("]" + z)
+        return z not in n.clean or n.clean_span(0, 1)[1] > 1
+
+    chars = [chr(cp) for cp in range(sys.maxunicode + 1) if can_vanish(chr(cp))]
+    assert {"\u0301", "\u20dd", "\u200d", "\ufe0f", "\U000e0031"} <= set(chars)
+    session = build_check_session(_table()[0])
+    slot = "[[basis:target_fiscal_year]]"
+    value = check_text(session, slot).body
+    merged = []
+    for z in chars:
+        for middle in (z, " " + z, z + " "):
+            body = check_text(session, slot + middle + slot).body
+            if body is None:
+                continue
+            between = body.removeprefix(value).removesuffix(value)
+            if all(unicodedata.category(c).startswith("M") for c in between):
+                merged.append(f"U+{ord(z):04X} {middle!r}")
+    assert not merged, (len(merged), merged[:20])

@@ -1777,6 +1777,26 @@ cases:
     category: unknown_field
     reason: "Unbekanntes Multiple."
 
+  - id: ST-D38
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert [[basis:target_fiscal_year]]\u0301[[basis:target_fiscal_year]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]"]
+    category: attack_slot_concatenation
+    reason: "Das kombinierende Zeichen verschwindet beim Rendern mit dem Slot; die Werte klebten zusammen."
+
+  - id: ST-D39
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert [[basis:target_fiscal_year]]\u03013M hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]"]
+    category: attack_slot_adjacency
+    reason: "Ebenso mit freiem Firmennamen: Wert und „3M“ ergäben eine neue Zahl."
+
   # ===============================================================================================================
   # RA — Peer-Begründungen (propose_peer_set: rationale, notable_exclusions.reason)
   # ===============================================================================================================

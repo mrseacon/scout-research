@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import bisect
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any, Literal
@@ -173,7 +174,8 @@ def _trigger_terms(terms: tuple[str, ...]) -> tuple[str, ...]:
 
 def _adjacency_problems(norm: str, valid: list[tuple[Construct, SlotOk]]) -> list[tuple[int, int, str]]:
     """Slots dürfen mit ihrer Umgebung keine neue Zahl bilden (Plan 11.4): zwei Slots ohne Trennzeichen
-    („44“ aus zweimal „4“), Ziffern oder Vorzeichen davor/danach."""
+    („44“ aus zweimal „4“), Ziffern oder Vorzeichen davor/danach. Ein kombinierendes Zeichen (M*) direkt dahinter ginge
+    beim Rendern mit dem Slot unter (`clean_span`) und trennt deshalb nicht."""
     out: list[tuple[int, int, str]] = []
     paired_before: set[int] = set()
     paired_after: set[int] = set()
@@ -190,8 +192,8 @@ def _adjacency_problems(norm: str, valid: list[tuple[Construct, SlotOk]]) -> lis
                 out.append((c.a - 1, c.b, "Vor einem Slot darf kein Buchstabe, keine Ziffer und kein Vorzeichen stehen."))
         if i not in paired_after and c.b < len(norm):
             ch = norm[c.b]
-            if ch.isalnum() or ch in _FORBIDDEN_AFTER:
-                out.append((c.a, c.b + 1, "Nach einem Slot darf kein Buchstabe, keine Ziffer und kein Prozentzeichen stehen."))
+            if ch.isalnum() or ch in _FORBIDDEN_AFTER or unicodedata.category(ch).startswith("M"):
+                out.append((c.a, c.b + 1, "Nach einem Slot darf kein Buchstabe, keine Ziffer, kein Prozentzeichen und kein kombinierendes Zeichen stehen."))
     return out
 
 
