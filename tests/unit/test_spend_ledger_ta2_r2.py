@@ -205,8 +205,11 @@ def test_exit_7_ranks_above_hard_failures_aborts_and_invalid_runs_and_below_a_se
     monkeypatch.setattr(runner, "evaluate_run", failing)
     book = _write_book(tmp_path / "l.json")
     assert main([*SCENARIO, "--out", str(tmp_path / "a")], env={}, budget_factory=lambda: _tampered("drop", book)) == 7
-    monkeypatch.setattr(runner, "scan_findings", lambda paths, secrets: [SimpleNamespace(kind="secret", path=tmp_path / "b" / "x")])
+    monkeypatch.setattr(runner, "scan_findings", lambda paths, secrets, **kw: [SimpleNamespace(kind="secret", path=tmp_path / "b" / "x")])
+    capsys.readouterr()
     assert main([*SCENARIO, "--out", str(tmp_path / "b")], env={}, budget_factory=lambda: _tampered("drop", book)) == 6
+    err = capsys.readouterr().err  # Exit 6 aus dem Fund, nicht aus einem gescheiterten Scan
+    assert runner.SECRET_FOUND_TEXT.format(files="x") in err and runner.SCAN_FAILED_TEXT not in err
 
 
 def test_the_module_documents_exit_7_and_its_rank() -> None:
@@ -380,6 +383,25 @@ def test_a_successful_settle_leaves_the_budget_unlocked_and_a_failed_one_locked(
     _write_book(budget.ledger.path)  # Vormerkung weg: Buch ungültig für diesen Abschluss
     budget.settle(token, 0.05)
     assert budget.exhausted() == "budget_ledger"
+
+
+def test_a_successful_settle_does_not_unlock_a_budget_locked_by_an_earlier_failure(tmp_path: Path, monkeypatch) -> None:
+    budget = _budget(tmp_path)
+    _, a = budget.reserve(0.3)
+    _, b = budget.reserve(0.3)
+    real_settle = budget.ledger.settle
+
+    def fail_once(token: str, amount_usd: float) -> None:
+        monkeypatch.setattr(budget.ledger, "settle", real_settle)
+        raise LedgerError("Buch nicht schreibbar")
+
+    monkeypatch.setattr(budget.ledger, "settle", fail_once)
+    budget.settle(a, 0.1)
+    assert budget.exhausted() == "budget_ledger"
+    budget.settle(b, 0.1)
+    assert list(json.loads(budget.ledger.path.read_text(encoding="utf-8"))["open"]) == [a]  # b ist im Buch abgeschlossen
+    assert budget.exhausted() == "budget_ledger"  # die frühere Sperre bleibt
+    assert budget.reserve(0.1) == ("budget_ledger", None)
 
 
 # --- N-5: Höchstwerte im Kostenschätzer -----------------------------------------------------------------------------------

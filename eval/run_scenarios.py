@@ -16,8 +16,8 @@ Lauf, Scan des ganzen Ausgabeordners nach dem Satz (`scout_research.live_guard`)
 der Testwelt.
 
 Exit-Codes: 0 fertig (auch bei weichen Verfehlungen), 2 Bedienfehler, 3 harter Ausfall in irgendeinem Lauf, 4 Satz abgebrochen
-(`auth`, `not_found`, `budget_day`, `budget_ledger`, Strg+C = `interrupted`), 5 mindestens ein ungültiger Lauf (Trace schema-ungültig, fehlend oder
-Ausnahme im Lauf: die harten Regeln waren dort nicht prüfbar), 6 Secret in der Ausgabe gefunden, 7 Kostenbuch und Trace weichen
+(`auth`, `not_found`, `budget_day`, `budget_ledger`, Strg+C = `interrupted`, im Live-Modus auch ein ungültiger Lauf = `ungueltiger_lauf`), 5 nur im
+Trockenlauf: mindestens ein ungültiger Lauf (Trace schema-ungültig, fehlend oder Ausnahme im Lauf: die harten Regeln waren dort nicht prüfbar), 6 Secret in der Ausgabe gefunden, 7 Kostenbuch und Trace weichen
 ab (der Satz wird sofort abgebrochen, die übrigen Läufe sind `nicht gelaufen`; Abgleich L-28, auch gegen das Buch selbst), 8 Ausnahme
 (auch Strg+C) im Satz: fester Text mit dem Klassennamen, nie der Traceback auf stderr (im Live-Modus geschwärzt in `run.log`).
 Rangfolge bei mehreren: 6 vor 7 vor 3 vor 4 vor 5 vor 0; 8 nur, wenn der Scan nichts fand.
@@ -447,6 +447,7 @@ def run_set(scenarios: list[Scenario], runs: int, out_dir: Path, *, mode: str = 
             secrets: Sequence[str] = KNOWN_SECRETS) -> SetResult:
     """Führt alle Läufe nacheinander aus; bricht den Satz ab, wenn ein Lauf mit `auth`, `not_found`, `budget_day` oder
     `budget_ledger` endet oder ein Zug durch Strg+C (`interrupted`) abbrach (die übrigen Läufe stehen dann als `nicht gelaufen` im Ergebnis).
+    Im Modus live bricht außerdem jeder ungültige Lauf den Satz ab (`ungueltiger_lauf`, M-1); ein genauerer Grund hat Vorrang.
 
     `loop_config` (Live: `LoopConfig.from_settings`) gilt für Loop, Bericht und Trace-Kopf gemeinsam; die Sprache setzt das Szenario.
     `budget_hook` kennzeichnet im Modus live eine eingespielte Budget-Fabrik. `prices_info` (Quelle, Prüfdatum und die vier Preise der Preisdatei) steht
@@ -496,6 +497,8 @@ def run_set(scenarios: list[Scenario], runs: int, out_dir: Path, *, mode: str = 
                     result.aborted = "interrupted"
                 if record.cost_mismatch is not None:  # Kostenabweichung: der Satz endet sofort (L-28), Vorrang vor dem Schließgrund
                     result.aborted, result.cost_aborted = "kostenabgleich", True
+                if mode == "live" and record.status == "ungültig" and result.aborted is None:  # M-1: nie nach einem ungültigen Lauf weiter bezahlen
+                    result.aborted = "ungueltiger_lauf"
     return result
 
 
@@ -588,7 +591,7 @@ def render_markdown(report: dict[str, Any], scenarios: list[Scenario]) -> str:
                      + _price_values(head["prices_usd_per_mtok"]))
     lines.append("")
     if report["not_checkable_runs"]:
-        lines += [f"**Harte Regeln in {report['not_checkable_runs']} Läufen nicht prüfbar** (ungültige Läufe, Exit 5).", ""]
+        lines += [f"**Harte Regeln in {report['not_checkable_runs']} Läufen nicht prüfbar** (ungültige Läufe{'' if report['live'] else ', Exit 5'}).", ""]
     lines += ["## Lesart der harten Regeln", ""]
     lines += [f"- {rule}: {report['hard_rules_note']}" for rule in HARD_RULES]
     lines += ["", "## Harte Ausfälle", ""]

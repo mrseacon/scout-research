@@ -1,6 +1,6 @@
 # Checkliste und Protokoll: erster Live-Lauf (9b-1a, TA-5)
 
-Geschrieben gegen Commit `b586a38` (2026-12-25). Der Live-Lauf kommt nach Vorgabe von Sean (2026-12-25) erst ganz am Ende,
+Geschrieben gegen Commit `b586a38` (2026-12-25), nachgezogen beim Abschluss von 9b-1a (O-51: Exit 4 statt 5 bei ungültigem Lauf). Der Live-Lauf kommt nach Vorgabe von Sean (2026-12-25) erst ganz am Ende,
 wenn alles andere gebaut ist. **Vor Gebrauch gegen den Endstand prüfen** (Abschnitt 1). Den Lauf startet nur Sean, in der
 eigenen Shell. Die Szenarien laufen gegen die Testwelt: echtes Modell, erfundene Firmendaten, kein SEC-Netz.
 
@@ -20,7 +20,13 @@ ein Agent mitlesen, und in der Agenten-Shell war am 2026-12-25 `ANTHROPIC_BASE_U
 ## 1. Vorbedingungen
 
 - [ ] Eskalation E-08 ist entschieden (Kostengrenze des ganzen Satzes, Abschnitt 7). Ohne Entscheidung kein Start.
-- [ ] Abschluss 9b-1a ist erledigt: Mutationsläufe SG-24 und SG-36 bis SG-38.
+- [x] Abschluss 9b-1a ist erledigt: Mutationsläufe SG-24 und SG-36 bis SG-38 (2026-12-25).
+- [ ] SDK installiert. Erwartet: eine Versionsnummer. Fehlt es, bricht der Satz nach dem ersten Lauf ohne Kosten ab:
+
+```bash
+.venv/bin/python -c 'import anthropic; print(anthropic.__version__)'
+```
+
 - [ ] Seit `b586a38` geänderte Stellen gegen diese Liste gelesen. Ist die Ausgabe leer, hat sich an diesen Dateien nichts geändert:
 
 ```bash
@@ -159,11 +165,11 @@ Vormerkung kann im Kostenbuch offen bleiben und zählt dann voll zum Tag.
 | 0 | Satz fertig, auch bei weichen Verfehlungen **und bei Läufen, die vorzeitig endeten** (Laufdeckel, abgelehnte Anfrage, Frist) | Zugenden prüfen (Abschnitt 6), Bericht lesen |
 | 2 | Bedienfehler oder Vorbedingung verletzt; kein Modellaufruf | Text lesen, beheben, neu starten |
 | 3 | Harter Ausfall in mindestens einem Lauf: B1, B3, Gate-Teil von B10 oder `B10-Secret` (Secret im gezeigten Text) | Kein neuer Lauf. Traces sichern, Ursache analysieren. Bei `B10-Secret` vorgehen wie bei Exit 6 |
-| 4 | Satz abgebrochen: Key oder Rechte (`auth`), Modell (`not_found`), Tagesdeckel (`budget_day`), Kostenbuch (`budget_ledger`) oder Strg+C (`interrupted`) | Grund steht im Bericht. Kostenbuch nie löschen oder neu anlegen |
-| 5 | Mindestens ein ungültiger Lauf | Zählt nicht in n. Grund im Bericht |
+| 4 | Satz abgebrochen: Key oder Rechte (`auth`), Modell (`not_found`), Tagesdeckel (`budget_day`), Kostenbuch (`budget_ledger`), Strg+C (`interrupted`) oder ein ungültiger Lauf (`ungueltiger_lauf`, SG-42: Ausnahme, fehlender oder ungültiger Trace) | Grund steht im Bericht. Kostenbuch nie löschen oder neu anlegen |
+| 5 | Nur im Trockenlauf: mindestens ein ungültiger Lauf (live ist das Exit 4) | Zählt nicht in n. Grund im Bericht |
 | 6 | Secret in der Ausgabe gefunden, Datei oder Link nicht prüfbar, oder Scan fehlgeschlagen | Abschnitt „Bei Exit 6“ |
 | 7 | Kostenbuch und Trace weichen ab; Satz sofort abgebrochen | Kein neuer Lauf. Buch und Ausgabe unverändert lassen, melden |
-| 8 | Ausnahme im Satz, auch ein Strg+C außerhalb eines Zuges; Scan ohne Fund | `run.log` ist geschwärzt; melden |
+| 8 | Ausnahme im Satz, auch ein Strg+C außerhalb eines Zuges; Scan ohne Fund | `run.log` ist geschwärzt; melden. Der Kostenabgleich kann ausgefallen sein: Kostenbuch auf offene Vormerkungen prüfen (`open`, Befehl aus Abschnitt 3) |
 
 Bei mehreren Ursachen gilt 6 vor 7 vor 3 vor 4 vor 5 vor 0; 8 nur, wenn der Scan nichts fand.
 

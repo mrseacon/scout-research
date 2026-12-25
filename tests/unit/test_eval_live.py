@@ -14,8 +14,9 @@ import pytest
 import eval.run_scenarios as runner
 from eval.run_scenarios import main as _main
 from scout_research.agent.budgets import Usage
-from scout_research.agent.model_client import ModelResponse, ScriptedModelClient
+from scout_research.agent.model_client import ModelCallError, ModelResponse, ScriptedModelClient
 from scout_research.agent.spend import SpendBudget, SpendLedger
+from scout_research.agent.trace import TraceLeakError
 from scout_research.cli import LIVE_NOT_ALLOWED
 
 
@@ -475,11 +476,15 @@ def test_the_hint_is_restored_when_a_run_raises(tmp_path: Path, monkeypatch) -> 
 
 
 def test_a_failing_scan_counts_as_a_finding(tmp_path: Path, monkeypatch, capsys) -> None:
-    def broken(paths, secrets):
+    entered: list[int] = []
+
+    def broken(paths, secrets, **kw):
+        entered.append(1)
         raise OSError("kaputt")
 
     monkeypatch.setattr(runner, "scan_findings", broken)
     assert main([*SCENARIO, "--out", str(tmp_path / "out")], env={}) == 6
+    assert entered == [1]  # wirklich der OSError, kein TypeError aus einer falschen Signatur
     assert runner.SCAN_FAILED_TEXT in capsys.readouterr().err
 
 
@@ -902,3 +907,58 @@ def test_a_loose_or_linked_price_file_refuses_with_the_fixed_text(tmp_path: Path
     _local_prices.unlink()
     _local_prices.symlink_to(real)
     _refused(Live(tmp_path), capsys)
+
+
+# --- Ungültiger Lauf im Live-Modus: kein weiterer bezahlter Lauf (M-1) ---------------------------------------------------------
+
+
+def _crash_after_the_run(monkeypatch, exc: type[Exception] = RuntimeError) -> None:
+    real = runner.run_case
+
+    def crashing(*args, **kwargs):  # Programmfehler nach den korrekt gebuchten Aufrufen
+        real(*args, **kwargs)
+        raise exc("nach dem Lauf")
+
+    monkeypatch.setattr(runner, "run_case", crashing)
+
+
+def _stopped_after_run_one(live: Live, reason: str) -> None:
+    assert live.run() == 4
+    assert live.factory_calls == [("b03_ueberspringen", 1)]
+    data = json.loads((live.out / "report.json").read_text(encoding="utf-8"))
+    summary = data["scenarios"]["b03_ueberspringen"]
+    assert data["aborted"] == reason and len(summary["invalid"]) == 1 and len(summary["not_run"]) == 2
+    text = (live.out / "report.md").read_text(encoding="utf-8")
+    assert f"Grund: {reason}." in text and "Exit 5" not in text
+
+
+@pytest.mark.parametrize("exc", [RuntimeError, TraceLeakError])
+def test_a_run_that_raises_stops_the_live_set(tmp_path: Path, monkeypatch, capsys, exc: type[Exception]) -> None:
+    _crash_after_the_run(monkeypatch, exc)
+    _stopped_after_run_one(Live(tmp_path), "ungueltiger_lauf")
+
+
+def test_an_invalid_verdict_stops_the_live_set(tmp_path: Path, monkeypatch, capsys) -> None:
+    real = runner.evaluate_run
+
+    def invalid(path, scenario, **kw):
+        verdict = real(path, scenario, **kw)
+        verdict.valid, verdict.error = False, "erfunden ungültig"
+        return verdict
+
+    monkeypatch.setattr(runner, "evaluate_run", invalid)
+    _stopped_after_run_one(Live(tmp_path), "ungueltiger_lauf")
+
+
+@pytest.mark.parametrize(("kind", "reason"), [("interrupted", "ungueltiger_lauf"),  # Kennzeichen geht mit der Ausnahme verloren (SG-41)
+                                              ("auth", "auth")])  # der genauere Schließgrund hat Vorrang
+def test_a_raise_after_a_model_error_stops_the_live_set(tmp_path: Path, monkeypatch, capsys, kind: str, reason: str) -> None:
+    _crash_after_the_run(monkeypatch)
+    live = Live(tmp_path)
+
+    def factory(scenario, run):
+        live.factory_calls.append((scenario.scenario_id, run))
+        return ScriptedModelClient([ModelCallError(kind)])
+
+    live.factory = factory
+    _stopped_after_run_one(live, reason)
