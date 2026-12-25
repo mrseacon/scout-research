@@ -28,6 +28,10 @@ ALLOWED = {
 }
 
 ASSIGNMENT = re.compile(r"(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)", re.IGNORECASE)
+# Zuweisung hinter Vortext im Kommentar: Schlüsselname, GROSS_MIT_UNTERSTRICH oder langer Wert. Kurzes `wort=wert` ist Prosa.
+COMMENTED_VALUE = re.compile(
+    r"""(?:(?i:[A-Za-z0-9_]*(?:key|token|secret))|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)\s*=\s*\S|=\s*["']?[A-Za-z0-9_-]{16,}"""
+)
 
 
 def violations(path: Path) -> list[tuple[str, int]]:
@@ -37,7 +41,7 @@ def violations(path: Path) -> list[tuple[str, int]]:
         text = line.strip()
         match = ASSIGNMENT.fullmatch(text.lstrip("# \t"))
         if match is None:
-            if text and not text.startswith("#"):
+            if text and (not text.startswith("#") or COMMENTED_VALUE.search(text)):
                 found.append(("<Zeile ohne NAME=>", number))
             continue
         name, value = match[1], match[2].strip()
@@ -77,7 +81,20 @@ CASES = {
     "falscher_wert": (f"ANTHROPIC_MODEL={FAKE}", "ANTHROPIC_MODEL"),
     "lose_zeile": (FAKE, "<Zeile ohne NAME=>"),
     "name_sieht_nicht_nach_variable_aus": (f"{FAKE.replace('-', '_').lower()}=", "<unbekannter Name>"),
+    "kommentar_mit_vortext": (f"# Beispiel: ANTHROPIC_API_KEY={FAKE}", "<Zeile ohne NAME=>"),
+    "kommentar_aufzaehlung": (f"# - ANTHROPIC_API_KEY={FAKE}", "<Zeile ohne NAME=>"),
+    "kommentar_set": (f"# set ANTHROPIC_API_KEY={FAKE}", "<Zeile ohne NAME=>"),
+    "kommentar_nbsp": (f"#\u00a0ANTHROPIC_API_KEY={FAKE}", "<Zeile ohne NAME=>"),
+    "kommentar_zweig_name_key": ("# Beispiel: other_token=x", "<Zeile ohne NAME=>"),
+    "kommentar_zweig_gross_unterstrich": ("# set OTHER_NAME=x", "<Zeile ohne NAME=>"),
+    "kommentar_zweig_langer_wert": (f"# Beispiel: wort={FAKE}", "<Zeile ohne NAME=>"),
+    "kommentar_suffix_key": ("# Beispiel: other_KEY=x", "<Zeile ohne NAME=>"),
+    "kommentar_suffix_secret": ("# Beispiel: other_secret=x", "<Zeile ohne NAME=>"),
 }
+
+
+def test_api_keys_allow_only_empty():
+    assert [name for name, value in ALLOWED.items() if name.endswith("_API_KEY") and value] == []
 
 
 def test_env_example_has_only_placeholders():
@@ -94,7 +111,7 @@ def test_violation_is_reported_without_value(tmp_path, line, name):
     assert FAKE.lower() not in str(failure.value).lower().replace("_", "-")
 
 
-@pytest.mark.parametrize("line", ['ANTHROPIC_API_KEY=""', "# export OUTPUT_LANGUAGE='de'", "EXPORT OUTPUT_LANGUAGE=de", "# Freitext ohne Zuweisung"])
+@pytest.mark.parametrize("line", ['ANTHROPIC_API_KEY=""', "# export OUTPUT_LANGUAGE='de'", "EXPORT OUTPUT_LANGUAGE=de", "# Freitext ohne Zuweisung", "# Hinweis: wort=wert"])
 def test_placeholder_lines_pass(tmp_path, line):
     copy, _ = _copy_with(tmp_path, line)
 
