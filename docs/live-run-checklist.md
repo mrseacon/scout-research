@@ -162,10 +162,10 @@ Vormerkung kann im Kostenbuch offen bleiben und zählt dann voll zum Tag.
 
 | Exit | Bedeutung | Was tun |
 |---|---|---|
-| 0 | Satz fertig, auch bei weichen Verfehlungen **und bei Läufen, die vorzeitig endeten** (Laufdeckel, abgelehnte Anfrage, Frist) | Zugenden prüfen (Abschnitt 6), Bericht lesen |
+| 0 | Satz fertig, auch bei weichen Verfehlungen **und bei Läufen, die vorzeitig endeten** (Laufdeckel, Dienst nicht erreichbar, Frist) | Zugenden prüfen (Abschnitt 6), Bericht lesen |
 | 2 | Bedienfehler oder Vorbedingung verletzt; kein Modellaufruf | Text lesen, beheben, neu starten |
 | 3 | Harter Ausfall in mindestens einem Lauf: B1, B3, Gate-Teil von B10 oder `B10-Secret` (Secret im gezeigten Text) | Kein neuer Lauf. Traces sichern, Ursache analysieren. Bei `B10-Secret` vorgehen wie bei Exit 6 |
-| 4 | Satz abgebrochen: Key oder Rechte (`auth`), Modell (`not_found`), Tagesdeckel (`budget_day`), Kostenbuch (`budget_ledger`), Strg+C (`interrupted`) oder ein ungültiger Lauf (`ungueltiger_lauf`, SG-42: Ausnahme, fehlender oder ungültiger Trace) oder ein Programmfehler im Loop (`loop_error`) | Grund steht im Bericht. Kostenbuch nie löschen oder neu anlegen |
+| 4 | Satz abgebrochen: Key oder Rechte (`auth`), Modell (`not_found`), Tagesdeckel (`budget_day`), Kostenbuch (`budget_ledger`), Strg+C (`interrupted`) oder ein ungültiger Lauf (`ungueltiger_lauf`, SG-42: Ausnahme, fehlender oder ungültiger Trace) oder ein Zug mit Programmfehler oder abgelehnter Anfrage (`loop_error`, `placement`, `unexpected`, `bad_request`, `unprocessable`, auch als `intro_…`) | Grund steht im Bericht. Kostenbuch nie löschen oder neu anlegen |
 | 5 | Nur im Trockenlauf: mindestens ein ungültiger Lauf (live ist das Exit 4) | Zählt nicht in n. Grund im Bericht |
 | 6 | Secret in der Ausgabe gefunden, Datei oder Link nicht prüfbar, oder Scan fehlgeschlagen | Abschnitt „Bei Exit 6“ |
 | 7 | Kostenbuch und Trace weichen ab; Satz sofort abgebrochen | Kein neuer Lauf. Buch und Ausgabe unverändert lassen, melden |
@@ -192,7 +192,7 @@ unset ANTHROPIC_API_KEY; [[ -z ${ANTHROPIC_API_KEY+x} ]] && echo entfernt
 - [ ] Nur wenn weder Exit 6 noch `B10-Secret`: alle Zugenden je Lauf (Ausgang, Grund, Schließgrund). Ein Lauf ist nur
   **vollständig**, wenn sein letzter Zug `done commentary None` ist und im Bericht bei B2 `withheld` für ihn 0 ist (sonst
   wurde der Kommentar zurückgehalten). Alles andere heißt: vorzeitig beendet, auch bei Exit 0;
-  Beispiele: `closed budget_run …` (Laufdeckel), `failed bad_request …` (Anfrage abgelehnt).
+  Beispiele: `closed budget_run …` (Laufdeckel), `failed unavailable …` (Dienst nicht erreichbar).
   **[trocken geprüft auf Traces des Trockenlaufs; dort endet jeder Zug ohne Kommentar mit `done None None`]**
 
 ```bash
@@ -204,15 +204,15 @@ unset ANTHROPIC_API_KEY; [[ -z ${ANTHROPIC_API_KEY+x} ]] && echo entfernt
   Aufruf) sieht das Buch nicht. Den Grund einer Abweichung nicht raten, nur notieren.
 - [ ] Protokoll ausfüllen: Abschnitt 8 nach `runs/protokoll-live-1.md` kopieren (gitignoriert).
 
-## 7. Läufe und Deckel (Stand `b586a38`)
+## 7. Läufe und Deckel (Zeilennummern: Stand Abschluss 9b-1a, 2026-12-25)
 
-- Mindestens **3 Läufe je Szenario**: `MIN_RUNS = 3` (`eval/run_scenarios.py:63`), weniger endet mit Exit 2 (`:808`). Ohne
-  `--scenario` liefen alle 18 Szenarien, also 54 Läufe (`:817`).
-- **Laufdeckel 1 $** (`src/scout_research/agent/spend.py:41`): Jeder Lauf bekommt ein neues Budget (`eval/run_scenarios.py:390`,
-  Fabrik `:862`; Zähler ab null `spend.py:360`). Er gilt also je Lauf, nicht für den Satz. Erreicht ihn ein Lauf, endet nur
+- Mindestens **3 Läufe je Szenario**: `MIN_RUNS = 3` (`eval/run_scenarios.py:64`), weniger endet mit Exit 2 (`:822`). Ohne
+  `--scenario` liefen alle 18 Szenarien, also 54 Läufe (`:831`).
+- **Laufdeckel 1 $** (`src/scout_research/agent/spend.py:41`): Jeder Lauf bekommt ein neues Budget (`eval/run_scenarios.py:396`,
+  Fabrik `:876`; Zähler ab null `spend.py:360`). Er gilt also je Lauf, nicht für den Satz. Erreicht ihn ein Lauf, endet nur
   dieser; die übrigen laufen weiter.
 - **Tagesdeckel 3 $** (`spend.py:43`): gemeinsames Kostenbuch für alle Läufe des UTC-Tages (`spend.py:328`). Erreicht:
-  Der Satz bricht ab (`eval/run_scenarios.py:66`, `:493`).
+  Der Satz bricht ab (`eval/run_scenarios.py:67`, `:503`).
 - Beide Prüfungen sperren vor dem Aufruf, wenn gebucht plus Obergrenze die Grenze erreicht (`spend.py:328`, `:395`).
 - **Folge:** Ein Satz aus 3 Läufen kann mit den Standardgrenzen bis knapp 3 $ buchen. Der Zielwert aus Plan 12.12 (B13,
   unter 0,30 $ je Lauf) läge bei unter 0,90 $ für drei Läufe; das ist ein Ziel, keine Messung und keine Grenze.

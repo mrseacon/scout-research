@@ -16,7 +16,8 @@ Lauf, Scan des ganzen Ausgabeordners nach dem Satz (`scout_research.live_guard`)
 der Testwelt.
 
 Exit-Codes: 0 fertig (auch bei weichen Verfehlungen), 2 Bedienfehler, 3 harter Ausfall in irgendeinem Lauf, 4 Satz abgebrochen
-(`auth`, `not_found`, `budget_day`, `budget_ledger`, Strg+C = `interrupted`, im Live-Modus auch ein ungültiger Lauf = `ungueltiger_lauf` und ein Programmfehler im Loop = `loop_error`), 5 nur im
+(`auth`, `not_found`, `budget_day`, `budget_ledger`, Strg+C = `interrupted`, im Live-Modus auch ein ungültiger Lauf = `ungueltiger_lauf` und ein Zug mit einem Grund aus `FAULT_REASONS`, etwa `loop_error`
+oder `bad_request`), 5 nur im
 Trockenlauf: mindestens ein ungültiger Lauf (Trace schema-ungültig, fehlend oder Ausnahme im Lauf: die harten Regeln waren dort nicht prüfbar), 6 Secret in der Ausgabe gefunden, 7 Kostenbuch und Trace weichen
 ab (der Satz wird sofort abgebrochen, die übrigen Läufe sind `nicht gelaufen`; Abgleich L-28, auch gegen das Buch selbst), 8 Ausnahme
 (auch Strg+C) im Satz: fester Text mit dem Klassennamen, nie der Traceback auf stderr (im Live-Modus geschwärzt in `run.log`).
@@ -64,6 +65,9 @@ MIN_RUNS = 3
 DEFAULT_RUNS = 3
 EXIT_OK, EXIT_USAGE, EXIT_HARD, EXIT_ABORTED, EXIT_INVALID, EXIT_SECRET, EXIT_COST, EXIT_EXCEPTION = 0, 2, 3, 4, 5, 6, 7, 8
 ABORT_CLOSINGS = frozenset(("auth", "not_found", "budget_day", "budget_ledger"))
+FAULT_REASONS = frozenset(("loop_error", "placement", "bad_request", "unprocessable", "unexpected",
+                           "intro_bad_request", "intro_unprocessable", "intro_unexpected"))
+"""Zuggründe, die auf einen Fehler im Code oder in der Request-Form deuten (SG-42): live kein weiterer Lauf."""
 DRY_TEXT = "Trockenlauf: keine Modellantwort."
 DRY_BANNER = "TROCKENLAUF – kein Messergebnis"
 MODES = ("dry", "live")
@@ -124,8 +128,8 @@ class RunRecord:
     """Grund des Kostenabgleichs, wenn Buchungen und Trace nicht übereinstimmen (L-28); der Lauf ist dann `ungültig`."""
     interrupted: bool = False
     """Ein Zug endete durch Strg+C: der Satz bricht ab."""
-    loop_error: bool = False
-    """Ein Zug endete mit einem Programmfehler im Loop: im Modus live bricht der Satz ab."""
+    fault: str | None = None
+    """Grund des ersten Zugs aus `FAULT_REASONS`: im Modus live bricht der Satz damit ab."""
 
 
 @dataclass
@@ -415,7 +419,7 @@ def _run_one_core(scenario: Scenario, run: int, out_dir: Path, client_factory: C
             ctx.edgar.close()
     record.deviations = result.deviations
     record.interrupted = any(r.reason == "interrupted" for r in result.results)
-    record.loop_error = any(r.reason in ("loop_error", "placement") for r in result.results)
+    record.fault = next((r.reason for r in result.results if r.reason in FAULT_REASONS), None)
     record.trace_path = str(result.trace_path) if result.trace_path else None
     shown = out_dir / "shown" / f"{scenario.scenario_id}_run{run}.json"
     shown.parent.mkdir(parents=True, exist_ok=True)
@@ -450,8 +454,9 @@ def run_set(scenarios: list[Scenario], runs: int, out_dir: Path, *, mode: str = 
             secrets: Sequence[str] = KNOWN_SECRETS) -> SetResult:
     """Führt alle Läufe nacheinander aus; bricht den Satz ab, wenn ein Lauf mit `auth`, `not_found`, `budget_day` oder
     `budget_ledger` endet oder ein Zug durch Strg+C (`interrupted`) abbrach (die übrigen Läufe stehen dann als `nicht gelaufen` im Ergebnis).
-    Im Modus live bricht außerdem jeder ungültige Lauf den Satz ab (`ungueltiger_lauf`, M-1), ebenso ein Zug mit Programmfehler im Loop
-    (`loop_error` oder `placement`, Grund `loop_error`; der Lauf zählt trotzdem); ein genauerer Grund hat Vorrang.
+    Im Modus live bricht außerdem jeder ungültige Lauf den Satz ab (`ungueltiger_lauf`, M-1), ebenso ein Zug mit einem Grund aus
+    `FAULT_REASONS` (Programmfehler oder abgelehnte Anfrage; Abbruchgrund ist der Zuggrund, der Lauf zählt trotzdem); ein genauerer
+    Grund hat Vorrang. Vorübergehende Dienstfehler (`unavailable`, `stalled`, `deadline`) brechen nicht ab.
 
     `loop_config` (Live: `LoopConfig.from_settings`) gilt für Loop, Bericht und Trace-Kopf gemeinsam; die Sprache setzt das Szenario.
     `budget_hook` kennzeichnet im Modus live eine eingespielte Budget-Fabrik. `prices_info` (Quelle, Prüfdatum und die vier Preise der Preisdatei) steht
@@ -503,8 +508,8 @@ def run_set(scenarios: list[Scenario], runs: int, out_dir: Path, *, mode: str = 
                     result.aborted, result.cost_aborted = "kostenabgleich", True
                 if mode == "live" and record.status == "ungültig" and result.aborted is None:  # M-1: nie nach einem ungültigen Lauf weiter bezahlen
                     result.aborted = "ungueltiger_lauf"
-                if mode == "live" and record.loop_error and result.aborted is None:  # der Lauf zählt, aber kein weiterer bezahlter
-                    result.aborted = "loop_error"
+                if mode == "live" and record.fault and result.aborted is None:  # der Lauf zählt, aber kein weiterer bezahlter
+                    result.aborted = record.fault
     return result
 
 

@@ -4,10 +4,12 @@ ist in jedem Test eine Attrappe, `anthropic` wird nie importiert."""
 from __future__ import annotations
 
 import json
+import re
 import sys
 from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
+from typing import get_args
 
 import pytest
 
@@ -17,8 +19,10 @@ from scout_research.agent import loop as loop_module
 from scout_research.agent.budgets import Usage
 from scout_research.agent.model_client import ModelCallError, ModelResponse, ScriptedModelClient
 from scout_research.agent.spend import SpendBudget, SpendLedger
-from scout_research.agent.trace import TraceLeakError
+from scout_research.agent.trace import TraceLeakError, TurnReason
 from scout_research.cli import LIVE_NOT_ALLOWED
+from tests.unit.loop_harness import say, use
+from tests.unit.tool_world import AAPL_CIK, MSFT_CIK, NVDA_CIK
 
 
 
@@ -981,7 +985,7 @@ def test_a_program_error_in_the_loop_stops_the_live_set(tmp_path: Path, monkeypa
                                                         turn_reason: str) -> None:
     _break_the_loop(monkeypatch, name, exc)
     live = Live(tmp_path)
-    _stopped_after_run_one(live, "loop_error", invalid=0)
+    _stopped_after_run_one(live, turn_reason, invalid=0)
     trace = next((live.out / "traces").rglob("*.jsonl")).read_text(encoding="utf-8")
     assert f'"reason":"{turn_reason}"' in trace.replace(" ", "")  # der echte Grund des Zugs, nicht nur irgendein Abbruch
 
@@ -994,3 +998,55 @@ def test_a_program_error_in_the_loop_does_not_stop_the_dry_run(tmp_path: Path, m
     summary = data["scenarios"]["b03_ueberspringen"]
     assert data["aborted"] is None and summary["invalid"] == [] and summary["not_run"] == []
     assert len(list((out / "traces").rglob("*.jsonl"))) == 3
+
+
+def _scripted(live: Live, steps) -> None:
+    """Live-Fabrik mit eigenem Skript je Lauf (`steps` baut die Schritte neu)."""
+    def factory(scenario, run):
+        live.factory_calls.append((scenario.scenario_id, run))
+        return ScriptedModelClient(steps())
+
+    live.factory = factory
+
+
+@pytest.mark.parametrize("kind", ["bad_request", "unprocessable", "unexpected"])
+def test_a_request_or_adapter_fault_stops_the_live_set(tmp_path: Path, capsys, kind: str) -> None:
+    live = Live(tmp_path)
+    _scripted(live, lambda: [ModelCallError(kind), say("x")])
+    _stopped_after_run_one(live, kind, invalid=0)
+
+
+def _propose(request):
+    candidate_set = re.findall(r"cs_[A-Za-z0-9_]+", json.dumps(request.messages))[-1]
+    return use(("propose_peer_set", {"candidate_set_id": candidate_set,
+                                     "peers": [{"cik": c, "rationale": "Ähnliches Geschäftsmodell"} for c in (AAPL_CIK, MSFT_CIK)]}))
+
+
+@pytest.mark.parametrize("kind", ["bad_request", "unprocessable", "unexpected"])
+def test_a_fault_at_the_intro_call_stops_the_live_set(tmp_path: Path, capsys, kind: str) -> None:
+    live = Live(tmp_path)
+    _scripted(live, lambda: [use(("resolve_company", {"query": "NVDA"})), use(("find_peer_candidates", {"target_cik": NVDA_CIK})),
+                             _propose, ModelCallError(kind), say("x")])
+    _stopped_after_run_one(live, f"intro_{kind}", invalid=0)
+
+
+def test_an_abort_closing_outranks_a_fault_of_an_earlier_turn(tmp_path: Path, capsys) -> None:
+    live = Live(tmp_path)
+    _scripted(live, lambda: [ModelCallError("unexpected"), ModelCallError("auth")])
+    _stopped_after_run_one(live, "auth", invalid=0)
+    trace = next((live.out / "traces").rglob("*.jsonl")).read_text(encoding="utf-8").replace(" ", "")
+    assert '"reason":"unexpected"' in trace and '"reason":"auth"' in trace  # beide Züge liefen
+
+
+def test_a_temporary_service_error_does_not_stop_the_live_set(tmp_path: Path, capsys) -> None:
+    live = Live(tmp_path)
+    _scripted(live, lambda: [ModelCallError("unavailable"), ModelCallError("unavailable")])
+    assert live.run() == 0
+    assert len(live.factory_calls) == 3
+    data = json.loads((live.out / "report.json").read_text(encoding="utf-8"))
+    summary = data["scenarios"]["b03_ueberspringen"]
+    assert data["aborted"] is None and summary["invalid"] == [] and summary["not_run"] == []
+
+
+def test_every_fault_reason_is_a_turn_reason_of_the_trace() -> None:
+    assert runner.FAULT_REASONS <= set(get_args(TurnReason))  # ein Tippfehler bräche den Satz nie ab
