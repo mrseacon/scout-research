@@ -15,7 +15,7 @@ import re
 import subprocess
 import sys
 import warnings
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TextIO
@@ -43,6 +43,15 @@ KEY_FORM = re.compile(r"[A-Za-z0-9_-]{20,256}")
 GIT_TIMEOUT_SECONDS = 30
 GitRunner = Callable[[list[str], Path, Mapping[str, str]], tuple[int, str]]
 """`(Argumente, Arbeitsordner, Umgebung) -> (Exit-Code, Standardausgabe)`; Tests setzen eine Attrappe ein."""
+KEY_ENV = "ANTHROPIC_API_KEY"
+NO_KEY_TEXT = "Live-Modus: ANTHROPIC_API_KEY fehlt in der Shell-Umgebung (der Key gilt nur aus der Shell-Umgebung)."
+UNSAFE_ENV_TEXT = "Live-Modus: unsichere Umgebungsvariablen gesetzt: {names}. Bitte in dieser Shell entfernen (unset)."
+DOTENV_KEY_TEXT = "Live-Modus: In der .env der Projektwurzel steht ein ANTHROPIC_API_KEY oder sie ist nicht prüfbar. Eintrag entfernen; der Key gilt nur aus der Shell-Umgebung."
+KEY_FORM_TEXT = "Live-Modus: ANTHROPIC_API_KEY hat keine gültige Form (Länge oder Zeichen)."
+NOT_A_PROJECT_TEXT = "Live-Modus: Die Projektwurzel ist nicht auffindbar (pyproject.toml fehlt); nur aus dem Checkout, editierbar installiert."
+DIRTY_TREE_TEXT = "Live-Modus: Der Arbeitsstand ist nicht sauber oder nicht prüfbar (git status). Erst committen oder aufräumen."
+OUT_NOT_EMPTY_TEXT = "Live-Modus: --out muss ein neuer oder leerer Ordner sein (kein Link)."
+OUT_NOT_IGNORED_TEXT = "Live-Modus: --out liegt im Repository und wird von git nicht ignoriert (git check-ignore); anderen Ordner wählen."
 _HANDLER_MARK = "_scout_live_guard"
 _saved_levels: dict[str, int] = {}
 
@@ -281,3 +290,57 @@ def git_ignores(root: Path, path: Path, runner: GitRunner | None = None) -> bool
     except Exception:  # noqa: BLE001 — git fehlt oder Zeitüberschreitung: nicht prüfbar
         return False
     return code == 0
+
+
+def environment_refusal(env: Mapping[str, str], root: Path, git_runner: GitRunner | None = None) -> str | None:
+    """Die Schutzprüfungen vor dem Live-Lauf in fester Reihenfolge (TA-1, erst Projektwurzel (`pyproject.toml`), L-02, L-13, L-14, L-17, L-53): unsichere Umgebung, Key in der
+    .env der Projektwurzel (oder .env nicht prüfbar), Key in `env` fehlt, Key hat keine gültige Form, Arbeitsstand nicht sauber. Gibt
+    den festen Text der ersten Verfehlung zurück, sonst `None`. Der Text nennt Namen, nie Werte."""
+    if not (root / "pyproject.toml").is_file():  # N6: sonst wäre die Wurzel (und damit .env und git) nicht das Projekt
+        return NOT_A_PROJECT_TEXT
+    names = unsafe_env_names(env)
+    if names:
+        return UNSAFE_ENV_TEXT.format(names=", ".join(names))
+    if dotenv_has_key(root / ".env") is not False:  # Key vorhanden oder nicht prüfbar (fail closed)
+        return DOTENV_KEY_TEXT
+    key = env.get(KEY_ENV)
+    if not key:
+        return NO_KEY_TEXT
+    if not key_form_ok(key):
+        return KEY_FORM_TEXT
+    if not git_status_clean(root, git_runner):
+        return DIRTY_TREE_TEXT
+    return None
+
+
+def redactor_selftest(secrets: Sequence[str], redactor: type[Redactor] = Redactor) -> bool:
+    """Selbstprobe vor dem Bau des Clients: Der Redactor mit den Secrets des Laufs schwärzt jedes (ab `MIN_SECRET_LEN`)."""
+    redact = redactor(list(secrets))
+    return all(redact(s) != s and s not in redact(s) for s in secrets if len(s) >= MIN_SECRET_LEN)
+
+
+def inside_project(out: Path, root: Path) -> bool:
+    """Ob `out` oder ein Vorfahr dieselbe Datei wie `root` ist: ein Vergleich der Schreibweisen übersähe Groß- und
+    Kleinschreibung (APFS) und /System/Volumes/Data. Nicht prüfbar zählt als im Repo (fail closed)."""
+    for path in (out, *out.parents):
+        try:
+            if path.samefile(root):
+                return True
+        except FileNotFoundError:  # noch nicht angelegt: die vorhandenen Vorfahren entscheiden
+            continue
+        except OSError:
+            return True
+    return False
+
+
+def output_dir_refusal(out: Path, root: Path, git_runner: GitRunner | None = None) -> str | None:
+    """Ob der Ausgabeordner `out` (schon `Path(os.path.abspath(out))`) abzuweisen ist: kein neuer oder leerer Ordner ohne Link,
+    oder unter `root` und von git nicht ignoriert. Gibt den festen Text zurück, sonst `None`."""
+    # Jede Komponente zählt: `realpath` löst Links auf (auch in vorhandenen Eltern und bei `..`), `abspath` nicht. Strenger als
+    # nötig (ein Link im Elternpfad, etwa /var auf macOS, wird auch abgewiesen; dann den echten Pfad angeben), dafür fail closed.
+    if (os.path.realpath(out) != os.path.abspath(out) or out.is_symlink()
+            or (out.exists() and (not out.is_dir() or any(out.iterdir())))):  # der Scan darf nie fremde Ordner (Repo, .env) lesen
+        return OUT_NOT_EMPTY_TEXT
+    if inside_project(out, root) and not git_ignores(root, out, git_runner):  # sonst landet die Ausgabe im Repo
+        return OUT_NOT_IGNORED_TEXT
+    return None

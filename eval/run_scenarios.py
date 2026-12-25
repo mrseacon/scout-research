@@ -52,12 +52,15 @@ from scout_research.agent import texts
 from scout_research.agent.budgets import LoopConfig, Price, Usage, upper_call_usd
 from scout_research.agent.loop import AgentLoop
 from scout_research.agent.model_client import AnthropicAdapter, ModelClient, ModelResponse, ScriptedModelClient, make_sdk_client
-from scout_research.agent.spend import Booking, LedgerError, LiveLock, LiveLockBusy, SpendBudget
+from scout_research.agent.spend import LedgerError, LiveLock, LiveLockBusy, SpendBudget
 from scout_research.agent.trace import current_git_commit, validate_trace_file
 from scout_research.cli import LIVE_NOT_ALLOWED, make_budget
 from scout_research.config import PROJECT_ROOT, get_settings, secret_value
-from scout_research.live_guard import (MIN_SECRET_LEN, GitRunner, dotenv_has_key, git_ignores, git_status_clean, key_form_ok, scan_findings, secrets_of,
-                                       setup_logging, teardown_logging, unsafe_env_names)
+from scout_research.cost_check import COST_TOLERANCE, _book_check, _expected_days, book_numbers, cost_reconciliation
+from scout_research.live_guard import (DIRTY_TREE_TEXT, DOTENV_KEY_TEXT, KEY_ENV, KEY_FORM_TEXT, NO_KEY_TEXT, NOT_A_PROJECT_TEXT,
+                                       OUT_NOT_EMPTY_TEXT, OUT_NOT_IGNORED_TEXT, UNSAFE_ENV_TEXT, GitRunner, environment_refusal,
+                                       inside_project, output_dir_refusal, redactor_selftest, scan_findings, secrets_of, setup_logging,
+                                       teardown_logging)
 from scout_research.prices import LOCAL_PRICES, PRICE_FIELDS, PricesError, load_prices
 from scout_research.tools.sanitize import Redactor
 
@@ -73,14 +76,7 @@ DRY_BANNER = "TROCKENLAUF – kein Messergebnis"
 MODES = ("dry", "live")
 LIVE_ENV = "SCOUT_EVAL_LIVE"
 LIVE_BANNER = "LIVE – echtes Modell, Kosten angefallen"
-KEY_ENV = "ANTHROPIC_API_KEY"
-NO_KEY_TEXT = "Live-Modus: ANTHROPIC_API_KEY fehlt in der Shell-Umgebung (der Key gilt nur aus der Shell-Umgebung)."
-UNSAFE_ENV_TEXT = "Live-Modus: unsichere Umgebungsvariablen gesetzt: {names}. Bitte in dieser Shell entfernen (unset)."
-DOTENV_KEY_TEXT = "Live-Modus: In der .env der Projektwurzel steht ein ANTHROPIC_API_KEY oder sie ist nicht prüfbar. Eintrag entfernen; der Key gilt nur aus der Shell-Umgebung."
-KEY_FORM_TEXT = "Live-Modus: ANTHROPIC_API_KEY hat keine gültige Form (Länge oder Zeichen)."
-NOT_A_PROJECT_TEXT = "Live-Modus: Die Projektwurzel ist nicht auffindbar (pyproject.toml fehlt); nur aus dem Checkout, editierbar installiert."
 KEY_SOURCES_DIFFER_TEXT = "Live-Modus: Settings und Shell-Umgebung liefern verschiedene ANTHROPIC_API_KEY-Werte; Quelle unklar."
-DIRTY_TREE_TEXT = "Live-Modus: Der Arbeitsstand ist nicht sauber oder nicht prüfbar (git status). Erst committen oder aufräumen."
 GIT_RUNNER: GitRunner | None = None
 """Ersatz für den git-Aufruf des Arbeitsstands (nur Tests); `None` ruft das echte git in `PROJECT_ROOT`."""
 NO_SETTINGS_TEXT = "Live-Modus: Die Settings sind nicht lesbar (siehe .env)."
@@ -92,17 +88,13 @@ COST_ABORT_TEXT = "Kostenbuch und Trace weichen ab; Satz abgebrochen. Siehe Beri
 CAUSE_LOOP_ERROR = " Ursache vermutlich Programmfehler: loop_error."
 CAUSE_EXCEPTION = " Ursache vermutlich Programmfehler: Ausnahme im Lauf."
 """Feste Hinweise am Kostenbefund (nie Ausnahmetext): Im Trace steht ein `loop_error` bzw. der Lauf endete mit einer Ausnahme."""
-COST_TOLERANCE = 1e-9
-"""Toleranz des Kostenabgleichs (L-28): nur Gleitkomma-Rauschen, kein Spielraum für Abweichungen."""
 SECRET_FOUND_TEXT = "Secret in der Ausgabe gefunden (Wert nicht angezeigt). Betroffene Dateien: {files}. Ausgabe nicht weitergeben."
 UNCHECKABLE_TEXT = "Nicht prüfbar (Datei nicht lesbar): {files}."
 LINK_TEXT = "Nicht geprüft (Link): {files}."
-OUT_NOT_EMPTY_TEXT = "Live-Modus: --out muss ein neuer oder leerer Ordner sein (kein Link)."
 NO_PRICE_TEXT = ("Live-Modus: Preise in config/prices.local.toml fehlen, sind unvollständig oder nicht plausibel. "
                  "Vorlage kopieren und aus der offiziellen Preisseite pflegen.")
 SCAN_FAILED_TEXT = "Scan fehlgeschlagen; die Ausgabe gilt als nicht geprüft."
 REDACTOR_SELFTEST_TEXT = "Live-Modus: Der Redactor schwärzt mindestens ein Secret des Laufs nicht; kein Client gebaut, kein Lauf."
-OUT_NOT_IGNORED_TEXT = "Live-Modus: --out liegt im Repository und wird von git nicht ignoriert (git check-ignore); anderen Ordner wählen."
 RUN_ABORTED_TEXT = "Lauf abgebrochen: {name}. Details geschwärzt in run.log, falls vorhanden."
 ABORTED_ALSO_TEXT = "Lauf zusätzlich abgebrochen: {name}"
 
@@ -249,82 +241,9 @@ def _shown_dump(result: Any, ctx: Any, recorder: RawTextRecorder | None = None,
     return dump, literal, pattern
 
 
-def _book_check(expected: float, source: str, open_in_book: int, book_delta: float | None, day_deltas: dict[str, float] | None,
-                expected_days: dict[str | None, float], book_checked: bool) -> str | None:
-    """Der Teil des Abgleichs, der das **Buch** liest (H-1): Keiner der Tokens des Laufs ist im Buch noch offen, die Änderung der
-    Buchsumme (alle Tage plus offene Vormerkungen) gleicht `expected`, und **je Tag** gleicht die Änderung der Tagessumme den
-    Beträgen der Buchungen mit diesem Tag (`expected_days`); jeder andere Tag bleibt unverändert. So gibt es keinen Fehlalarm bei einem
-    Lauf über 00:00 UTC (die Buchung geht in den Tag der Vormerkung), und eine Buchung in den falschen Tag oder eine Änderung an
-    einem fremden Tag wird gefunden. `book_checked` ohne Werte heißt: das Buch war nicht lesbar."""
-    if not (book_checked or book_delta is not None):
-        return None
-    if book_delta is None or day_deltas is None:
-        return "Kostenabgleich: Kostenbuch vor oder nach dem Lauf nicht lesbar"
-    if open_in_book:
-        return f"Kostenabgleich: {open_in_book} Vormerkungen dieses Laufs sind im Buch noch offen"
-    if abs(book_delta - expected) > COST_TOLERANCE:
-        return f"Kostenabgleich: Buchsumme des Laufs {book_delta:.9f} weicht von den Beträgen {source} {expected:.9f} ab"
-    for day in sorted({*day_deltas, *expected_days}, key=str):  # auch Tage, die der Lauf nicht berührt haben darf
-        delta, wanted = day_deltas.get(day, 0.0), expected_days.get(day, 0.0)
-        if abs(delta - wanted) > COST_TOLERANCE:
-            return f"Kostenabgleich: Tagessumme {day} {delta:.9f} weicht von den Beträgen {source} {wanted:.9f} ab"
-    return None
-
-
-def _expected_days(bookings: Sequence[Booking]) -> dict[str | None, float]:
-    out: dict[str | None, float] = {}
-    for b in bookings:
-        out[b.day] = out.get(b.day, 0.0) + b.charged
-    return out
-
-
-def cost_reconciliation(bookings: Sequence[Booking], events: Sequence[Any], open_in_run: int = 0, *,
-                        book_delta: float | None = None, day_deltas: dict[str, float] | None = None, open_in_book: int = 0,
-                        book_checked: bool = False) -> str | None:
-    """Harter Abgleich der Buchungen eines Laufs mit seinem Trace und dem Buch (L-28). Gibt `None` zurück, wenn alles stimmt, sonst
-    den Grund (beginnt mit `Kostenabgleich: `, nur Zahlen, nie Texte aus dem Lauf). Geprüft wird: (1) Zahl der Buchungen == Zahl der
-    Ereignisse `model_call` und `model_error`; keine offene Vormerkung des Laufs; (2) Summe der bekannten Istwerte ==
-    `end.session_cost_usd`; (3) Zahl der Buchungen ohne Nutzung == Zahl der `model_error` ohne Input-Tokens; (4) Summe der
-    `charged_usd` im Trace == Summe der gebuchten Beträge; (5) gegen das Buch selbst (nur mit `book_delta`/`book_checked`, siehe
-    `_book_check`): Tokens des Laufs nicht mehr offen, Änderung von Buchsumme und Tagessumme == Summe der `charged_usd` im Trace.
-    Toleranz `COST_TOLERANCE`."""
-    calls = [e for e in events if e.event == "model_call"]
-    errors = [e for e in events if e.event == "model_error"]
-    ends = [e for e in events if e.event == "end"]
-    if len(bookings) != len(calls) + len(errors):
-        return f"Kostenabgleich: {len(bookings)} Buchungen, aber {len(calls) + len(errors)} Modellereignisse im Trace"
-    if open_in_run:
-        return f"Kostenabgleich: {open_in_run} offene Vormerkungen des Laufs"
-    if not ends:
-        return "Kostenabgleich: kein Abschluss-Ereignis im Trace"
-    known = sum(b.actual for b in bookings if b.actual is not None)
-    if abs(known - ends[-1].session_cost_usd) > COST_TOLERANCE:
-        return f"Kostenabgleich: Summe der Istwerte {known:.9f} weicht von der Sitzungssumme {ends[-1].session_cost_usd:.9f} ab"
-    without_usage = sum(1 for b in bookings if b.actual is None)
-    errors_without_usage = sum(1 for e in errors if e.input_tokens is None)
-    if without_usage != errors_without_usage:
-        return f"Kostenabgleich: {without_usage} Buchungen ohne Nutzung, aber {errors_without_usage} Fehler ohne Nutzung im Trace"
-    booked = sum(b.charged for b in bookings)
-    traced = sum(e.charged_usd for e in (*calls, *errors))
-    if abs(booked - traced) > COST_TOLERANCE:
-        return f"Kostenabgleich: gebuchte Summe {booked:.9f} weicht von der Summe im Trace {traced:.9f} ab"
-    return _book_check(traced, "im Trace", open_in_book, book_delta, day_deltas, _expected_days(bookings), book_checked)
-
-
 def _book_numbers(budget: SpendBudget, holder: dict[str, Any]) -> dict[str, Any]:
-    """Liest das Buch nach dem Lauf und bildet die Änderungen gegenüber dem Stand davor (`holder["book_before"]`, vor dem Lauf
-    gelesen). Unlesbar nach dem Lauf, oder davor unlesbar, obwohl der Lauf gebucht hat: `book_checked` ohne Werte."""
-    before, after = holder.get("book_before"), budget.book_state()
-    start = holder["token_start"]
-    if before is None and not budget.tokens[start:] and not budget.bookings[holder["booking_start"]:]:
-        # Das Buch war schon vor dem Lauf unlesbar und der Lauf hat nichts vorgemerkt und nichts gebucht: Der Satz bricht ohnehin über
-        # `budget_ledger` ab (Exit 4). Das ist kein Kostenbefund; ein Befund hier gäbe Exit 7 für einen bekannten, erklärten Zustand.
-        return {}
-    if before is None or after is None:
-        return {"book_checked": True}
-    mine = set(budget.tokens[start:])
-    deltas = {d: after.days.get(d, 0.0) - before.days.get(d, 0.0) for d in {*before.days, *after.days}}
-    return {"book_delta": after.total - before.total, "day_deltas": deltas, "open_in_book": len(mine & after.open_tokens)}
+    """`book_numbers` mit dem Stand vor dem Lauf aus `holder`."""
+    return book_numbers(budget, holder.get("book_before"), holder["booking_start"], holder["token_start"])
 
 
 def _reconcile_run(budget: SpendBudget, holder: dict[str, Any], trace_path: str) -> str | None:
@@ -686,24 +605,8 @@ def _default_live_factory(api_key: str) -> ClientFactory:
 
 
 def _live_environment_refusal(env: Mapping[str, str]) -> str | None:
-    """Die Schutzprüfungen vor dem Live-Lauf in fester Reihenfolge (TA-1, erst Projektwurzel (`pyproject.toml`), L-02, L-13, L-14, L-17, L-53): unsichere Umgebung, Key in der
-    .env der Projektwurzel (oder .env nicht prüfbar), Key in `env` fehlt, Key hat keine gültige Form, Arbeitsstand nicht sauber. Gibt
-    den festen Text der ersten Verfehlung zurück, sonst `None`. Der Text nennt Namen, nie Werte."""
-    if not (PROJECT_ROOT / "pyproject.toml").is_file():  # N6: sonst wäre die Wurzel (und damit .env und git) nicht das Projekt
-        return NOT_A_PROJECT_TEXT
-    names = unsafe_env_names(env)
-    if names:
-        return UNSAFE_ENV_TEXT.format(names=", ".join(names))
-    if dotenv_has_key(PROJECT_ROOT / ".env") is not False:  # Key vorhanden oder nicht prüfbar (fail closed)
-        return DOTENV_KEY_TEXT
-    key = env.get(KEY_ENV)
-    if not key:
-        return NO_KEY_TEXT
-    if not key_form_ok(key):
-        return KEY_FORM_TEXT
-    if not git_status_clean(PROJECT_ROOT, GIT_RUNNER):
-        return DIRTY_TREE_TEXT
-    return None
+    """`environment_refusal` mit Projektwurzel und git-Aufruf des Runners (zur Laufzeit gelesen)."""
+    return environment_refusal(env, PROJECT_ROOT, GIT_RUNNER)
 
 
 PREVIEW_INPUT_TOKENS = 10_000
@@ -792,23 +695,13 @@ def _log_abort(exc: BaseException, file_handlers: Sequence[logging.Handler]) -> 
 
 
 def _redactor_selftest(secrets: Sequence[str]) -> bool:
-    """Selbstprobe vor dem Bau des Clients: Der Redactor mit den Secrets des Laufs schwärzt jedes (ab `MIN_SECRET_LEN`)."""
-    redact = Redactor(list(secrets))
-    return all(redact(s) != s and s not in redact(s) for s in secrets if len(s) >= MIN_SECRET_LEN)
+    """`redactor_selftest` mit der `Redactor`-Klasse des Runners."""
+    return redactor_selftest(secrets, Redactor)
 
 
 def _inside_project(out: Path) -> bool:
-    """Ob `out` oder ein Vorfahr dieselbe Datei wie `PROJECT_ROOT` ist: ein Vergleich der Schreibweisen übersähe Groß- und
-    Kleinschreibung (APFS) und /System/Volumes/Data. Nicht prüfbar zählt als im Repo (fail closed)."""
-    for path in (out, *out.parents):
-        try:
-            if path.samefile(PROJECT_ROOT):
-                return True
-        except FileNotFoundError:  # noch nicht angelegt: die vorhandenen Vorfahren entscheiden
-            continue
-        except OSError:
-            return True
-    return False
+    """`inside_project` mit der Projektwurzel des Runners."""
+    return inside_project(out, PROJECT_ROOT)
 
 
 def _run_checked(args: argparse.Namespace, test_client_factory: ClientFactory | None, budget_factory: BudgetFactory | None,
@@ -841,14 +734,9 @@ def _run_checked(args: argparse.Namespace, test_client_factory: ClientFactory | 
     out = args.out or PROJECT_ROOT / "runs" / "eval" / datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
     if args.live:
         out = Path(os.path.abspath(out))  # `..` lexikalisch auflösen (`absolute()` ließe es stehen und umginge den Repo-Schutz)
-        # Jede Komponente zählt: `realpath` löst Links auf (auch in vorhandenen Eltern und bei `..`), `abspath` nicht. Strenger als
-        # nötig (ein Link im Elternpfad, etwa /var auf macOS, wird auch abgewiesen; dann den echten Pfad angeben), dafür fail closed.
-        if (os.path.realpath(out) != os.path.abspath(out) or out.is_symlink()
-                or (out.exists() and (not out.is_dir() or any(out.iterdir())))):  # der Scan darf nie fremde Ordner (Repo, .env) lesen
-            print(OUT_NOT_EMPTY_TEXT, file=sys.stderr)
-            return EXIT_USAGE
-        if _inside_project(out) and not git_ignores(PROJECT_ROOT, out, GIT_RUNNER):  # sonst landet die Ausgabe im Repo
-            print(OUT_NOT_IGNORED_TEXT, file=sys.stderr)
+        refusal = output_dir_refusal(out, PROJECT_ROOT, GIT_RUNNER)
+        if refusal is not None:
+            print(refusal, file=sys.stderr)
             return EXIT_USAGE
     mode, secrets, fragment_secrets = "dry", list(KNOWN_SECRETS), []
     run_kwargs: dict[str, Any] = {"test_client_factory": test_client_factory, "budget_factory": budget_factory}
