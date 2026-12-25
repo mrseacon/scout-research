@@ -1,8 +1,7 @@
 """Schutz vor und nach einem Live-Lauf (Plan 12.10; TA-1 aus Schritt 9b-1a): Prüfung der Umgebung, des Keys und des
 Arbeitsstands vor dem Lauf; Logging mit Schwärzung und Scan der Ausgaben (N2) währenddessen und danach.
 
-Ein eigenes Modul, weil CLI und Runner (`eval/run_scenarios.py`) dasselbe brauchen; die Anbindung an die CLI steht noch aus
-(Restpunkt vor deren Live-Modus). Hier steht kein Netz- und kein SDK-Zugriff, und nirgends ein Secret-Wert in einer Ausgabe: Die
+Ein eigenes Modul, weil CLI (`live_chat.py`) und Runner (`eval/run_scenarios.py`) dasselbe brauchen. Hier steht kein Netz- und kein SDK-Zugriff, und nirgends ein Secret-Wert in einer Ausgabe: Die
 Prüfungen der Umgebung und der .env liefern Namen oder Wahrheitswerte, nie Werte.
 """
 
@@ -16,14 +15,17 @@ import subprocess
 import sys
 import warnings
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, TextIO
 from urllib.parse import quote, quote_plus
 
 from pydantic_settings.sources import read_env_file
 
+from scout_research.agent.budgets import LoopConfig, Price
+from scout_research.agent.spend import LedgerError, LiveLock, LiveLockBusy
 from scout_research.config import secret_value
+from scout_research.prices import PRICE_FIELDS
 from scout_research.tools.sanitize import RedactingFilter, Redactor
 
 SDK_LOGGERS = ("anthropic", "httpx", "httpx2")
@@ -52,23 +54,39 @@ NOT_A_PROJECT_TEXT = "Live-Modus: Die Projektwurzel ist nicht auffindbar (pyproj
 DIRTY_TREE_TEXT = "Live-Modus: Der Arbeitsstand ist nicht sauber oder nicht prüfbar (git status). Erst committen oder aufräumen."
 OUT_NOT_EMPTY_TEXT = "Live-Modus: --out muss ein neuer oder leerer Ordner sein (kein Link)."
 OUT_NOT_IGNORED_TEXT = "Live-Modus: --out liegt im Repository und wird von git nicht ignoriert (git check-ignore); anderen Ordner wählen."
+FAULT_REASONS = frozenset(("loop_error", "placement", "bad_request", "unprocessable", "unexpected",
+                           "intro_bad_request", "intro_unprocessable", "intro_unexpected"))
+"""Zuggründe, die auf einen Fehler im Code oder in der Request-Form deuten (SG-42): live kein weiterer Lauf."""
+KEY_SOURCES_DIFFER_TEXT = "Live-Modus: Settings und Shell-Umgebung liefern verschiedene ANTHROPIC_API_KEY-Werte; Quelle unklar."
+NO_SETTINGS_TEXT = "Live-Modus: Die Settings sind nicht lesbar (siehe .env)."
+LEDGER_UNREADABLE_TEXT = "Live-Modus: Das Kostenbuch ist nicht lesbar; ohne Tagessumme kein Live-Lauf."
+LOCK_BUSY_TEXT = "Live-Modus: Ein anderer Live-Lauf läuft gerade (Sperre belegt)."
+LOCK_UNAVAILABLE_TEXT = ("Live-Modus: Der Ordner des Kostenbuchs fehlt oder ist unsicher (Rechte, Link, Besitzer); "
+                         "einmalig anlegen mit scripts/init_spend_ledger.py.")
+SECRET_FOUND_TEXT = "Secret in der Ausgabe gefunden (Wert nicht angezeigt). Betroffene Dateien: {files}. Ausgabe nicht weitergeben."
+UNCHECKABLE_TEXT = "Nicht prüfbar (Datei nicht lesbar): {files}."
+LINK_TEXT = "Nicht geprüft (Link): {files}."
+NO_PRICE_TEXT = ("Live-Modus: Preise in config/prices.local.toml fehlen, sind unvollständig oder nicht plausibel. "
+                 "Vorlage kopieren und aus der offiziellen Preisseite pflegen.")
+SCAN_FAILED_TEXT = "Scan fehlgeschlagen; die Ausgabe gilt als nicht geprüft."
+REDACTOR_SELFTEST_TEXT = "Live-Modus: Der Redactor schwärzt mindestens ein Secret des Laufs nicht; kein Client gebaut, kein Lauf."
 _HANDLER_MARK = "_scout_live_guard"
 _saved_levels: dict[str, int] = {}
 
 
 def setup_logging(redactor: Redactor, *, stream: TextIO | None = None, log_path: Path | None = None,
-                  env: Mapping[str, str] | None = None) -> list[logging.Handler]:
+                  env: Mapping[str, str] | None = None, stderr: bool = True) -> list[logging.Handler]:
     """SDK-Logger auf `WARNING`; je Ausgabe ein Handler am Root-Logger mit `RedactingFilter` und Formatter `%(message)s`.
 
     Der Filter hängt am Handler, nicht am Logger: Er wirkt dadurch auf Einträge jedes Loggers (12.10). Ein früherer Aufruf wird
-    zuerst zurückgenommen. Gibt die Handler zurück (für `teardown_logging`). Ist `ANTHROPIC_LOG` gesetzt, steht eine feste Warnung
+    zuerst zurückgenommen. Mit `stderr=False` (Live-Chat) entfällt der Handler auf `stream`/stderr. Gibt die Handler zurück (für `teardown_logging`). Ist `ANTHROPIC_LOG` gesetzt, steht eine feste Warnung
     auf stderr."""
     teardown_logging()
     for name in SDK_LOGGERS:
         logger = logging.getLogger(name)
         _saved_levels.setdefault(name, logger.level)
         logger.setLevel(logging.WARNING)
-    handlers: list[logging.Handler] = [logging.StreamHandler(stream or sys.stderr)]
+    handlers: list[logging.Handler] = [logging.StreamHandler(stream or sys.stderr)] if stderr else []
     if log_path is not None:
         log_path.parent.mkdir(parents=True, exist_ok=True)
         handlers.append(logging.FileHandler(log_path, encoding="utf-8"))
@@ -344,3 +362,52 @@ def output_dir_refusal(out: Path, root: Path, git_runner: GitRunner | None = Non
     if inside_project(out, root) and not git_ignores(root, out, git_runner):  # sonst landet die Ausgabe im Repo
         return OUT_NOT_IGNORED_TEXT
     return None
+
+
+# --- Gemeinsamer Ablauf von Runner und CLI (TA-1b-2) -----------------------------------------------------------------------
+
+
+def acquire_live_lock() -> tuple[LiveLock | None, str | None]:
+    """Die exklusive Prozesssperre (L-24): `(Sperre, None)` oder `(None, fester Text)`. Der Aufrufer gibt sie mit `__exit__` frei."""
+    try:
+        return LiveLock().__enter__(), None
+    except LiveLockBusy:
+        return None, LOCK_BUSY_TEXT
+    except LedgerError:
+        return None, LOCK_UNAVAILABLE_TEXT
+
+
+def key_sources_differ(settings: Any, api_key: str) -> bool:
+    """Zwei Quellen, zwei Werte: unklar (N2)."""
+    settings_key = secret_value(settings.anthropic_api_key)
+    return settings_key is not None and settings_key != api_key
+
+
+def live_config(settings: Any, found: Mapping[str, Any]) -> LoopConfig:
+    """Eine Quelle für Vorschau, Loop, Obergrenze, Kosten und Trace-Kopf: Preise nur aus `found` (`load_prices`, TA-3)."""
+    return replace(LoopConfig.from_settings(settings),
+                   prices={settings.anthropic_model: Price(**{k: found[k] for k in PRICE_FIELDS})})
+
+
+def typed_confirmation(input_fn: Callable[[str], str], prompt: str, expected: str) -> bool:
+    """Freigabe nur bei exakt `expected`; entfernt wird nur das Zeilenende, kein strip. EOF und Strg+C: nein."""
+    try:
+        return re.sub(r"\r?\n\Z", "", input_fn(prompt)) == expected
+    except (EOFError, KeyboardInterrupt):
+        return False
+
+
+def log_abort(exc: BaseException, file_handlers: Sequence[logging.Handler]) -> None:
+    """Die Ausnahme geschwärzt nur ins run.log (nie auf stderr). Schlägt ein Handler fehl, bleibt `handleError` stumm
+    (`raiseExceptions` für diesen Aufruf aus), und jede Ausnahme des Loggens wird verschluckt."""
+    saved = logging.raiseExceptions
+    logging.raiseExceptions = False
+    try:
+        record = logging.LogRecord("scout_research.live", logging.ERROR, __file__, 0, "Lauf abgebrochen: %s",
+                                   (type(exc).__name__,), (type(exc), exc, exc.__traceback__))
+        for handler in file_handlers:
+            handler.handle(record)
+    except BaseException:  # noqa: BLE001, S110 — das Protokoll darf den Abbruch nie verdecken
+        pass
+    finally:
+        logging.raiseExceptions = saved

@@ -131,3 +131,13 @@ def load_prices(path: Path, model: str, *, today: Callable[[], date] = _utc_toda
             raise _incomplete(path, field, "liegt unter der Plausibilitätsgrenze (Einheit: US-Dollar je Million Token)")
         out[field] = float(value)
     return out
+
+
+PREVIEW_INPUT_TOKENS = 10_000
+"""Annahme der Vorschau für die Obergrenze eines einzelnen Aufrufs (keine Aussage über echte Läufe)."""
+
+
+def price_values(prices: dict) -> str:
+    """Die vier Preise für Vorschau und Bericht, wie in der Preisdatei."""
+    return (f"Input {prices['input']}, Output {prices['output']}, Cache-Read {prices['cache_read']}, "
+            f"Cache-Write {prices['cache_write']}")

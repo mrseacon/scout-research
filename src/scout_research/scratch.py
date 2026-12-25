@@ -28,6 +28,7 @@ import sys
 from scout_research.config import get_settings, secret_value
 from scout_research.data.cache import SqliteCache
 from scout_research.data.edgar_client import CompanyLookup, EdgarClient, TickerNotFoundError
+from scout_research.data.http_util import RequestLog
 from scout_research.data.market_provider import (
     CachedProvider,
     FinnhubProvider,
@@ -47,17 +48,17 @@ class _NullProvider:
         return None
 
 
-def _market_provider(settings) -> tuple[MarketDataProvider, SqliteCache]:
+def _market_provider(settings, request_log: RequestLog | None = None) -> tuple[MarketDataProvider, SqliteCache]:
     # Ein einziger Provider (und damit ein einziger Throttle) für Target und alle Peers.
     # Stooq ist unverifiziert/deaktiviert (Foundation Doc 8.3, D7) und hier nicht eingehängt.
     finnhub_key = secret_value(settings.finnhub_api_key)
     primary = (
-        FinnhubProvider(finnhub_key, requests_per_minute=settings.finnhub_requests_per_minute)
+        FinnhubProvider(finnhub_key, requests_per_minute=settings.finnhub_requests_per_minute, request_log=request_log)
         if finnhub_key
         else _NullProvider()
     )
     cache = SqliteCache()
-    return CachedProvider(primary=primary, fallback=None, cache=cache), cache
+    return CachedProvider(primary=primary, fallback=None, cache=cache, request_log=request_log), cache
 
 
 def _build_metrics(

@@ -419,7 +419,10 @@ def validate_trace_file(path: Path) -> list[Any]:
     """Alle Zeilen einer Trace-Datei. Wirft bei der ersten ungültigen Zeile mit Zeilennummer; zusätzlich: erste Zeile ist
     der Kopf, `seq` zählt lückenlos ab 0, genau ein `end` als letzte Zeile."""
     name = Path(path).name
-    lines = Path(path).read_text(encoding="utf-8").splitlines()
+    # nur an `\n` trennen: `splitlines` träfe auch U+2028/2029/U+0085, die roh in JSON-Strings stehen dürfen
+    lines = Path(path).read_text(encoding="utf-8").split("\n")
+    if lines[-1] == "":
+        lines.pop()
     models: list[Any] = []
     for number, line in enumerate(lines, start=1):
         try:

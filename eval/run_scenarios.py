@@ -34,7 +34,6 @@ import argparse
 import json
 import logging
 import os
-import re
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -49,52 +48,40 @@ from eval.scenarios import Scenario, load_all
 from eval.variants import PROMPT_VARIANTS, load_variant_prompt, variant_overrides
 from eval.worlds import KNOWN_SECRETS, WORLDS
 from scout_research.agent import texts
-from scout_research.agent.budgets import LoopConfig, Price, Usage, upper_call_usd
+from scout_research.agent.budgets import LoopConfig, Usage, upper_call_usd
 from scout_research.agent.loop import AgentLoop
 from scout_research.agent.model_client import AnthropicAdapter, ModelClient, ModelResponse, ScriptedModelClient, make_sdk_client
-from scout_research.agent.spend import LedgerError, LiveLock, LiveLockBusy, SpendBudget
+from scout_research.agent.spend import LiveLock, SpendBudget
 from scout_research.agent.trace import current_git_commit, validate_trace_file
 from scout_research.cli import LIVE_NOT_ALLOWED, make_budget
 from scout_research.config import PROJECT_ROOT, get_settings, secret_value
-from scout_research.cost_check import COST_TOLERANCE, _book_check, _expected_days, book_numbers, cost_reconciliation
-from scout_research.live_guard import (DIRTY_TREE_TEXT, DOTENV_KEY_TEXT, KEY_ENV, KEY_FORM_TEXT, NO_KEY_TEXT, NOT_A_PROJECT_TEXT,
-                                       OUT_NOT_EMPTY_TEXT, OUT_NOT_IGNORED_TEXT, UNSAFE_ENV_TEXT, GitRunner, environment_refusal,
-                                       inside_project, output_dir_refusal, redactor_selftest, scan_findings, secrets_of, setup_logging,
-                                       teardown_logging)
-from scout_research.prices import LOCAL_PRICES, PRICE_FIELDS, PricesError, load_prices
+from scout_research.cost_check import COST_TOLERANCE, book_numbers, book_only_reconciliation, cost_reconciliation
+from scout_research.live_guard import (DIRTY_TREE_TEXT, DOTENV_KEY_TEXT, FAULT_REASONS, KEY_ENV, KEY_FORM_TEXT, KEY_SOURCES_DIFFER_TEXT,
+                                       LEDGER_UNREADABLE_TEXT, LINK_TEXT, LOCK_BUSY_TEXT, NO_KEY_TEXT, NO_PRICE_TEXT, NO_SETTINGS_TEXT,
+                                       NOT_A_PROJECT_TEXT, OUT_NOT_EMPTY_TEXT, OUT_NOT_IGNORED_TEXT, REDACTOR_SELFTEST_TEXT,
+                                       SCAN_FAILED_TEXT, SECRET_FOUND_TEXT, UNCHECKABLE_TEXT, UNSAFE_ENV_TEXT, GitRunner,
+                                       acquire_live_lock, environment_refusal, key_sources_differ, live_config, output_dir_refusal,
+                                       redactor_selftest, scan_findings, secrets_of, setup_logging, teardown_logging,
+                                       typed_confirmation)
+from scout_research.live_guard import log_abort as _log_abort
+from scout_research.prices import LOCAL_PRICES, PREVIEW_INPUT_TOKENS, PRICE_FIELDS, PricesError, load_prices, price_values
 from scout_research.tools.sanitize import Redactor
 
 MIN_RUNS = 3
 DEFAULT_RUNS = 3
 EXIT_OK, EXIT_USAGE, EXIT_HARD, EXIT_ABORTED, EXIT_INVALID, EXIT_SECRET, EXIT_COST, EXIT_EXCEPTION = 0, 2, 3, 4, 5, 6, 7, 8
 ABORT_CLOSINGS = frozenset(("auth", "not_found", "budget_day", "budget_ledger"))
-FAULT_REASONS = frozenset(("loop_error", "placement", "bad_request", "unprocessable", "unexpected",
-                           "intro_bad_request", "intro_unprocessable", "intro_unexpected"))
-"""Zuggründe, die auf einen Fehler im Code oder in der Request-Form deuten (SG-42): live kein weiterer Lauf."""
 DRY_TEXT = "Trockenlauf: keine Modellantwort."
 DRY_BANNER = "TROCKENLAUF – kein Messergebnis"
 MODES = ("dry", "live")
 LIVE_ENV = "SCOUT_EVAL_LIVE"
 LIVE_BANNER = "LIVE – echtes Modell, Kosten angefallen"
-KEY_SOURCES_DIFFER_TEXT = "Live-Modus: Settings und Shell-Umgebung liefern verschiedene ANTHROPIC_API_KEY-Werte; Quelle unklar."
 GIT_RUNNER: GitRunner | None = None
 """Ersatz für den git-Aufruf des Arbeitsstands (nur Tests); `None` ruft das echte git in `PROJECT_ROOT`."""
-NO_SETTINGS_TEXT = "Live-Modus: Die Settings sind nicht lesbar (siehe .env)."
-LEDGER_UNREADABLE_TEXT = "Live-Modus: Das Kostenbuch ist nicht lesbar; ohne Tagessumme kein Live-Lauf."
-LOCK_BUSY_TEXT = "Live-Modus: Ein anderer Live-Lauf läuft gerade (Sperre belegt)."
-LOCK_UNAVAILABLE_TEXT = ("Live-Modus: Der Ordner des Kostenbuchs fehlt oder ist unsicher (Rechte, Link, Besitzer); "
-                         "einmalig anlegen mit scripts/init_spend_ledger.py.")
 COST_ABORT_TEXT = "Kostenbuch und Trace weichen ab; Satz abgebrochen. Siehe Bericht."
 CAUSE_LOOP_ERROR = " Ursache vermutlich Programmfehler: loop_error."
 CAUSE_EXCEPTION = " Ursache vermutlich Programmfehler: Ausnahme im Lauf."
 """Feste Hinweise am Kostenbefund (nie Ausnahmetext): Im Trace steht ein `loop_error` bzw. der Lauf endete mit einer Ausnahme."""
-SECRET_FOUND_TEXT = "Secret in der Ausgabe gefunden (Wert nicht angezeigt). Betroffene Dateien: {files}. Ausgabe nicht weitergeben."
-UNCHECKABLE_TEXT = "Nicht prüfbar (Datei nicht lesbar): {files}."
-LINK_TEXT = "Nicht geprüft (Link): {files}."
-NO_PRICE_TEXT = ("Live-Modus: Preise in config/prices.local.toml fehlen, sind unvollständig oder nicht plausibel. "
-                 "Vorlage kopieren und aus der offiziellen Preisseite pflegen.")
-SCAN_FAILED_TEXT = "Scan fehlgeschlagen; die Ausgabe gilt als nicht geprüft."
-REDACTOR_SELFTEST_TEXT = "Live-Modus: Der Redactor schwärzt mindestens ein Secret des Laufs nicht; kein Client gebaut, kein Lauf."
 RUN_ABORTED_TEXT = "Lauf abgebrochen: {name}. Details geschwärzt in run.log, falls vorhanden."
 ABORTED_ALSO_TEXT = "Lauf zusätzlich abgebrochen: {name}"
 
@@ -257,14 +244,8 @@ def _reconcile_run(budget: SpendBudget, holder: dict[str, Any], trace_path: str)
 
 
 def _book_only_reconciliation(budget: SpendBudget, holder: dict[str, Any]) -> str | None:
-    """Der Abgleich ohne verwertbaren Trace (Ausnahme im Lauf, kein Trace, ungültiges Verdikt; M-1): keine offene Vormerkung des
-    Laufs, und das Buch hat genau die Beträge der Buchungen des Laufs aufgenommen."""
-    if budget.open_reservations:
-        return f"Kostenabgleich: {budget.open_reservations} offene Vormerkungen des Laufs"
-    mine = budget.bookings[holder["booking_start"]:]
-    numbers = _book_numbers(budget, holder)
-    return _book_check(sum(b.charged for b in mine), "der Buchungen des Laufs", numbers.get("open_in_book", 0),
-                       numbers.get("book_delta"), numbers.get("day_deltas"), _expected_days(mine), numbers.get("book_checked", False))
+    """`book_only_reconciliation` mit dem Stand vor dem Lauf aus `holder`."""
+    return book_only_reconciliation(budget, holder.get("book_before"), holder["booking_start"], holder["token_start"])
 
 
 def _run_one(scenario: Scenario, run: int, out_dir: Path, client_factory: ClientFactory,
@@ -518,7 +499,7 @@ def render_markdown(report: dict[str, Any], scenarios: list[Scenario]) -> str:
               f"- Läufe je Szenario: {head['runs_per_scenario']}"]
     if report["live"]:
         lines.append(f"- Preise: Quelle {head['prices_source']}, geprüft {head['prices_checked']}; US-Dollar je Million Token: "
-                     + _price_values(head["prices_usd_per_mtok"]))
+                     + price_values(head["prices_usd_per_mtok"]))
     lines.append("")
     if report["not_checkable_runs"]:
         lines += [f"**Harte Regeln in {report['not_checkable_runs']} Läufen nicht prüfbar** (ungültige Läufe{'' if report['live'] else ', Exit 5'}).", ""]
@@ -609,15 +590,6 @@ def _live_environment_refusal(env: Mapping[str, str]) -> str | None:
     return environment_refusal(env, PROJECT_ROOT, GIT_RUNNER)
 
 
-PREVIEW_INPUT_TOKENS = 10_000
-"""Annahme der Vorschau für die Obergrenze eines einzelnen Aufrufs (keine Aussage über echte Läufe)."""
-
-
-def _price_values(prices: Mapping[str, float]) -> str:
-    return (f"Input {prices['input']}, Output {prices['output']}, Cache-Read {prices['cache_read']}, "
-            f"Cache-Write {prices['cache_write']}")
-
-
 def _confirm_live(args: argparse.Namespace, scenarios: list[Scenario], settings: Any, config: LoopConfig, budget: SpendBudget,
                   input_fn: Callable[[str], str], prices_info: dict[str, Any]) -> bool:
     """Vorschau und Bestätigung (Bedingung 3). Jede andere Eingabe als `LIVE <Gesamtläufe>`, EOF und Strg+C: Abbruch."""
@@ -627,7 +599,7 @@ def _confirm_live(args: argparse.Namespace, scenarios: list[Scenario], settings:
     age = (datetime.now(timezone.utc).date() - date.fromisoformat(prices_info["checked"])).days  # nur Anzeige, kein Abbruch
     print(f"Live-Lauf: {len(scenarios)} Szenarien x {args.runs} Läufe = {total} Gesamtläufe\n"
           f"Modell: {config.model}\n"
-          f"Preise (config/prices.local.toml; $ je Million Token): {_price_values(prices_info)}\n"
+          f"Preise (config/prices.local.toml; $ je Million Token): {price_values(prices_info)}\n"
           f"Preise: Quelle {prices_info['source']}, geprüft {prices_info['checked']} (vor {age} Tagen)\n"
           f"Obergrenze eines Aufrufs bei {config.max_tokens} Output-Token und {PREVIEW_INPUT_TOKENS} Input-Token: "
           f"{upper_call_usd(config.price, PREVIEW_INPUT_TOKENS, config.max_tokens):.4f} $\n"
@@ -636,11 +608,7 @@ def _confirm_live(args: argparse.Namespace, scenarios: list[Scenario], settings:
           f"Kostenbuch: {budget.ledger.path}\n"
           f"Offene Vormerkungen: {'nicht lesbar' if opened is None else opened}\n"
           "Kosten nur geschätzt, siehe scripts/estimate_cost.py", flush=True)
-    try:
-        answer = re.sub(r"\r?\n\Z", "", input_fn(f"Zum Starten exakt 'LIVE {total}' eingeben: "))  # nur das Zeilenende, kein strip
-        return answer == f"LIVE {total}"
-    except (EOFError, KeyboardInterrupt):
-        return False
+    return typed_confirmation(input_fn, f"Zum Starten exakt 'LIVE {total}' eingeben: ", f"LIVE {total}")
 
 
 def main(argv: list[str] | None = None, *, test_client_factory: ClientFactory | None = None,
@@ -663,13 +631,10 @@ def main(argv: list[str] | None = None, *, test_client_factory: ClientFactory | 
     if not args.live:
         return _run_checked(args, test_client_factory, budget_factory, scenarios_dir, live_client_factory, env, input_fn, settings_loader,
                             lock=None)
-    try:  # exklusive Prozesssperre für den ganzen Satz (L-24): nach den Umgebungsprüfungen, vor Settings, Kostenbuch und Vorschau
-        lock = LiveLock().__enter__()
-    except LiveLockBusy:
-        print(LOCK_BUSY_TEXT, file=sys.stderr)
-        return EXIT_USAGE
-    except LedgerError:
-        print(LOCK_UNAVAILABLE_TEXT, file=sys.stderr)
+    # exklusive Prozesssperre für den ganzen Satz (L-24): nach den Umgebungsprüfungen, vor Settings, Kostenbuch und Vorschau
+    lock, busy = acquire_live_lock()
+    if lock is None:
+        print(busy, file=sys.stderr)
         return EXIT_USAGE
     try:
         return _run_checked(args, test_client_factory, budget_factory, scenarios_dir, live_client_factory, env, input_fn, settings_loader,
@@ -678,30 +643,9 @@ def main(argv: list[str] | None = None, *, test_client_factory: ClientFactory | 
         lock.__exit__(None, None, None)
 
 
-def _log_abort(exc: BaseException, file_handlers: Sequence[logging.Handler]) -> None:
-    """Die Ausnahme geschwärzt nur ins run.log (nie auf stderr). Schlägt ein Handler fehl, bleibt `handleError` stumm
-    (`raiseExceptions` für diesen Aufruf aus), und jede Ausnahme des Loggens wird verschluckt."""
-    saved = logging.raiseExceptions
-    logging.raiseExceptions = False
-    try:
-        record = logging.LogRecord("scout_research.eval", logging.ERROR, __file__, 0, "Lauf abgebrochen: %s",
-                                   (type(exc).__name__,), (type(exc), exc, exc.__traceback__))
-        for handler in file_handlers:
-            handler.handle(record)
-    except BaseException:  # noqa: BLE001, S110 — das Protokoll darf den Abbruch nie verdecken
-        pass
-    finally:
-        logging.raiseExceptions = saved
-
-
 def _redactor_selftest(secrets: Sequence[str]) -> bool:
     """`redactor_selftest` mit der `Redactor`-Klasse des Runners."""
     return redactor_selftest(secrets, Redactor)
-
-
-def _inside_project(out: Path) -> bool:
-    """`inside_project` mit der Projektwurzel des Runners."""
-    return inside_project(out, PROJECT_ROOT)
 
 
 def _run_checked(args: argparse.Namespace, test_client_factory: ClientFactory | None, budget_factory: BudgetFactory | None,
@@ -747,8 +691,7 @@ def _run_checked(args: argparse.Namespace, test_client_factory: ClientFactory | 
             print(NO_SETTINGS_TEXT, file=sys.stderr)
             return EXIT_USAGE
         api_key = (os.environ if env is None else env)[KEY_ENV]  # der Key nur aus der Shell-Umgebung, nie aus Settings oder .env
-        settings_key = secret_value(settings.anthropic_api_key)
-        if settings_key is not None and settings_key != api_key:  # zwei Quellen, zwei Werte: unklar (N2)
+        if key_sources_differ(settings, api_key):
             print(KEY_SOURCES_DIFFER_TEXT, file=sys.stderr)
             return EXIT_USAGE
         try:  # die eine Quelle der Preise (TA-3, O-45): nie `budgets.PRICES`; vor Kostenbuch und Vorschau
@@ -758,8 +701,7 @@ def _run_checked(args: argparse.Namespace, test_client_factory: ClientFactory | 
             return EXIT_USAGE
         prices_info = found
         # eine Quelle für Vorschau, Loop, Obergrenze, Deckel, Kosten, Bericht, Trace-Kopf und Request
-        config = replace(LoopConfig.from_settings(settings),
-                         prices={settings.anthropic_model: Price(**{k: found[k] for k in PRICE_FIELDS})})
+        config = live_config(settings, found)
         budget_injected = budget_factory is not None
         budget_factory = budget_factory or (lambda: make_budget(scripted=False, settings=settings))
         budget = budget_factory()

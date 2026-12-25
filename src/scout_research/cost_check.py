@@ -87,3 +87,14 @@ def book_numbers(budget: SpendBudget, before: Any, booking_start: int, token_sta
     mine = set(budget.tokens[start:])
     deltas = {d: after.days.get(d, 0.0) - before.days.get(d, 0.0) for d in {*before.days, *after.days}}
     return {"book_delta": after.total - before.total, "day_deltas": deltas, "open_in_book": len(mine & after.open_tokens)}
+
+
+def book_only_reconciliation(budget: SpendBudget, before: Any, booking_start: int, token_start: int) -> str | None:
+    """Der Abgleich ohne verwertbaren Trace (Ausnahme im Lauf, kein Trace, ungültiges Verdikt; M-1): keine offene Vormerkung des
+    Laufs, und das Buch hat genau die Beträge der Buchungen des Laufs aufgenommen."""
+    if budget.open_reservations:
+        return f"Kostenabgleich: {budget.open_reservations} offene Vormerkungen des Laufs"
+    mine = budget.bookings[booking_start:]
+    numbers = book_numbers(budget, before, booking_start, token_start)
+    return _book_check(sum(b.charged for b in mine), "der Buchungen des Laufs", numbers.get("open_in_book", 0),
+                       numbers.get("book_delta"), numbers.get("day_deltas"), _expected_days(mine), numbers.get("book_checked", False))

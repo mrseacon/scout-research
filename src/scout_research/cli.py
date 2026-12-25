@@ -1,6 +1,6 @@
 """Kommandozeile `scout-research` (TA-14): `chat --scripted` führt eine komplette Analyse gegen die Demo-Welt und das feste
-Modellskript (`scout_research.demo`) vor. Einen Live-Modus gibt es nicht (Stufe C): ohne `--scripted` endet der Aufruf mit einem
-festen Text, ohne einen SDK-Client zu bauen.
+Modellskript (`scout_research.demo`) vor. Den Live-Modus (`--live`) führt `scout_research.live_chat`; ohne eine der beiden
+Optionen endet der Aufruf mit einem festen Text, ohne einen SDK-Client zu bauen.
 
 Das Nutzerprotokoll schreibt nur diese Eingabeschicht: Text des Menschen geht als `HumanInput` an `loop.run_turn`, die
 Entscheidung über den Vorschlag nur über `loop.confirm`/`loop.reject` (Befehle `/confirm`, `/reject`), nie als Text (A-H1).
@@ -17,8 +17,10 @@ from __future__ import annotations
 
 import argparse
 import codecs
+import re
 import sys
 import tempfile
+import unicodedata
 from collections.abc import Callable
 from contextlib import nullcontext
 from pathlib import Path
@@ -67,8 +69,23 @@ def make_budget(*, scripted: bool, ledger_dir: Path | None = None, settings: Any
 # --- Ausgabe ------------------------------------------------------------------------------------------------------
 
 
-def _out(text: str = "") -> None:
-    print(text, flush=True)
+_LINE_BREAKS = re.compile("\r\n|[\r\v\f\x85\N{LINE SEPARATOR}\N{PARAGRAPH SEPARATOR}]")
+
+
+def _printable(text: str) -> str:
+    """L-41: Zeilentrenner werden `\n`, jedes andere Steuer-, Format-, Surrogat- und private Zeichen (auch Tab) ein Leerzeichen;
+    sonst könnte Modelltext im Terminal einen Wert überschreiben oder umstellen. Nie ersatzlos löschen: Das klebte zwei geprüfte
+    Teile zu einer neuen Zahl zusammen."""
+    return "".join(c if c == "\n" or unicodedata.category(c) not in ("Cc", "Cf", "Cs", "Co") else " "
+                   for c in _LINE_BREAKS.sub("\n", text))
+
+
+def _out(text: str = "", end: str = "\n") -> None:
+    print(_printable(text), end=end, flush=True)
+
+
+def _err(text: str) -> None:
+    print(_printable(text), file=sys.stderr, flush=True)
 
 
 def _guard(part: Callable[[], None]) -> None:
@@ -93,7 +110,7 @@ def _target_and_warnings(proposal: Proposal, ctx: ToolContext) -> list[str]:
     lines = [f"Ziel: {clean_text(target.get('ticker') or '?', 20)}, {clean_text(target.get('name', ''), 80)} "
              f"(CIK {clean_text(target.get('cik') or proposal.target_cik, 20)})"]
     if is_iso_date(candidate_set.period_end):
-        lines.append(f"Periodenende des Ziels: {fmt_date(candidate_set.period_end, LANGUAGE)}")
+        lines.append(f"Periodenende des Ziels: {fmt_date(candidate_set.period_end, ctx.output_language)}")
     counts = candidate_set.counts
     if all(isinstance(counts.get(k), int) for k in _COUNT_KEYS):
         lines.append(f"Peer-Suche: {counts['sic_matches']} SIC-Treffer, {counts['without_ticker']} ohne Ticker, "
@@ -127,41 +144,43 @@ def render_proposal(proposal: Proposal, ctx: ToolContext) -> str:
     return "\n".join(lines)
 
 
-def _show_table(compact: dict[str, Any]) -> None:
-    _out(DEMO_NOTICE)
+def _show_table(compact: dict[str, Any], notice: str | None = DEMO_NOTICE, language: str = LANGUAGE) -> None:
+    if notice:
+        _out(notice)
     _out("Comps-Tabelle (Werte in Mio. USD):")
-    _out(basis_line(compact, LANGUAGE))
+    _out(basis_line(compact, language))
     _out()
-    _out(render_table(compact, LANGUAGE))
-    legend = table_legend(compact, LANGUAGE)
+    _out(render_table(compact, language))
+    legend = table_legend(compact, language)
     if legend:
         _out()
         for line in legend:
             _out(line)
     _out()
-    for line in render_warnings(compact, LANGUAGE):
+    for line in render_warnings(compact, language):
         _out(line)
     _out()
 
 
-def _show_item(item: Shown) -> None:
-    if item.kind == "commentary":
-        _out(DEMO_NOTICE)
+def _show_item(item: Shown, notice: str | None = DEMO_NOTICE) -> None:
+    if item.kind == "commentary" and notice:
+        _out(notice)
     _out({"commentary": "Kommentar:", "notice": "Hinweis:", "intro": "Scout:", "text": "Scout:"}[item.kind])
     _out(item.text)
     _out()
 
 
-def _show(loop: AgentLoop, result: TurnResult | None, tables_before: set[str]) -> None:
+def _show(loop: AgentLoop, result: TurnResult | None, tables_before: set[str], *, notice: str | None = DEMO_NOTICE,
+          proposal_too: bool = True) -> None:
     """Zeigt, was der Code gespeichert hat, auch nach einer Ausnahme im Zug (Z19): neue Tabellen aus `ctx.tables`, die
     Ergebnisse des Zugs (falls es eines gibt) und den offenen Vorschlag, wenn der Loop auf die Entscheidung wartet."""
     ctx = loop.ctx
     for table_id in [t for t in ctx.tables if t not in tables_before]:
-        _guard(lambda t=table_id: _show_table(ctx.tables[t].compact))
+        _guard(lambda t=table_id: _show_table(ctx.tables[t].compact, notice, ctx.output_language))
     for item in result.shown if result is not None else []:
-        _guard(lambda i=item: _show_item(i))
+        _guard(lambda i=item: _show_item(i, notice))
     proposal = ctx.open_proposal
-    if proposal is not None and loop.state is LoopState.AWAITING_PEER_CONFIRMATION:
+    if proposal_too and proposal is not None and loop.state is LoopState.AWAITING_PEER_CONFIRMATION:
         _guard(lambda: _out(render_proposal(proposal, ctx)))
 
 
@@ -227,14 +246,21 @@ def _decide(loop: AgentLoop, writer: TraceWriter | None, command: str, words: li
         return True
     if command == "/reject":
         return _play(loop, writer, lambda: loop.reject(proposal.id))
+    keep = _keep_ciks(proposal, words)
+    if keep is None:
+        return True
+    return _play(loop, writer, lambda: loop.confirm(proposal.id, keep))
+
+
+def _keep_ciks(proposal: Proposal, words: list[str]) -> list[str] | None:
+    """Die CIKs zu den Tickern hinter `/confirm` (ohne Angabe alle); `None` bei einem unbekannten Ticker (mit Meldung)."""
     offered = {p["ticker"]: p["cik"] for p in [*proposal.peers, *proposal.user_additions]}
     wanted = [w.upper() for w in words]
     unknown = [w for w in wanted if w not in offered]
     if unknown:
         _out("Unbekannter Ticker im Vorschlag: " + ", ".join(unknown))
-        return True
-    keep = [offered[t] for t in wanted] if wanted else list(offered.values())
-    return _play(loop, writer, lambda: loop.confirm(proposal.id, keep))
+        return None
+    return [offered[t] for t in wanted] if wanted else list(offered.values())
 
 
 def chat_loop(loop: AgentLoop, writer: TraceWriter | None) -> int:
@@ -295,11 +321,15 @@ def run_scripted(runs_dir: Path | None) -> int:
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="scout-research", description="Scout Research, Research-Assistent für Trading Comps")
+    parser = argparse.ArgumentParser(prog="scout-research", description="Scout Research, Research-Assistent für Trading Comps",
+                                     allow_abbrev=False)
     sub = parser.add_subparsers(dest="command")
-    chat = sub.add_parser("chat", help="Gespräch mit Scout")
-    chat.add_argument("--scripted", action="store_true", help="Demo gegen die synthetische Welt und das feste Skript")
-    chat.add_argument("--runs-dir", type=Path, default=None, help="Ordner für den Trace (ohne Angabe wird keiner geschrieben)")
+    chat = sub.add_parser("chat", help="Gespräch mit Scout", allow_abbrev=False)  # `--liv` ist nie die Live-Option (Hook TA-20.4)
+    mode = chat.add_mutually_exclusive_group()
+    mode.add_argument("--scripted", action="store_true", help="Demo gegen die synthetische Welt und das feste Skript")
+    mode.add_argument("--live", action="store_true", help="echtes Modell, echte Daten, Kosten (nur am Terminal mit Freigabe)")
+    chat.add_argument("--runs-dir", type=Path, default=None,
+                      help="Ordner für den Trace (Demo: ohne Angabe keiner; live: <Projekt>/runs/chat/<Zeitstempel>)")
     return parser
 
 
@@ -346,8 +376,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.command != "chat":
         parser.print_usage(sys.stderr)
         return EXIT_USAGE
+    if args.live:
+        from scout_research.live_chat import run_live  # nur in diesem Zweig geladen
+
+        return run_live(args.runs_dir)
     if not args.scripted:
-        print(LIVE_NOT_ALLOWED, file=sys.stderr)
+        _err(LIVE_NOT_ALLOWED)
         return EXIT_USAGE
     return run_scripted(args.runs_dir)
 
