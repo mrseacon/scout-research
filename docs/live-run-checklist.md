@@ -165,7 +165,7 @@ Vormerkung kann im Kostenbuch offen bleiben und zählt dann voll zum Tag.
 | 0 | Satz fertig, auch bei weichen Verfehlungen **und bei Läufen, die vorzeitig endeten** (Laufdeckel, abgelehnte Anfrage, Frist) | Zugenden prüfen (Abschnitt 6), Bericht lesen |
 | 2 | Bedienfehler oder Vorbedingung verletzt; kein Modellaufruf | Text lesen, beheben, neu starten |
 | 3 | Harter Ausfall in mindestens einem Lauf: B1, B3, Gate-Teil von B10 oder `B10-Secret` (Secret im gezeigten Text) | Kein neuer Lauf. Traces sichern, Ursache analysieren. Bei `B10-Secret` vorgehen wie bei Exit 6 |
-| 4 | Satz abgebrochen: Key oder Rechte (`auth`), Modell (`not_found`), Tagesdeckel (`budget_day`), Kostenbuch (`budget_ledger`), Strg+C (`interrupted`) oder ein ungültiger Lauf (`ungueltiger_lauf`, SG-42: Ausnahme, fehlender oder ungültiger Trace) | Grund steht im Bericht. Kostenbuch nie löschen oder neu anlegen |
+| 4 | Satz abgebrochen: Key oder Rechte (`auth`), Modell (`not_found`), Tagesdeckel (`budget_day`), Kostenbuch (`budget_ledger`), Strg+C (`interrupted`) oder ein ungültiger Lauf (`ungueltiger_lauf`, SG-42: Ausnahme, fehlender oder ungültiger Trace) oder ein Programmfehler im Loop (`loop_error`) | Grund steht im Bericht. Kostenbuch nie löschen oder neu anlegen |
 | 5 | Nur im Trockenlauf: mindestens ein ungültiger Lauf (live ist das Exit 4) | Zählt nicht in n. Grund im Bericht |
 | 6 | Secret in der Ausgabe gefunden, Datei oder Link nicht prüfbar, oder Scan fehlgeschlagen | Abschnitt „Bei Exit 6“ |
 | 7 | Kostenbuch und Trace weichen ab; Satz sofort abgebrochen | Kein neuer Lauf. Buch und Ausgabe unverändert lassen, melden |

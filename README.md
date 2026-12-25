@@ -79,7 +79,7 @@ Value, concept and accession are in the golden set. Period start and filing date
 | Independent review | A read-only reviewer agent checks diffs against the plan; findings are tracked in the plan | plan sections 12.14, 12.16, 12.17, 14 |
 | Push gate | Full suite, clean tree, secret scan on added lines; a hook enforces it for the agent's own shell calls (not for pushes from a personal terminal). A second hook blocks any shell call of the agent that mentions the live switch of the evaluation runner, a guard against accidents, not a security boundary: live runs are started by a person in their own shell, and no key lives where the agent works | `scripts/push_gate.py`, `.claude/hooks/` |
 
-The unit and integration suite has 3252 tests (as of 2026-12-25), all passing in a fresh clone. No test is marked as live (the `live` marker selects none), and a guard (`tests/network_guard.py`, installed in `tests/conftest.py`) fails the session when a test resolves or connects to an Anthropic host name.
+The unit and integration suite has 3256 tests (as of 2026-12-25), all passing in a fresh clone. No test is marked as live (the `live` marker selects none), and a guard (`tests/network_guard.py`, installed in `tests/conftest.py`) fails the session when a test resolves or connects to an Anthropic host name.
 
 Honest limits: the golden set is five companies, a small sample. It shows the extraction path is sound on those filings, not that it is accurate in general. The agent loop, the trace, the CLI and the evaluation runner have been tested only against a scripted model, not against a live one. The number check rests on closed lists and patterns: reviews on 2026-11-03 found Unicode disguises that passed it and that the 239-case corpus of that time had missed (for example `💯. Text`). These are fixed, but others may exist. An external review on 2026-11-11 found further gaps (control characters, number words such as `sechzehn`, "bei einem Prozent", list numbers after a mid-sentence line break, company names whose digit word freed that number everywhere); they are fixed with tests and corpus cases, the remaining low risks are listed in plan section 14 (O-39). Number words with accents or combining marks (`zwéi`) are caught since 2026-11-07; words a human reads as numbers outside the lists, and letters from other scripts that look Latin (a Cyrillic `е` in `zwеi`), remain a documented residual risk.
 
@@ -109,7 +109,7 @@ cp .env.example .env
 Fill `EDGAR_CONTACT_EMAIL` in `.env` with a real contact address (SEC fair-access policy). The steps below need neither a Finnhub nor an Anthropic key. Never put the Anthropic key into `.env`: a live run takes it only from the shell environment and refuses to start if `.env` contains one.
 
 ```bash
-pytest                        # 3252 passed
+pytest                        # 3256 passed
 python -m eval.seed_compare   # offline: extractor vs. golden set, uses fixtures
 scout-research chat --scripted        # demo with invented companies, no network, no model
 python -m eval.run_scenarios          # dry run of the 18 scenarios, report under runs/eval/

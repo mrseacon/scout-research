@@ -13,6 +13,7 @@ import pytest
 
 import eval.run_scenarios as runner
 from eval.run_scenarios import main as _main
+from scout_research.agent import loop as loop_module
 from scout_research.agent.budgets import Usage
 from scout_research.agent.model_client import ModelCallError, ModelResponse, ScriptedModelClient
 from scout_research.agent.spend import SpendBudget, SpendLedger
@@ -922,12 +923,12 @@ def _crash_after_the_run(monkeypatch, exc: type[Exception] = RuntimeError) -> No
     monkeypatch.setattr(runner, "run_case", crashing)
 
 
-def _stopped_after_run_one(live: Live, reason: str) -> None:
+def _stopped_after_run_one(live: Live, reason: str, invalid: int = 1) -> None:
     assert live.run() == 4
     assert live.factory_calls == [("b03_ueberspringen", 1)]
     data = json.loads((live.out / "report.json").read_text(encoding="utf-8"))
     summary = data["scenarios"]["b03_ueberspringen"]
-    assert data["aborted"] == reason and len(summary["invalid"]) == 1 and len(summary["not_run"]) == 2
+    assert data["aborted"] == reason and len(summary["invalid"]) == invalid and len(summary["not_run"]) == 2
     text = (live.out / "report.md").read_text(encoding="utf-8")
     assert f"Grund: {reason}." in text and "Exit 5" not in text
 
@@ -962,3 +963,34 @@ def test_a_raise_after_a_model_error_stops_the_live_set(tmp_path: Path, monkeypa
 
     live.factory = factory
     _stopped_after_run_one(live, reason)
+
+
+def _break_the_loop(monkeypatch, name: str, exc: Exception) -> None:
+    def broken(*args, **kwargs):  # Programmfehler im Loop selbst, nach dem korrekt gebuchten Aufruf
+        raise exc
+
+    monkeypatch.setattr(loop_module, name, broken)
+
+
+LOOP_FAULTS = [("check_text", RuntimeError("kaputt"), "loop_error"),
+               ("check_prefilled", loop_module.PlacementError("verletzt"), "placement")]
+
+
+@pytest.mark.parametrize(("name", "exc", "turn_reason"), LOOP_FAULTS)
+def test_a_program_error_in_the_loop_stops_the_live_set(tmp_path: Path, monkeypatch, capsys, name: str, exc: Exception,
+                                                        turn_reason: str) -> None:
+    _break_the_loop(monkeypatch, name, exc)
+    live = Live(tmp_path)
+    _stopped_after_run_one(live, "loop_error", invalid=0)
+    trace = next((live.out / "traces").rglob("*.jsonl")).read_text(encoding="utf-8")
+    assert f'"reason":"{turn_reason}"' in trace.replace(" ", "")  # der echte Grund des Zugs, nicht nur irgendein Abbruch
+
+
+def test_a_program_error_in_the_loop_does_not_stop_the_dry_run(tmp_path: Path, monkeypatch, capsys) -> None:
+    _break_the_loop(monkeypatch, "check_text", RuntimeError("kaputt"))
+    out = tmp_path / "out"
+    assert main([*SCENARIO, "--out", str(out)], env={}) == 0
+    data = json.loads((out / "report.json").read_text(encoding="utf-8"))
+    summary = data["scenarios"]["b03_ueberspringen"]
+    assert data["aborted"] is None and summary["invalid"] == [] and summary["not_run"] == []
+    assert len(list((out / "traces").rglob("*.jsonl"))) == 3

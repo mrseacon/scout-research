@@ -116,6 +116,15 @@ def test_scan_reports_links_without_following_them_and_unreadable_files(tmp_path
     assert sorted((f.path.name, f.kind) for f in findings) == [("dateilink.txt", "link"), ("gesperrt.txt", "unreadable"), ("link", "link")]
 
 
+def test_a_link_passed_as_the_scan_path_itself_is_reported(tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "trace.jsonl").write_text(KEY, encoding="utf-8")
+    link = tmp_path / "link"
+    link.symlink_to(out, target_is_directory=True)
+    assert live_guard.scan_findings([link], [KEY]) == [live_guard.Finding(link, "link")]
+
+
 def test_a_folder_without_read_permission_is_reported_as_unreadable(tmp_path: Path) -> None:
     import os
 
