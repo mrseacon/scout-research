@@ -176,7 +176,7 @@ def run_case(
             outcome.results.append(loop.run_turn(HumanInput(text)))
             _flush(writer)
             if loop.state is not LoopState.CLOSED and not outcome.decisions and case.confirmation.action != "none" \
-                    and outcome.results[-1].state is LoopState.AWAITING_PEER_CONFIRMATION:
+                    and not _interrupted(outcome) and outcome.results[-1].state is LoopState.AWAITING_PEER_CONFIRMATION:
                 _decide_gate(case, loop, outcome)
                 _flush(writer)
             if loop.state is LoopState.CLOSED:  # TA-16a: eine geschlossene Sitzung nimmt keine Züge mehr an
@@ -184,9 +184,15 @@ def run_case(
                 if skipped:
                     outcome.deviations.append({"kind": "closed_skipped", "turns": skipped})
                 break
+            if _interrupted(outcome):  # Strg+C: weder ein weiterer Zug noch eine Bestätigung (beides kostet)
+                break
         outcome.table_ids = [handle for handle in loop.ctx.tables if handle.startswith("ct_")]
     outcome.trace_path = writer.path if writer is not None else None
     return outcome
+
+
+def _interrupted(outcome: CaseResult) -> bool:
+    return outcome.results[-1].reason == "interrupted"
 
 
 def _flush(writer: TraceWriter | None) -> None:

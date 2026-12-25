@@ -109,7 +109,7 @@ cp .env.example .env
 Fill `EDGAR_CONTACT_EMAIL` in `.env` with a real contact address (SEC fair-access policy). The Finnhub and Anthropic keys are optional for the steps below.
 
 ```bash
-pytest                        # 3241 passed
+pytest                        # 3246 passed
 python -m eval.seed_compare   # offline: extractor vs. golden set, uses fixtures
 scout-research chat --scripted        # demo with invented companies, no network, no model
 python -m eval.run_scenarios          # dry run of the 18 scenarios, report under runs/eval/

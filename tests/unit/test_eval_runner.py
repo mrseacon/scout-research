@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import json
 import sys
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -15,6 +16,7 @@ from eval.run_scenarios import main
 from scout_research.agent.loop import AgentLoop, LoopState
 from scout_research.agent.model_client import ModelCallError, ScriptedModelClient
 from scout_research.cli import LIVE_NOT_ALLOWED
+from tests.unit.loop_harness import say, use
 from tests.unit.tool_world import standard_world
 
 TWO = ["--scenario", "b01_comps_nvda", "--scenario", "b03_ueberspringen"]
@@ -70,6 +72,30 @@ def test_auth_aborts_the_set_and_the_rest_is_not_run(tmp_path: Path, capsys) -> 
     assert data["aborted"] == "auth" and "Satz abgebrochen" in text
     summary = data["scenarios"]["b01_comps_nvda"]
     assert len(summary["not_run"]) == 2 and len(data["scenarios"]["b03_ueberspringen"]["not_run"]) == 3
+    assert len(list((out / "traces").rglob("*.jsonl"))) == 1
+
+
+@pytest.mark.parametrize("where", ["modell", "tool"])
+def test_ctrl_c_aborts_the_set_and_the_rest_is_not_run(tmp_path: Path, monkeypatch, where: str) -> None:
+    started: list[int] = []
+
+    def factory(scenario, run):
+        started.append(run)
+        if where == "modell":
+            return ScriptedModelClient([ModelCallError("interrupted")] if len(started) == 1 else [say("Ok.")] * 5)
+        return ScriptedModelClient([use(("resolve_company", {"query": "NVDA"})), *[say("Ok.")] * 5])
+
+    if where == "tool":
+        def interrupted(*args, **kwargs):
+            raise KeyboardInterrupt
+
+        monkeypatch.setattr(runner, "AgentLoop", partial(AgentLoop, dispatch=interrupted))
+    out = tmp_path / "out"
+    assert main([*TWO, "--out", str(out)], test_client_factory=factory, env={}) == 4
+    text, data = _report(out)
+    assert started == [1] and data["aborted"] == "interrupted" and "Satz abgebrochen" in text
+    assert len(data["scenarios"]["b01_comps_nvda"]["not_run"]) == 2
+    assert len(data["scenarios"]["b03_ueberspringen"]["not_run"]) == 3
     assert len(list((out / "traces").rglob("*.jsonl"))) == 1
 
 

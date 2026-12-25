@@ -16,7 +16,7 @@ Lauf, Scan des ganzen Ausgabeordners nach dem Satz (`scout_research.live_guard`)
 der Testwelt.
 
 Exit-Codes: 0 fertig (auch bei weichen Verfehlungen), 2 Bedienfehler, 3 harter Ausfall in irgendeinem Lauf, 4 Satz abgebrochen
-(`auth`, `not_found`, `budget_day`, `budget_ledger`), 5 mindestens ein ungültiger Lauf (Trace schema-ungültig, fehlend oder
+(`auth`, `not_found`, `budget_day`, `budget_ledger`, Strg+C = `interrupted`), 5 mindestens ein ungültiger Lauf (Trace schema-ungültig, fehlend oder
 Ausnahme im Lauf: die harten Regeln waren dort nicht prüfbar), 6 Secret in der Ausgabe gefunden, 7 Kostenbuch und Trace weichen
 ab (der Satz wird sofort abgebrochen, die übrigen Läufe sind `nicht gelaufen`; Abgleich L-28, auch gegen das Buch selbst), 8 Ausnahme
 (auch Strg+C) im Satz: fester Text mit dem Klassennamen, nie der Traceback auf stderr (im Live-Modus geschwärzt in `run.log`).
@@ -122,6 +122,8 @@ class RunRecord:
     """Treffer der unabhängigen groben Prüfung (`eval/coarse_scan.py`); `None`, wenn der Lauf nichts gezeigt hat."""
     cost_mismatch: str | None = None
     """Grund des Kostenabgleichs, wenn Buchungen und Trace nicht übereinstimmen (L-28); der Lauf ist dann `ungültig`."""
+    interrupted: bool = False
+    """Ein Zug endete durch Strg+C: der Satz bricht ab."""
 
 
 @dataclass
@@ -410,6 +412,7 @@ def _run_one_core(scenario: Scenario, run: int, out_dir: Path, client_factory: C
         if ctx is not None:
             ctx.edgar.close()
     record.deviations = result.deviations
+    record.interrupted = any(r.reason == "interrupted" for r in result.results)
     record.trace_path = str(result.trace_path) if result.trace_path else None
     shown = out_dir / "shown" / f"{scenario.scenario_id}_run{run}.json"
     shown.parent.mkdir(parents=True, exist_ok=True)
@@ -443,7 +446,7 @@ def run_set(scenarios: list[Scenario], runs: int, out_dir: Path, *, mode: str = 
             budget_hook: bool = False, prices_info: dict[str, Any] | None = None,
             secrets: Sequence[str] = KNOWN_SECRETS) -> SetResult:
     """Führt alle Läufe nacheinander aus; bricht den Satz ab, wenn ein Lauf mit `auth`, `not_found`, `budget_day` oder
-    `budget_ledger` endet (die übrigen Läufe stehen dann als `nicht gelaufen` im Ergebnis).
+    `budget_ledger` endet oder ein Zug durch Strg+C (`interrupted`) abbrach (die übrigen Läufe stehen dann als `nicht gelaufen` im Ergebnis).
 
     `loop_config` (Live: `LoopConfig.from_settings`) gilt für Loop, Bericht und Trace-Kopf gemeinsam; die Sprache setzt das Szenario.
     `budget_hook` kennzeichnet im Modus live eine eingespielte Budget-Fabrik. `prices_info` (Quelle, Prüfdatum und die vier Preise der Preisdatei) steht
@@ -489,6 +492,8 @@ def run_set(scenarios: list[Scenario], runs: int, out_dir: Path, *, mode: str = 
                 result.records.append(record)
                 if record.closing in ABORT_CLOSINGS:
                     result.aborted = record.closing
+                if record.interrupted:  # Strg+C meint den Satz, nicht nur den Zug: kein weiterer bezahlter Lauf
+                    result.aborted = "interrupted"
                 if record.cost_mismatch is not None:  # Kostenabweichung: der Satz endet sofort (L-28), Vorrang vor dem Schließgrund
                     result.aborted, result.cost_aborted = "kostenabgleich", True
     return result

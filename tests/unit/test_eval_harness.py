@@ -15,6 +15,7 @@ import yaml
 
 from eval.harness import CaseResult, EvalCase, EvalSessionConfig, load_case, run_case
 from scout_research.agent.loop import LoopState
+from scout_research.agent.model_client import ModelCallError
 from scout_research.agent.prompt_loader import load_system_prompt
 from scout_research.agent.trace import TraceWriter, validate_trace_file
 from tests.unit.loop_harness import Run, codes_in, say, use
@@ -376,3 +377,21 @@ def test_every_shipped_case_file_loads() -> None:
     for path in paths:
         case = load_case(path)
         assert case.case_id == path.stem and case.turns and case.path == str(path)
+
+
+# --- Strg+C: kein weiterer Aufruf im Lauf -------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("step", [0, 3, 4], ids=["erster_zug", "einleitung", "nach_bestaetigung"])
+def test_after_ctrl_c_the_harness_neither_confirms_nor_sends_another_turn(tmp_path: Path, step: int) -> None:
+    factory = Factory()
+
+    def make(config: EvalSessionConfig):
+        loop = factory(config)
+        factory.runs[-1].client._steps[step] = ModelCallError("interrupted")
+        return loop
+
+    result = run_case(_case(tmp_path, turns=[MESSAGE, "noch etwas"]), make)
+    assert result.results[-1].reason == "interrupted"
+    assert len(factory.runs[-1].client.requests) == step + 1
+    assert len(factory.confirms) == (1 if step == 4 else 0)
