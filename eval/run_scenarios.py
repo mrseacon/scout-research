@@ -778,6 +778,20 @@ def _redactor_selftest(secrets: Sequence[str]) -> bool:
     return all(redact(s) != s and s not in redact(s) for s in secrets if len(s) >= MIN_SECRET_LEN)
 
 
+def _inside_project(out: Path) -> bool:
+    """Ob `out` oder ein Vorfahr dieselbe Datei wie `PROJECT_ROOT` ist: ein Vergleich der Schreibweisen übersähe Groß- und
+    Kleinschreibung (APFS) und /System/Volumes/Data. Nicht prüfbar zählt als im Repo (fail closed)."""
+    for path in (out, *out.parents):
+        try:
+            if path.samefile(PROJECT_ROOT):
+                return True
+        except FileNotFoundError:  # noch nicht angelegt: die vorhandenen Vorfahren entscheiden
+            continue
+        except OSError:
+            return True
+    return False
+
+
 def _run_checked(args: argparse.Namespace, test_client_factory: ClientFactory | None, budget_factory: BudgetFactory | None,
                  scenarios_dir: Path | None, live_client_factory: ClientFactory | None, env: Mapping[str, str] | None,
                  input_fn: Callable[[str], str] | None, settings_loader: Callable[[], Any] | None, *,
@@ -814,7 +828,7 @@ def _run_checked(args: argparse.Namespace, test_client_factory: ClientFactory | 
                 or (out.exists() and (not out.is_dir() or any(out.iterdir())))):  # der Scan darf nie fremde Ordner (Repo, .env) lesen
             print(OUT_NOT_EMPTY_TEXT, file=sys.stderr)
             return EXIT_USAGE
-        if out.is_relative_to(PROJECT_ROOT) and not git_ignores(PROJECT_ROOT, out, GIT_RUNNER):  # sonst landet die Ausgabe im Repo
+        if _inside_project(out) and not git_ignores(PROJECT_ROOT, out, GIT_RUNNER):  # sonst landet die Ausgabe im Repo
             print(OUT_NOT_IGNORED_TEXT, file=sys.stderr)
             return EXIT_USAGE
     mode, secrets, fragment_secrets = "dry", list(KNOWN_SECRETS), []
@@ -870,14 +884,16 @@ def _run_checked(args: argparse.Namespace, test_client_factory: ClientFactory | 
         write_report(result, out)
     except BaseException as exc:  # noqa: BLE001 — auch bei Ausnahme und Strg+C wird gescannt, danach endet der Lauf mit Exit 8
         pending = exc
-    try:
-        if pending is not None:  # außerhalb des except-Blocks: `handleError` fände sonst die Ausnahme als Kontext
-            _log_abort(pending, file_handlers)
-    finally:
-        teardown_logging()
-        if old_umask is not None:
-            os.umask(old_umask)
-    try:
+    try:  # Aufräumen und Scan unter demselben Fang: auch ein zweites Strg+C endet nie ohne Meldung
+        try:
+            if pending is not None:  # außerhalb des except-Blocks: `handleError` fände sonst die Ausnahme als Kontext
+                _log_abort(pending, file_handlers)
+        finally:
+            try:
+                teardown_logging()
+            finally:
+                if old_umask is not None:
+                    os.umask(old_umask)
         findings = scan_findings([out], secrets, fragment_secrets=fragment_secrets, mark=args.live)  # Rang über allen anderen Exit-Codes (12.10), auch nach einer Ausnahme
     except BaseException:  # noqa: BLE001 — ein Scan, der nicht lief (auch Strg+C), gilt als Fund (fail closed)
         print(SCAN_FAILED_TEXT, file=sys.stderr)

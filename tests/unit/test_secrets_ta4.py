@@ -9,6 +9,7 @@ import logging
 import os
 import shutil
 import stat
+import string
 import subprocess
 from pathlib import Path
 from urllib.parse import quote, quote_plus
@@ -175,8 +176,9 @@ def test_the_url_encoded_form_is_found(tmp_path: Path) -> None:
 
 
 def test_the_first_and_the_last_12_characters_of_a_key_are_found(tmp_path: Path) -> None:
-    assert [f.kind for f in _scan(tmp_path, b"..." + KEY[12:24].encode() + b"...", fragments=[KEY])] == ["secret"]  # nach dem Präfix
-    assert [f.kind for f in _scan(tmp_path, b"..." + KEY[-12:].encode() + b"...", fragments=[KEY])] == ["secret"]
+    key = "sk-ant-test-" + string.ascii_letters[:40]  # lauter verschiedene Zeichen: Anfangs- und Endstück sind verschieden
+    assert [f.kind for f in _scan(tmp_path, b"..." + key[12:24].encode() + b"...", [key], [key])] == ["secret"]  # nach dem Präfix
+    assert [f.kind for f in _scan(tmp_path, b"..." + key[-12:].encode() + b"...", [key], [key])] == ["secret"]
 
 
 def test_negative_cases_give_no_finding(tmp_path: Path) -> None:
@@ -291,9 +293,11 @@ def test_dry_run_with_a_non_empty_out_renames_nothing(tmp_path: Path, capsys) ->
     assert (out / "fremd.py").exists() and not list(out.glob("*.LEAK*"))  # M-1
 
 
-def test_live_a_dotdot_path_into_the_repo_is_checked(tmp_path: Path, monkeypatch, capsys) -> None:  # M-2
+@pytest.mark.parametrize("exists", [False, True])
+def test_live_a_dotdot_path_into_the_repo_is_checked(tmp_path: Path, monkeypatch, capsys, exists: bool) -> None:  # M-2
     monkeypatch.setattr(runner, "GIT_RUNNER", lambda args, cwd, env: (1, "") if "check-ignore" in args else (0, ""))
-    (tmp_path / "other").mkdir()
+    if exists:  # ohne den Ordner vor `..` löst samefile nichts auf (mkdir legte ihn erst später an): da schützt nur abspath
+        (tmp_path / "other").mkdir()
     live = Live(tmp_path)
     live.out = tmp_path / "other" / ".." / "project" / "runs" / "x"
     assert live.run() == 2
@@ -365,3 +369,63 @@ def test_ctrl_c_in_the_scan_counts_as_a_failed_scan(tmp_path: Path, monkeypatch,
 
 def test_the_out_help_names_the_default_below_the_project_root() -> None:  # N-7
     assert "Projektwurzel" in runner._parser().format_help()
+
+
+# --- Nachprüfung: Restbefunde -----------------------------------------------------------------------------------------------
+
+
+def test_live_a_file_with_the_key_is_renamed_to_leak(tmp_path: Path, monkeypatch, capsys) -> None:
+    content = f"x {FAKE_KEY}".encode()
+    monkeypatch.setattr(runner, "write_report", lambda r, o: (o / "fund.txt").write_bytes(content))
+    live = Live(tmp_path)
+    assert live.run() == 6
+    err = capsys.readouterr().err
+    assert (live.out / "fund.txt.LEAK").read_bytes() == content and not (live.out / "fund.txt").exists()
+    assert "fund.txt.LEAK" in err and FAKE_KEY not in err
+
+
+def test_live_another_spelling_of_the_project_folder_is_still_checked(tmp_path: Path, monkeypatch, capsys) -> None:
+    monkeypatch.setattr(runner, "GIT_RUNNER", lambda args, cwd, env: (1, "") if "check-ignore" in args else (0, ""))
+    other = tmp_path / "PROJECT"  # dieselbe Datei wie PROJECT_ROOT, wenn das Dateisystem Groß-/Kleinschreibung nicht trennt
+    if not other.exists():  # trennendes Dateisystem: dieselbe Zusicherung über eine Attrappe von samefile
+        real = Path.samefile
+        monkeypatch.setattr(Path, "samefile", lambda self, o: self == other or real(self, o))
+    live = Live(tmp_path)
+    live.out = other / "runs" / "x"
+    assert live.run() == 2
+    assert runner.OUT_NOT_IGNORED_TEXT in capsys.readouterr().err and live.factory_calls == []
+    assert not (other / "runs").exists() and not (runner.PROJECT_ROOT / "runs").exists()
+
+
+def test_live_an_unverifiable_out_folder_counts_as_in_the_repo(tmp_path: Path, monkeypatch, capsys) -> None:
+    monkeypatch.setattr(runner, "GIT_RUNNER", lambda args, cwd, env: (1, "") if "check-ignore" in args else (0, ""))
+
+    def denied(self, other):
+        raise PermissionError("nein")
+
+    monkeypatch.setattr(Path, "samefile", denied)
+    live = Live(tmp_path)
+    assert live.run() == 2
+    assert runner.OUT_NOT_IGNORED_TEXT in capsys.readouterr().err and not live.out.exists()
+
+
+@pytest.mark.parametrize("first", [None, KeyboardInterrupt])
+def test_live_ctrl_c_during_cleanup_counts_as_a_failed_scan(tmp_path: Path, monkeypatch, capsys, first) -> None:
+    real = runner.teardown_logging
+
+    def interrupted() -> None:
+        real()
+        raise KeyboardInterrupt(f"geheim {FAKE_KEY}")
+
+    monkeypatch.setattr(runner, "teardown_logging", interrupted)
+    if first is not None:
+        monkeypatch.setattr(runner, "write_report", lambda r, o: (_ for _ in ()).throw(first()))
+    before = os.umask(0o022)
+    try:
+        assert Live(tmp_path).run() == 6
+        assert os.umask(0o022) == 0o022
+    finally:
+        os.umask(before)
+    err = capsys.readouterr().err
+    assert runner.SCAN_FAILED_TEXT in err and "Traceback" not in err and FAKE_KEY not in err
+    assert (runner.ABORTED_ALSO_TEXT.format(name="KeyboardInterrupt") in err) is (first is not None)
