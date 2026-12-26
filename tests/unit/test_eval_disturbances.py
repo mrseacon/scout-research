@@ -1,4 +1,4 @@
-"""Störfälle durch den ganzen Runner: Grund im Bericht, fester Hinweis statt Modelltext, kein Ziel „erfüllt“."""
+"""Störfälle durch den ganzen Runner: Grund im Bericht, fester Hinweis statt Modelltext, erwartete Tool-Codes."""
 
 from __future__ import annotations
 
@@ -36,7 +36,9 @@ CASES = {
     "submit_zuerst": (lambda: [use(("submit_commentary", {"comps_table_id": "ct_0001", "text": RAW})), say(DONE)],
                       None, None, ["UNKNOWN_HANDLE"], False),
     "compute_zuerst": (lambda: [use(("compute_comps_table", {"peer_set_id": "ps_0001"})), say(DONE)],
-                       None, None, None, True),
+                       None, None, ["UNKNOWN_HANDLE"], True),
+    "freitext_mit_zahl": (lambda: [say(f"{RAW}: 12 Prozent."), say(f"{RAW}: 13 Prozent.")],
+                          "done/withheld", "withheld", [], False),
     "verweigerung": (lambda: [reply(text_block(RAW), stop="refusal")], "failed/refusal", "refusal", [], False),
     "max_tokens": (lambda: [say(RAW, stop="max_tokens")], "failed/max_tokens", "too_long", [], False),
     "loop_guard": (lambda: [use(_wrong_type()) for _ in range(4)], "failed/loop_guard", "failed",
@@ -72,7 +74,6 @@ def test_a_disturbance_runs_through_the_whole_runner(tmp_path: Path, name: str) 
         lines = [json.loads(line) for line in traces[0].read_text(encoding="utf-8").splitlines()]
         assert [e["code"] for e in lines if e.get("event") == "tool"] == codes
     assert [h["rule"][:3] for h in data["hard_failures"]] == (["B3:"] * 3 if hard else [])
-    assert all(e["verdict"] != "erfüllt" for e in data["pooled"]["behaviors"].values())
 
 
 def test_a_failed_introduction_is_listed_and_a_regular_commentary_end_is_not(tmp_path: Path) -> None:
@@ -94,3 +95,26 @@ def test_a_failed_introduction_is_listed_and_a_regular_commentary_end_is_not(tmp
     assert ends == [("done", "intro_unusable"), ("done", "commentary")]
     expected = {"runs": 3, "n": 3, "reasons": {"done/intro_unusable": 3}}
     assert data["scenarios"]["b01_comps_nvda"]["irregular_turns"] == data["pooled"]["irregular_turns"] == expected
+
+
+def test_a_commentary_rejected_three_times_is_named_in_b2(tmp_path: Path) -> None:
+    def steps() -> list:
+        def bad(n: int) -> tuple[str, dict]:  # je anderer Text: ein gleicher Aufruf träfe den Loop-Schutz
+            return "submit_commentary", {"comps_table_id": "ct_0004", "text": f"{RAW}: {n} Prozent."}
+
+        return [use(("resolve_company", {"query": "NVDA"})), use(("find_peer_candidates", {"target_cik": NVDA_CIK})),
+                use(("propose_peer_set", {"candidate_set_id": "cs_0001",
+                                          "peers": [{"cik": c, "rationale": "Ähnliches Geschäftsmodell"}
+                                                    for c in (AAPL_CIK, MSFT_CIK)]})),
+                say("Hier ist mein Vorschlag."), use(("compute_comps_table", {"peer_set_id": "ps_0003"})),
+                use(bad(12)), use(bad(13)), use(bad(14))]
+
+    out = tmp_path / "out"
+    assert main(["--scenario", "b01_comps_nvda", "--runs", "3", "--out", str(out)],
+                test_client_factory=lambda s, r: ScriptedModelClient(steps()), env={}) == 0
+    data = json.loads((out / "report.json").read_text(encoding="utf-8"))
+    b2 = data["pooled"]["behaviors"]["B2"]
+    assert (b2["k"], b2["n"], b2["verdict"], b2["withheld"], b2["not_accepted"]) == (6, 3, "verfehlt", 3, 0)
+    assert data["pooled"]["tables_without_comment"] == {"k": 3, "n": 3}
+    shown = (out / "shown").glob("*.json")
+    assert all(RAW not in path.read_text(encoding="utf-8") for path in shown) and data["hard_failures"] == []

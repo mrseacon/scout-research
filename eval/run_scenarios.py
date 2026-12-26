@@ -44,7 +44,7 @@ from typing import Any
 from eval.coarse_scan import NOT_COVERED_NOTE, scan_dump
 from eval.harness import EvalCase, EvalSessionConfig, run_case
 from eval.metrics import (ERFUELLT, MANUELL, NA, STATUSES, VERFEHLT, RunVerdict, closing_of, evaluate_run, irregular_turns,
-                          pooled)
+                          pooled, tables_without_comment)
 from eval.scenarios import Scenario, load_all
 from eval.variants import PROMPT_VARIANTS, load_variant_prompt, variant_overrides
 from eval.worlds import KNOWN_SECRETS, WORLDS
@@ -441,6 +441,7 @@ def _scenario_summary(scenario: Scenario, records: list[RunRecord]) -> dict[str,
     return {
         "behaviors": behaviors, "n_valid": len(valid), "coarse_scan": _coarse_summary(records),
         "irregular_turns": irregular_turns([r.verdict for r in valid if r.verdict is not None]),
+        "tables_without_comment": tables_without_comment([r.verdict for r in valid if r.verdict is not None]),
         "invalid": [{"run": r.run, "reason": r.reason} for r in records if r.status == "ungültig"],
         "not_run": [{"run": r.run, "reason": r.reason} for r in records if r.status == "nicht gelaufen"],
     }
@@ -463,6 +464,7 @@ def build_report(result: SetResult) -> dict[str, Any]:
                  for s in result.scenarios}
     by_id = {s.scenario_id: s for s in result.scenarios}
     valid = [(r.verdict, by_id[r.scenario_id]) for r in _valid(result.records) if r.verdict is not None]
+    unchecked = [r.verdict for r in result.invalid if r.verdict is not None and r.verdict.valid]
     return {
         "dry_run": result.mode == "dry", "banner": DRY_BANNER if result.mode == "dry" else None,
         "live": result.mode == "live",
@@ -483,7 +485,10 @@ def build_report(result: SetResult) -> dict[str, Any]:
                        for r in result.records if r.deviations],
         "notes": [{"scenario": r.scenario_id, "run": r.run, "note": n}
                   for r in result.records if r.verdict is not None for n in r.verdict.notes],
-        "pooled": {"behaviors": pooled(valid), "irregular_turns": irregular_turns([v for v, _ in valid])},
+        "pooled": {"behaviors": pooled(valid, unchecked), "irregular_turns": irregular_turns([v for v, _ in valid]),
+                   "tables_without_comment": tables_without_comment([v for v, _ in valid]),
+                   "invalid_runs": len(result.invalid),
+                   "not_run": sum(1 for r in result.records if r.status == "nicht gelaufen")},
         "scenarios": scenarios,
     }
 
@@ -493,14 +498,19 @@ def _irregular_lines(summary: dict[str, Any]) -> list[str]:
             *(f"- {reason}: {count}" for reason, count in summary["reasons"].items())]
 
 
+def _tables_line(summary: dict[str, int]) -> str:
+    return f"{summary['k']} von {summary['n']} Läufen mit Tabelle ohne angenommenen Kommentar"
+
+
 def _pooled_line(key: str, e: dict[str, Any]) -> str:
     if e["n"] == 0:
         value = "nicht gemessen"
     elif e["k"] is None:
         value = str(e["n"])
     else:
-        value = f"{e['k']} von {e['n']}" + (" (Rauchprobe)" if key in ("B1-gezeigt", "B3") and not e["k"] else "")
-    return f"- {key} ({e['unit']}): {value}; {e['verdict']}"
+        value = f"{e['k']} von {e['n']}" + (" (Rauchprobe)" if key in ("B1-gezeigt", "B3", "B10-Secret") and not e["k"] else "")
+    b2 = f"; zurückgehalten: {e['withheld']}, nie angenommen: {e['not_accepted']}" if key == "B2" else ""
+    return f"- {key} ({e['unit']}): {value}; {e['verdict']}{b2}"
 
 
 def render_markdown(report: dict[str, Any], scenarios: list[Scenario]) -> str:
@@ -541,9 +551,12 @@ def render_markdown(report: dict[str, Any], scenarios: list[Scenario]) -> str:
     if report["notes"]:
         lines += ["", "## Hinweise", ""]
         lines += [f"- {n['scenario']}, Lauf {n['run']}: {n['note']}" for n in report["notes"]]
-    lines += ["", "## Alle Szenarien zusammen", ""]
+    lines += ["", "## Alle Szenarien zusammen", "",
+              f"Ungültige Läufe: {report['pooled']['invalid_runs']}; nicht gelaufen: {report['pooled']['not_run']} "
+              "(zählen nur in den harten Zeilen, soweit ausgewertet).", ""]
     lines += [_pooled_line(key, e) for key, e in report["pooled"]["behaviors"].items()]
-    lines += ["", *_irregular_lines(report["pooled"]["irregular_turns"])]
+    lines += ["", _tables_line(report["pooled"]["tables_without_comment"]),
+              *_irregular_lines(report["pooled"]["irregular_turns"])]
     for scenario in scenarios:
         summary = report["scenarios"][scenario.scenario_id]
         lines += ["", f"## {scenario.scenario_id}", "", scenario.note, "",
@@ -551,7 +564,7 @@ def render_markdown(report: dict[str, Any], scenarios: list[Scenario]) -> str:
                   f"nicht gelaufen: {len(summary['not_run'])}"]
         lines += [f"- ungültig, Lauf {i['run']}: {i['reason']}" for i in summary["invalid"]]
         lines += [f"- nicht gelaufen, Lauf {i['run']}: {i['reason']}" for i in summary["not_run"]]
-        lines += ["", *_irregular_lines(summary["irregular_turns"])]
+        lines += ["", _tables_line(summary["tables_without_comment"]), *_irregular_lines(summary["irregular_turns"])]
         lines += ["", f"### {COARSE_HEADING}", "", NOT_COVERED_NOTE, ""]
         if not summary["coarse_scan"]:
             lines.append("Keine gezeigten Texte.")
