@@ -1031,7 +1031,7 @@ Ausnahme ist eng, geschlossen und häufig nötig.
 | 9 | Daten | `28.11.2025`, `2025-11-28`, `Nov 28, 2025`, `November 2025` | Fundstelle — nur per Slot (**O2**) | Fundstelle | Treffer als Datum (Tag genau; Monat+Jahr, wenn ein Sitzungsdatum passt) | Format ist sprachabhängig, der Renderer schreibt es einheitlich. **Numerische Slash-Daten** (`11/28/2025`) sind immer Fundstelle (Tag/Monat mehrdeutig) |
 | 10 | Quartale, Halbjahre | `Q3`, `3Q25`, `H1`, `drittes Quartal`, `first half` | Fundstelle | Fundstelle | Fundstelle | Scout hat keine Quartalsdaten; jede Quartalsangabe ist Vorwissen |
 | 11 | Zahlwörter ab zwei | `zwei`, `zwölf`, `zweiundvierzig`, `two`, `twelve`, `Dutzend`, `dozen`, `null`, `zero`, `eins` | Fundstelle | Fundstelle | Fundstelle | Ein Zahlwort ist eine Zahl. **Erlaubt** sind `ein/eine/one/single/einzig`, `beide/both`, `kein/none` — als Artikel bzw. Bezug auf genannte Firmen nicht von Fließtext zu trennen. Bei `slot_text` fehlt damit die Anzahl übersprungener Peers als Wort: der Text nennt die Ticker |
-| 12 | Größenordnungswörter ohne Ziffer | `Milliarden`, `Millionen`, `Milliardenkonzern`, `Hunderte`, `thousands`, `millions`, `zweistellig`, `double-digit` | Fundstelle | Fundstelle | Fundstelle | Mengenbehauptung aus Vorwissen („Milliardenumsatz“). **Erlaubt**: Einheiten-Abkürzungen ohne Zahl (`Mio.`, `Mrd.`, `USD`, `%`, `x`) als Bezeichnung, und Zeitspannen ohne Zahl (`Jahrzehnte`, `decades`) — keine Finanzgröße |
+| 12 | Größenordnungswörter ohne Ziffer | `Milliarden`, `Millionen`, `Milliardenkonzern`, `Hunderte`, `thousands`, `millions`, `zweistellig`, `double-digit`, seit O-59 auch `einstellig`, `single-digit`, `high-teens` | Fundstelle | Fundstelle | Fundstelle | Mengenbehauptung aus Vorwissen („Milliardenumsatz“). **Erlaubt**: Einheiten-Abkürzungen ohne Zahl (`Mio.`, `Mrd.`, `USD`, `%`, `x`) als Bezeichnung, und Zeitspannen ohne Zahl (`Jahrzehnte`, `decades`) — keine Finanzgröße |
 | 13 | Ordinalzahlen | Ziffern: `2.` mitten im Satz, `3rd`; Rang: `zweitgrößter`, `an dritter Stelle`, `Platz zwei`, `second-largest`, `dritten Quartal` | Fundstelle | Fundstelle | Fundstelle | Ein Rang ist ein gezählter Vergleich. **Erlaubt**: Aufzählungsadverbien (`erstens`, `zweitens`, …, `firstly`, `secondly`, satzeinleitendes `First,`/`Second,`) und Superlative ohne Zahl (`höchstes P/E`) — Letztere sind Richtungsaussagen (Restrisiko, Phase 5) |
 | 14 | Multiplikative und Bruch-Vergleiche in Worten | `doppelt so`, `das Doppelte`, `verdoppelt`, `dreimal so`, `halb so`, `die Hälfte`, `ein Drittel`, `ein Viertel`, `Zehntel`, `twice`, `double the`, `half of`, `a third of`, `three quarters` | Fundstelle | Fundstelle | Fundstelle | Das ist eine Rechnung, die kein Tool liefert. Feste Wendungen ohne Vergleich (`doppelt gezählt`, `double-check`) bleiben erlaubt. Ziffer mit `-mal`/`-fach` (`0,88-mal`) ist Klasse 7 (Faktor) |
 | 15 | Brüche in Ziffern/Zeichen | `1/2`, `3/4`, `½` | Fundstelle | Fundstelle | Fundstelle | wie 14 |
@@ -2012,17 +2012,23 @@ Aufruf: `python -m eval.number_check_sample --compare eval/number_check_sample/b
 |---|---|---|
 | frei (45 Texte, wie nach dem Prompt geschrieben) | korrekter Text abgewiesen | 0 von 45 |
 | gezielt (absichtlich knifflige zulässige Wendungen; keine Rate) | korrekter Text abgewiesen | 2 von 27 |
-| falsch (genau ein Verstoß je Text) | Verstoß übersehen | 6 von 56 |
+| falsch (ein geplanter Verstoß je Text) | Verstoß übersehen | 6 von 56, nach O-59 3 von 56 |
 
-Sieben Texte stehen in keinem Nenner (fünf unklar, zwei „gezielt“ mit echtem Verstoß: zwei Slots nur durch Leerzeichen getrennt).
-- **Fehlalarme:** beide in nummerierten Listen, deren Eintrag mit „Cadence“ beginnt; danach fällt auch jede folgende Listennummer.
-  Vermutliche Ursache: das Währungskürzel `CAD` wird ohne Wortende gelesen. Cadence steht im Golden Set.
+Der Ausgangswert vor O-59 steht in `baseline.json` auf Commit 60f1960, der jetzige in der Datei selbst.
+Sieben Texte stehen in keinem Nenner: zwei „gezielt“ mit echtem Verstoß (zwei Slots nur durch Leerzeichen getrennt), fünf unklare. Die vier
+unklaren der Gruppe „falsch“ („erst im Januar“, „early October“, „ein Vielfaches“, „a fraction of“) wurden alle angenommen; als Verstöße gezählt
+wären es vor O-59 10 von 60. Ein Text der Gruppe „falsch“ (X60) enthält zwei Verstöße.
+- **Fehlalarme, zwei verschiedene Ursachen, beide bei Listennummern:** (a) „4. Cadence debt …“: das Währungskürzel `CAD` wird ohne Wortende gelesen,
+  ebenso `Europa`, `Central`, `Audit` (einzeln nachgestellt); Cadence steht im Golden Set. (b) „2. Peer-Median: S“: `Peer` vor dem Bindestrich gilt als
+  Mengenwort (nachgestellt). Danach kann auch die folgende Listennummer fallen.
 - **„Schulden minus Cash“:** „Schulden S minus Cash S“ wird angenommen (0 von 3 abgewiesen); nur das direkte „S minus S“ wird abgewiesen
   (einzeln nachgestellt, nicht Teil der Stichprobe).
-- **Übersehen:** „Nullwachstum“, „im hohen einstelligen Bereich“, „high-teens“, „mid-single-digit“ (Klassen 11 und 12) sowie Einheit am
-  Slot, der sie schon trägt: „S %“ (gezeigt mit doppeltem Prozentzeichen) und „USD S“ (doppelte Währung).
-- **Störfälle** durch den ganzen Runner (`test_eval_disturbances.py`): abgebrochener Stream, Stillstand, Rate Limit, ungültige Tool-Argumente,
-  falsche Tool-Reihenfolge, Verweigerung, `max_tokens`, Endlosschleife (`loop_guard`, `limit_calls`), gescheiterte Einleitung. In der Schleife
+- **Übersehen:** „im hohen einstelligen Bereich“, „high-teens“, „mid-single-digit“ (Review: hoch, Altbestand; geschlossen mit O-59, SG-48);
+  weiter offen „Nullwachstum“ (mittel) und die Einheit an einem Slot, der sie schon trägt: „S %“ und „USD S“ (niedrig, Wert richtig).
+- **Störfälle** durch den ganzen Runner (`test_eval_disturbances.py`): abgebrochener Stream, Stillstand, Rate Limit (als fertiger Fehler des
+  Clients; die Übersetzung eines echten 429 ist nicht dabei), ungültige Tool-Argumente,
+  falsche Tool-Reihenfolge, Verweigerung, `max_tokens`, Endlosschleife (`loop_guard`, `limit_calls`), gescheiterte
+  Einleitung, zurückgehaltener Freitext und Kommentar. In der Schleife
   selbst waren sie bis auf ungültige Tool-Argumente schon geprüft (LT-06, 07, 14 bis 16, 19, 20, 22, 23, 43, 44, 46, 49, M2).
 
 ## 13. Arbeitsweise mit Subagents und Guards (Sean, 2026-10-11)
@@ -2159,6 +2165,7 @@ zu machen ist; im Bericht an Sean stehen sie gesondert.
 | O-56 | 2026-12-26 | 3b | Das macOS-Terminal schneidet Zeilen über 1023 Bytes ab; von mehrzeilig Eingefügtem ginge nur die erste Zeile ab (beides gemessen) | Standardmodul `readline`, eigenes Umschalten des Terminalmodus, Rest hinter der Zeile verwirft alles. Keine neue Abhängigkeit | Eingaben über 1000 Zeichen ablehnen (am abgeschnittenen Text nicht erkennbar); eigener Zeileneditor (mehr Code) | `_terminal_line` in `live_chat.py` zurücknehmen |
 | O-57 | 2026-12-26 | 10 (kostenloser Teil) | Die Zählregeln aus O-40 standen im Plan, der Runner berichtete nur je Szenario; ein Lauf mit Verweigerung oder `max_tokens` verschwand als „n/a“ | Abschnitt „Alle Szenarien zusammen“: automatisch Gemessenes (B1 bis B5, B7) über alle gültigen Läufe, B13 und die von Hand zu lesenden Nummern nur über Szenarien, die sie nennen; dazu „k von n Läufen mit nicht regulär beendetem Zug“ mit Grund. B1, B4, B7, B13 ohne Zielurteil (O-40 nennt keine Zählregel) | Ohne die Zahl der Abbrüche wirkt ein kleiner Nenner wie ein gutes Ergebnis | Nur Szenarien zählen, die eine Nummer nennen (kleinere Nenner) | `pooled` und `irregular_turns` samt Aufruf entfernen |
 | O-58 | 2026-12-26 | 10 (kostenloser Teil) | Fehlalarme und Lücken der Zahlenprüfung ohne API-Kosten schätzen | 135 Kommentare von Subagenten, die die Prüfung nicht kannten; blind eingestuft, bevor die Prüfung lief; abgelegt mit Ausgangswert in `eval/number_check_sample/`, Vergleich über `--compare`. Ergebnis und Grenzen: 12.17a | Dieselben Texte vor und nach dem Umbau der Zahlwörter (Paket 5) | Erst im bezahlten Satz messen | Ordner, Modul und Test entfernen |
+| O-59 | 2026-12-26 | 10 (Review, hoch, Altbestand) | „im hohen einstelligen Bereich“, „mid-single-digit“ und „high-teens“ erreichten den Nutzer als Größe ohne Slot | Sofort in einer Runde geschlossen (SG-48), weil ein offener hoher Befund den Push sperrt; nur strenger: über alle Korpusfälle und die 135 Texte nichts neu angenommen. Fable 02, Befund 6 hatte die Klasse als mittel eingestuft | „zweistellig“ war schon verboten, die Lücke also inkonsistent; ohne Verschleierung möglich | Erst mit der Zahlwort-Grammatik (Paket 5) | `_DIGIT_COUNT` entfernen |
 
 ### 14.1 Offene Restpunkte nach Schritt 9a (alle niedrig, Stand 2026-11-07)
 
@@ -2172,8 +2179,8 @@ Live-Lauf zu entscheiden oder zu erledigen.
 - * 3b: Der Prompt (`system.md`, Regel zu Slots) erlaubt zwischen zwei Slots „ein Wort oder Satzzeichen“; der Code verlangt beim Satzzeichen zusätzlich Leerraum. Prompt bleibt bis zum Live-Lauf unverändert (E-06); kostet schlimmstenfalls eine Korrekturrunde.
 - * 3b (Komplettreview, Entscheidung Sean 2026-12-26, E-10): Die Einheitenprüfung hinter einem Wert ohne eigene Einheit ist eine Wortliste und nicht vollständig. Bekannt fehlend, Wirkung wie „5 Mrd. USD“: `MEUR`, `MM`, `Bio USD` (ohne Punkt), `tn` (mittel); `kUSD`, `kEUR`, `T EUR`, `A$`, `C$`, `HK$`, `Yen`, `Pfund`, `Franken`, `SEK`, `INR`, `Punkte`, `Pkt.`, `AUD-…`, `SGD-…`, `HKD-…`, `CNY-…`, `pp-Anstieg`, `bps-Anstieg`, `(S b)` (niedrig). Ebenfalls erlaubt: `Umsatz S (Mrd. USD)`, `Umsatz in Mrd. USD: S`, Einheit im Tabellenkopf, `USD 350.00 (bn)`, `margin of negative S`. Zu prüfen: ob eine Erlaubnisliste hinter Anzahlen die Wortliste ersetzen kann.
 - 3b (niedrig): Umgehungen in Worten: `minus rund S`, unsichtbares Zeichen in `Komma` zwischen zwei Slots. Bekannte Fehlalarme: `S minus S` in einer EV-Herleitung (Ausweg „abzüglich“), `S B. Braun`, `3M / B. Braun`, `S k)` als Aufzählung; weitere in SG-44 und SG-45.
-- * Schritt 10, Stichprobe (12.17a), für die Zahlwort-Grammatik (Paket 5): übersehen werden `Null…`-Komposita („Nullwachstum“), `einstellig`, `single-digit`, `teens` (Klasse schon in Review Fable 02, Befund 6, mittel). Fehlalarm: Listennummer vor „Cadence“ (Präfix `CAD`).
-- Schritt 10 (niedrig): Einheit an einem Slot, der sie schon trägt („S %“, „USD S“), wird angenommen und doppelt gezeigt; der Wert bleibt richtig.
+- * Schritt 10, Stichprobe (12.17a), für Paket 5: übersehen werden `Null…`-Komposita („Nullwachstum“, mittel) und `highteens` ohne Trennung. Fehlalarme bei Listennummern: vor Wörtern, die mit einem Währungskürzel beginnen („Cadence“, „Europa“, „Central“, „Audit“), und vor „Peer-Median“.
+- * Schritt 10 (Komplettreview, Einheiten): Eine fremde Einheit an einem Wert, der schon eine trägt, wird angenommen: „EUR 350,00 USD“, „350,00 USD EUR“, „36,0 % bps“ (mittel, nachgestellt); dieselbe Einheit doppelt („S %“, „USD S“) ist niedrig.
 - * Tagesdeckel 3 $ reicht voraussichtlich nicht für 18 Szenarien × 3 Läufe an einem Tag (O-28); Entscheidung Sean
   vor Schritt 10 (höherer Deckel für den Satz oder Satz über mehrere Tage).
 - * Preise sind von Sean zu pflegen, seit O-45 in `config/prices.local.toml` (Kopie der Vorlage); ohne sie verweigern Live-Lauf und Schätzer.

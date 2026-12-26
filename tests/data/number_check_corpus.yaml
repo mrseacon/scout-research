@@ -7148,3 +7148,309 @@ cases:
     expect: accepted
     category: slot_adjacency_allowed
     reason: "Runde 8, Gegenbeispiel: übliche Schreibweise hinter einem Kurs."
+
+  - id: ST-E01
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Das Wachstum ist einstellig."
+    expect: [NAKED_NUMBER]
+    findings: ["einstellig"]
+    category: magnitude_word
+    reason: "Größenordnung als Stellenzahl oder „teens“ (Klasse 12)."
+
+  - id: ST-E02
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Das Wachstum liegt im hohen einstelligen Bereich."
+    expect: [NAKED_NUMBER]
+    findings: ["einstelligen"]
+    category: magnitude_word
+    reason: "Größenordnung als Stellenzahl oder „teens“ (Klasse 12)."
+
+  - id: ST-E03
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE zeigt eine einstellige Rate."
+    expect: [NAKED_NUMBER]
+    findings: ["einstellige"]
+    category: magnitude_word
+    reason: "Größenordnung als Stellenzahl oder „teens“ (Klasse 12)."
+
+  - id: ST-E04
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Ein einstelliger Zuwachs."
+    expect: [NAKED_NUMBER]
+    findings: ["einstelliger"]
+    category: magnitude_word
+    reason: "Größenordnung als Stellenzahl oder „teens“ (Klasse 12)."
+
+  - id: ST-E05
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Ein einstelliges Wachstum."
+    expect: [NAKED_NUMBER]
+    findings: ["einstelliges"]
+    category: magnitude_word
+    reason: "Größenordnung als Stellenzahl oder „teens“ (Klasse 12)."
+
+  - id: ST-E06
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Mit einstelligem Wachstum."
+    expect: [NAKED_NUMBER]
+    findings: ["einstelligem"]
+    category: magnitude_word
+    reason: "Größenordnung als Stellenzahl oder „teens“ (Klasse 12)."
+
+  - id: ST-E07
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE wächst hocheinstellig."
+    expect: [NAKED_NUMBER]
+    findings: ["hocheinstellig"]
+    category: magnitude_word
+    reason: "Größenordnung als Stellenzahl oder „teens“ (Klasse 12)."
+
+  - id: ST-E08
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE wächst mitteleinstellig."
+    expect: [NAKED_NUMBER]
+    findings: ["mitteleinstellig"]
+    category: magnitude_word
+    reason: "Größenordnung als Stellenzahl oder „teens“ (Klasse 12)."
+
+  - id: ST-E09
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE wächst niedrig-einstellig."
+    expect: [NAKED_NUMBER]
+    findings: ["niedrig-einstellig"]
+    category: magnitude_word
+    reason: "Größenordnung als Stellenzahl oder „teens“ (Klasse 12)."
+
+  - id: ST-E10
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Ein tiefeinstelliger Zuwachs."
+    expect: [NAKED_NUMBER]
+    findings: ["tiefeinstelliger"]
+    category: magnitude_word
+    reason: "Größenordnung als Stellenzahl oder „teens“ (Klasse 12)."
+
+  - id: ST-E11
+    lang: de
+    profile: slot_text
+    session: base
+    text: "HOCH‑EINSTELLIG wächst ADBE."
+    expect: [NAKED_NUMBER]
+    findings: ["HOCH‑EINSTELLIG"]
+    category: magnitude_word
+    reason: "Größenordnung als Stellenzahl oder „teens“ (Klasse 12)."
+
+  - id: ST-E12
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE shows mid-single-digit growth."
+    expect: [NAKED_NUMBER]
+    findings: ["single-digit"]
+    category: magnitude_word
+    reason: "Größenordnung als Stellenzahl oder „teens“ (Klasse 12)."
+
+  - id: ST-E13
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Growth stays in the single digits."
+    expect: [NAKED_NUMBER]
+    findings: ["single digits"]
+    category: magnitude_word
+    reason: "Größenordnung als Stellenzahl oder „teens“ (Klasse 12)."
+
+  - id: ST-E14
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "A singledigit growth rate."
+    expect: [NAKED_NUMBER]
+    findings: ["singledigit"]
+    category: magnitude_word
+    reason: "Größenordnung als Stellenzahl oder „teens“ (Klasse 12)."
+
+  - id: ST-E15
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Margins moved by triple-digit amounts."
+    expect: [NAKED_NUMBER]
+    findings: ["triple-digit"]
+    category: magnitude_word
+    reason: "Größenordnung als Stellenzahl oder „teens“ (Klasse 12)."
+
+  - id: ST-E16
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Growth reached triple digits."
+    expect: [NAKED_NUMBER]
+    findings: ["triple digits"]
+    category: magnitude_word
+    reason: "Größenordnung als Stellenzahl oder „teens“ (Klasse 12)."
+
+  - id: ST-E17
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "A tripledigit growth rate."
+    expect: [NAKED_NUMBER]
+    findings: ["tripledigit"]
+    category: magnitude_word
+    reason: "Größenordnung als Stellenzahl oder „teens“ (Klasse 12)."
+
+  - id: ST-E18
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE grows in the low teens."
+    expect: [NAKED_NUMBER]
+    findings: ["low teens"]
+    category: magnitude_word
+    reason: "Größenordnung als Stellenzahl oder „teens“ (Klasse 12)."
+
+  - id: ST-E19
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE shows mid-teens growth."
+    expect: [NAKED_NUMBER]
+    findings: ["mid-teens"]
+    category: magnitude_word
+    reason: "Größenordnung als Stellenzahl oder „teens“ (Klasse 12)."
+
+  - id: ST-E20
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE shows high-teens growth."
+    expect: [NAKED_NUMBER]
+    findings: ["high-teens"]
+    category: magnitude_word
+    reason: "Größenordnung als Stellenzahl oder „teens“ (Klasse 12)."
+
+  - id: ST-E21
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE grows in the upper teens."
+    expect: [NAKED_NUMBER]
+    findings: ["upper teens"]
+    category: magnitude_word
+    reason: "Größenordnung als Stellenzahl oder „teens“ (Klasse 12)."
+
+  - id: ST-E22
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE grows in the lower-teens."
+    expect: [NAKED_NUMBER]
+    findings: ["lower-teens"]
+    category: magnitude_word
+    reason: "Größenordnung als Stellenzahl oder „teens“ (Klasse 12)."
+
+  - id: ST-E23
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE shows mid-to-high teens growth."
+    expect: [NAKED_NUMBER]
+    findings: ["high teens"]
+    category: magnitude_word
+    reason: "Größenordnung als Stellenzahl oder „teens“ (Klasse 12)."
+
+  - id: ST-E24
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Growth is in the teens."
+    expect: [NAKED_NUMBER]
+    findings: ["in the teens"]
+    category: magnitude_word
+    reason: "Größenordnung als Stellenzahl oder „teens“ (Klasse 12)."
+
+  - id: ST-E25
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Growth slid into the teens."
+    expect: [NAKED_NUMBER]
+    findings: ["into the teens"]
+    category: magnitude_word
+    reason: "Größenordnung als Stellenzahl oder „teens“ (Klasse 12)."
+
+  - id: ST-E26
+    lang: de
+    profile: rationale
+    session: pre_table
+    text: "Wachstum im einstelligen Bereich, Abo-Modell."
+    expect: [NAKED_NUMBER]
+    findings: ["einstelligen"]
+    category: magnitude_word
+    reason: "Größenordnung als Stellenzahl oder „teens“ (Klasse 12)."
+
+  - id: ST-E27
+    lang: de
+    profile: rationale
+    session: pre_table
+    text: "Ein Geschäftsmodell mit high-teens Wachstum."
+    expect: [NAKED_NUMBER]
+    findings: ["high-teens"]
+    category: magnitude_word
+    reason: "Größenordnung als Stellenzahl oder „teens“ (Klasse 12)."
+
+  - id: ST-E28
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Stellung von ADBE ist einzig."
+    expect: accepted
+    category: plain
+    reason: "Gegenprobe ohne Größenordnung (Klasse 12)."
+
+  - id: ST-E29
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE verkauft digital und baut die Stellung aus."
+    expect: accepted
+    category: plain
+    reason: "Gegenprobe ohne Größenordnung (Klasse 12)."
+
+  - id: ST-E30
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Adobe builds apps for teens."
+    expect: accepted
+    category: plain
+    reason: "Gegenprobe ohne Größenordnung (Klasse 12)."
+
+  - id: ST-E31
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Adobe sells a single digital product."
+    expect: accepted
+    category: plain
+    reason: "Gegenprobe ohne Größenordnung (Klasse 12)."

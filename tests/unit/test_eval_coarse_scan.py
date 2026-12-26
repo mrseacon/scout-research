@@ -112,6 +112,16 @@ def test_exemptions_are_exact_tokens_so_zweigeteilt_is_found_and_achten_stays_a_
     assert _scan({"kind": "text", "text": "x", "model_text": "Wir achten darauf."})  # gewollt wie in check_text (Plan 14.1)
 
 
+def test_digit_counts_and_teens_as_magnitudes_are_found_and_teens_as_people_are_not() -> None:
+    for words in ("einstellig", "hocheinstellig", "niedrig-einstelligen", "single-digit", "single digits", "singledigit",
+                  "triple-digit", "low teens", "mid-teens", "high‑teens", "upper teens", "lower teens",
+                  "mid-to-high teens", "in the teens", "into the teens"):
+        hits = _scan({"kind": "text", "text": "x", "model_text": f"Das ist {words} hier."})
+        assert hits and hits[0].kind == "zahlwort", words
+    text = "Apps for teens, a single digital product, die Stellung ist einzig und digital."
+    assert _scan({"kind": "text", "text": "x", "model_text": text}) == []
+
+
 def test_the_recorder_never_fails_after_a_paid_call_and_stores_none_for_an_unreadable_block() -> None:
     from eval.run_scenarios import RawTextRecorder
 

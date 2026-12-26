@@ -548,8 +548,18 @@ Restrisiko „a dollar“; Fehlalarme wie „on a dollar basis“ wären sonst h
 `Prozentangabe` bleiben frei), Währungen nicht vor Bindestrich + Wort (`Dollar-Kurs`), außer der Artikel hängt mit Bindestrich
 dran (`Ein-Dollar-Aktie`). Bekannter Fehlalarm: „mit einem Mal“ (Redewendung)."""
 
+_DIGIT_COUNT = (
+    # „einstellig“: „zweistellig“ aufwärts läuft über `_DE_SUFFIXES`, „ein“ ist dort kein Zahlbaustein
+    re.compile(rf"\b(?:(?:hoch|mittel|niedrig|tief)[{_DASH}]?)?einstellig(?:e[mnrs]?)?(?![^\W\d_])", re.I),
+    re.compile(rf"\b(?:single|triple)(?:[{_DASH}]|\s+)?digits?(?![^\W\d_])", re.I),
+    # „teens“ nur als Größe: „apps for teens“ bleibt frei
+    re.compile(rf"\b(?:(?:low|mid|high|upper|lower)|(?:in|into)\s+the)[{_DASH}\s]+teens(?![^\W\d_])", re.I),
+)
+"""Klasse 12: Größenordnung als Stellenzahl oder „teens“."""
+
 _PHRASES = [
     # (Muster, Art) — Vergleiche und Rechnungen in Worten (Klasse 14)
+    *((pattern, "magnitude_word") for pattern in _DIGIT_COUNT),
     (re.compile(r"\bdoppelt\s+(?:so\b|viel\w*|hoch\w*|gro(?:ß|ss)\w*|teuer\w*|stark\w*)", re.I), "multiplicative"),
     (re.compile(r"\bdoppelte[nrsm]?\b", re.I), "multiplicative"),
     (re.compile(r"\bhalb(?:e[nrsm]?)?\s+so\b", re.I), "multiplicative"),

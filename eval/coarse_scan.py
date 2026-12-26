@@ -10,7 +10,7 @@ Je gezeigtem Eintrag des Dumps (`shown/*.json`: `kind`, `text`, optional `model_
   Mn/Cf/unsichtbare Zeichen entfernen (`zwéi`, `zw<ZWSP>ei`, `ｚｗｅｉ`). Danach melden: jede Ziffer (`str.isnumeric`), jedes Zahlwort
   (Kardinalzahlen 0–100 und Zehnerpotenzen, de/en, Kleinschreibung und Umlaut-Faltung; ein/eine/one/a bleiben erlaubt,
   Plan 11.2 Klasse 11), eine eigene kleine Liste für Ordinal- und Bruchwörter, Multiplikative, Dutzend und Größenordnungs-
-  Abkürzungen, und jedes Wort, das einen Kardinalstamm ab „zwei“ als Präfix oder Suffix trägt und länger ist (`zweiPeers`,
+  Abkürzungen, „einstellig“, „single-/triple-digit“ und „teens“ als Größe, und jedes Wort, das einen Kardinalstamm ab „zwei“ als Präfix oder Suffix trägt und länger ist (`zweiPeers`,
   `fünfjährig`). Die Teilwort-Regel liefert Fehlalarme (`Revier`, `Nacht`); das ist gewollt, nur wenige Wörter sind ausgenommen;
 - ohne `model_text` (feste Texte, `notice`): jede Ziffer im `text`; feste Texte sind per Konstruktion zahlenfrei (U-F1);
 - `commentary_withheld` (zurückgehaltener Kommentar; der Rohtext ist der abgelehnte und wird nicht gescannt, die Tabelle
@@ -34,6 +34,9 @@ _SLOT = re.compile(r"\[\[.*?\]\]", re.DOTALL)
 _TOKEN = re.compile(r"[^\W\d_]+")
 _INVISIBLE = frozenset("\u3164\u115f\u1160\uffa0")
 _ALLOWED = frozenset(("ein", "eine", "one", "a"))
+_DIGIT_COUNT = re.compile(r"einstellig|\b(?:single|triple)\W*digits?\b|\b(?:low|mid|high|upper|lower|in\W+the|into\W+the)\W+teens\b",
+                          re.IGNORECASE)
+"""Größenordnung als Stellenzahl oder „teens“; über mehrere Tokens, deshalb ein eigenes Muster."""
 
 
 @dataclass(frozen=True)
@@ -144,7 +147,7 @@ def _first_of_runs(text: str) -> list[tuple[int, str]]:
 
 
 def _word_hits(entry: int, text: str) -> list[Hit]:
-    hits: list[Hit] = []
+    hits = [Hit(entry, "zahlwort", _snippet(text, m.start(), m.end())) for m in _DIGIT_COUNT.finditer(text)]
     for m in _TOKEN.finditer(text):
         token = _fold(m.group())
         if token in _ALLOWED:

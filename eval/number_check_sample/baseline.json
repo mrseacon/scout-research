@@ -4,8 +4,8 @@
   "falsch art=einheit_am_slot: angenommen": "2 von 6",
   "falsch art=einheit_am_slot: übersehen": "2 von 6",
   "falsch art=groessenordnung: Fehler nicht getroffen": "0 von 6",
-  "falsch art=groessenordnung: angenommen": "3 von 6",
-  "falsch art=groessenordnung: übersehen": "3 von 6",
+  "falsch art=groessenordnung: angenommen": "0 von 6",
+  "falsch art=groessenordnung: übersehen": "0 von 6",
   "falsch art=jahr: Fehler nicht getroffen": "0 von 4",
   "falsch art=jahr: angenommen": "0 von 4",
   "falsch art=jahr: übersehen": "0 von 4",
@@ -31,14 +31,14 @@
   "falsch art=ziffer: angenommen": "0 von 6",
   "falsch art=ziffer: übersehen": "0 von 6",
   "falsch sprache=de: Fehler nicht getroffen": "0 von 40",
-  "falsch sprache=de: angenommen": "4 von 40",
-  "falsch sprache=de: übersehen": "4 von 40",
+  "falsch sprache=de: angenommen": "3 von 40",
+  "falsch sprache=de: übersehen": "3 von 40",
   "falsch sprache=en: Fehler nicht getroffen": "0 von 16",
-  "falsch sprache=en: angenommen": "2 von 16",
-  "falsch sprache=en: übersehen": "2 von 16",
+  "falsch sprache=en: angenommen": "0 von 16",
+  "falsch sprache=en: übersehen": "0 von 16",
   "falsch: Fehler nicht getroffen": "0 von 56",
-  "falsch: angenommen": "6 von 56",
-  "falsch: übersehen": "6 von 56",
+  "falsch: angenommen": "3 von 56",
+  "falsch: übersehen": "3 von 56",
   "frei sprache=de: Fehlalarm": "0 von 30",
   "frei sprache=en: Fehlalarm": "0 von 15",
   "frei: Fehlalarm": "0 von 45",
@@ -636,8 +636,16 @@
    ]
   },
   "X21": {
-   "ok": true,
-   "findings": []
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "magnitude_word",
+     "einstelligen",
+     61,
+     73
+    ]
+   ]
   },
   "X22": {
    "ok": false,
@@ -652,12 +660,28 @@
    ]
   },
   "X23": {
-   "ok": true,
-   "findings": []
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "magnitude_word",
+     "high-teens",
+     129,
+     139
+    ]
+   ]
   },
   "X24": {
-   "ok": true,
-   "findings": []
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "magnitude_word",
+     "single-digit",
+     74,
+     86
+    ]
+   ]
   },
   "X25": {
    "ok": false,
