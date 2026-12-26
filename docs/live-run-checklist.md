@@ -1,8 +1,11 @@
-# Checkliste und Protokoll: erster Live-Lauf (9b-1a, TA-5)
+# Checkliste und Protokoll: erster Live-Lauf (9b-1a, TA-5) und erstes Live-Gespräch (`chat --live`)
 
 Geschrieben gegen Commit `b586a38` (2026-12-25), nachgezogen beim Abschluss von 9b-1a (O-51: Exit 4 statt 5 bei ungültigem Lauf). Der Live-Lauf kommt nach Vorgabe von Sean (2026-12-25) erst ganz am Ende,
 wenn alles andere gebaut ist. **Vor Gebrauch gegen den Endstand prüfen** (Abschnitt 1). Den Lauf startet nur Sean, in der
 eigenen Shell. Die Szenarien laufen gegen die Testwelt: echtes Modell, erfundene Firmendaten, kein SEC-Netz.
+
+Die Abschnitte 1 bis 8 beschreiben den Eval-Runner. Das Live-Gespräch der CLI (`chat --live`, echte SEC- und Kursdaten) steht
+in Abschnitt 9 und nutzt die Vorbereitung aus den Abschnitten 1 bis 4 und das Aufräumen aus Abschnitt 6 mit.
 
 Kennzeichen: **[trocken geprüft]** lief am 2026-12-25 ohne Key und ohne Live-Modus. **[nicht ausgeführt]** ist nur aus Code
 oder Anthropic-Dokumentation abgeleitet.
@@ -270,4 +273,89 @@ Keine Secret-Werte. Unbekanntes bleibt „nicht erhoben“.
 
 ## Nicht belegt durch diesen Lauf
 - Verhalten mit echten SEC-Daten (Testwelt), andere Szenarien, Zuverlässigkeit (3 Läufe sind eine Rauchprobe).
+```
+
+## 9. Live-Gespräch der CLI (`chat --live`) [nicht ausgeführt]
+
+Stand: Paket 3b (2026-12-26), abgeleitet aus `src/scout_research/live_chat.py` und den Tests mit Skript-Modell. Der echte Weg
+(Anthropic, SEC EDGAR, Finnhub in einer Sitzung) ist nie gelaufen. Empfehlung: erst den Eval-Runner (Abschnitt 5), dann das
+Gespräch; so trennt man Fehler des Modellwegs von Fehlern der Datenquellen.
+
+| | Eval-Runner | Live-Gespräch |
+|---|---|---|
+| Daten | erfundene Testwelt | echte Daten: SEC EDGAR, Kurse über Finnhub |
+| Umfang | fester Satz, mindestens 3 Läufe | eine Sitzung, so viele Züge, wie du eingibst |
+| Start | `SCOUT_EVAL_LIVE=1` und getipptes `LIVE 3` | keine eigene Variable, getipptes `LIVE` |
+| Deckel | 1 $ je Lauf, 3 $ je UTC-Tag | 1 $ je Sitzung, 3 $ je UTC-Tag; dasselbe Kostenbuch |
+| Freigabe der Peers | durch das Szenario | durch dich, mit `/confirm` oder `/reject` |
+
+### Vorher
+
+- [ ] Abschnitte 1 bis 4 erledigt (SDK, Preise, Kostenbuch, sauberer Arbeitsstand, Key in der Shell, Präfix-Check). E-08
+  betrifft nur den Satz des Eval-Runners.
+- [ ] Kein anderer Live-Lauf offen: Die Sperre lässt nur einen Prozess zu, der zweite endet mit Exit 2.
+- [ ] Kurse: Ohne `FINNHUB_API_KEY` in den Settings gibt es keine Kurse. Die Prüfung der `.env` sperrt nur den Anthropic-Key.
+- [ ] Terminal.app mit UTF-8. Eingabe und Ausgabe müssen das Terminal sein, keine Pipe und keine Umleitung.
+
+### Start
+
+- [ ] Ausgabeordner: ohne Angabe `runs/chat/<Zeitstempel>` (gitignoriert). Ein eigener Ort mit `--runs-dir` muss neu oder leer
+  sein, kein Link.
+
+```bash
+.venv/bin/scout-research chat --live; echo "Exit $?"
+```
+
+- [ ] Vorschau lesen: Ziel des Aufrufs, Modell, eigene Preise, Deckel, heute gebucht, offene Vormerkungen 0, Ausgabeordner.
+  Stimmt etwas nicht: Enter ohne Text, dann endet es mit Exit 2 ohne Modellaufruf.
+- [ ] Zum Starten exakt `LIVE` tippen. Danach entstehen Kosten, sobald du die erste Frage abschickst.
+
+### Im Gespräch
+
+- [ ] Erste Eingabe kurz halten, z. B. `Mach Comps für NVDA`. Erwartet: ein Peer-Vorschlag, noch keine Tabelle.
+- [ ] Eingaben: höchstens 4000 Zeichen und **eine** Zeile. Längeres oder mehrzeilig Eingefügtes wird mit einem Hinweis verworfen
+  und nicht gesendet. Was du tippst, während das Modell rechnet, wird ebenfalls verworfen. Grenze: Mehrzeiliges erkennt die CLI
+  nur, wenn die nächste Zeile binnen 0,3 s folgt. Bei stockendem Einfügen (SSH, ausgelasteter Rechner) kann die erste Zeile
+  allein abgehen. Deshalb Text vorher auf eine Zeile bringen.
+- [ ] Vorschlag prüfen, dann `/confirm`, `/confirm TICKER TICKER` (nur diese Peers) oder `/reject`. Freier Text („ja“)
+  bestätigt nichts. Beenden mit `/quit` oder Strg+D.
+- [ ] Zahlen der Tabelle an mindestens einem Unternehmen von Hand gegen das 10-K auf sec.gov prüfen und notieren.
+
+**Abbruch:** Strg+C während einer Antwort bricht nur diesen Zug ab; die Sitzung läuft weiter, wenn sie nicht geschlossen ist.
+Strg+C an der Eingabe beendet sie mit Exit 130. Der laufende Aufruf kann trotzdem berechnet werden. Es gibt kein Lebenszeichen,
+während das Modell rechnet: Stille allein ist kein Fehler. Bleibt das Terminal nach einem Abbruch ohne Anzeige der Eingabe:
+`stty sane` tippen und Enter. Nicht mit `nohup` starten: Ohne das Signal beim Schließen des Fensters kann der Prozess hängen
+und die Sperre halten (nachgestellt); dann den Prozess beenden.
+
+| Exit | Bedeutung | Was tun |
+|---|---|---|
+| 0 | Ende durch `/quit`, `/exit` oder Strg+D | Ausgabe prüfen |
+| 2 | Bedienfehler, Vorbedingung verletzt oder Freigabe nicht erteilt (auch Strg+C oder Strg+D an der `LIVE`-Frage), vor der Freigabe ohne Modellaufruf; danach nur, wenn das Terminal wegfällt | Text lesen, beheben |
+| 4 | Sitzung geschlossen (z. B. Deckel), Fehler ohne weiteren Aufruf oder Signal nach der Freigabe (SIGTERM; bei geschlossenem Fenster auch 120, weil die letzte Ausgabe ins Leere geht) | Text und Trace lesen |
+| 5 | Trace unvollständig oder nicht geschrieben | Ausgabe behalten, melden |
+| 6 | Secret in der Ausgabe, nicht prüfbare Datei oder Scan gescheitert | „Bei Exit 6“ in Abschnitt 5 |
+| 7 | Kostenbuch und Trace weichen ab | Keine neue Sitzung. Buch und Ausgabe unverändert lassen, melden |
+| 8 | Ausnahme, auch „Die Eingabe kommt nicht zur Ruhe“ | `run.log` ist geschwärzt, falls vorhanden; melden |
+| 130 | Strg+C an der Eingabe im Gespräch | wie 0 |
+
+Bei mehreren Ursachen gilt 6 vor 7 vor 8 vor 5 vor 4 vor 2 vor 130 vor 0 (anders als beim Eval-Runner).
+
+### Danach
+
+- [ ] Die letzten Zeilen nennen den Trace und „In dieser Sitzung gebucht“. Beides notieren.
+- [ ] Key entfernen, Kostenbuch und Console vergleichen (Abschnitt 6).
+- [ ] Kurzprotokoll nach `runs/protokoll-chat-1.md` kopieren (gitignoriert):
+
+```markdown
+# Protokoll Live-Gespräch Nr. __
+
+- Datum und Uhrzeit (UTC) / Commit / Modell:
+- Exit-Code / Trace-Datei:
+- Züge: __; Vorschläge bestätigt / abgelehnt: __ / __
+- In dieser Sitzung gebucht: __ $; Console: __ $; offene Vormerkungen nachher: __
+- Tabelle erschienen: ja / nein; Kommentar erschienen / zurückgehalten: __
+- Kurse vorhanden: ja / nein
+- Von Hand gegen das 10-K geprüft: Unternehmen __, Kennzahl __, stimmt: ja / nein
+- Auffälligkeiten:
+- Nicht belegt: Zuverlässigkeit (eine Sitzung ist eine Stichprobe), andere Unternehmen.
 ```

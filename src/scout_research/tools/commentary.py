@@ -30,9 +30,11 @@ from scout_research.tools.numbercheck import (
     Normalized,
     exempt_spans,
     has_trigger,
+    hides,
     mask,
     normalize,
     scan_numbers,
+    unit_beside,
 )
 from scout_research.tools.schemas import SubmitCommentaryInput
 from scout_research.tools.session import CommentaryState, StoredCommentary, StoredTable, ToolContext
@@ -162,8 +164,14 @@ _HINTS = {
 _SYNTAX_HINT = ("Slots haben die Form [[co:<TICKER>:<feld>]], [[stat:<multiple>:<aggregat>]], [[basis:<feld>]], "
                 "[[warn:<W-ID>]], [[fin:<financials_id>:<metrik>]] oder [[mkt:<TICKER>:<feld>]]: doppelte eckige "
                 "Klammern, Doppelpunkte, keine Leerzeichen und nicht verschachtelt.")
-_FORBIDDEN_BEFORE = set("+-−–—±~≈≥≤<>=$€£#&")
-_FORBIDDEN_AFTER = set("%$€£°^²³")
+# Erlaubnisliste neben einem Slot (Plan 11.4, O-55), zusätzlich zu Leerraum und Textanfang bzw. -ende
+_ALLOWED_BEFORE = set("([„\"'“”‚‘’«»‹›:/*_|•`")
+_ALLOWED_AFTER = set(")],;.:!?“\"'”‘’«»‹›-‐–—/*_|`")
+_LONE_X = re.compile(r"(?<![^\W\d_])[xX](?![^\W\d_])")  # „S x S“: das Malzeichen ist kein Wort
+_NARROW_SPACES = dict.fromkeys([*range(0x2000, 0x200B), 0x202F, 0x205F, 0x3000], " ")
+"""Schmale Leerzeichen werden als normales gezeigt, sonst liest sich „5 5“ fast wie „5,5“. Längengleich."""
+_MARKUP = "*_`"
+"""Formatierung neben einem Slot verdeckt nichts: Geprüft wird das Zeichen dahinter („-**5**“ liest sich als Minus)."""
 
 
 @lru_cache(maxsize=64)
@@ -172,29 +180,81 @@ def _trigger_terms(terms: tuple[str, ...]) -> tuple[str, ...]:
 
 
 
+def _is_space(ch: str) -> bool:
+    return ch.isspace() and ch != "\u1680"  # das Ogham-Leerzeichen sieht wie ein Strich aus
+
+
 def _adjacency_problems(norm: str, valid: list[tuple[Construct, SlotOk]]) -> list[tuple[int, int, str]]:
-    """Slots dürfen mit ihrer Umgebung keine neue Zahl bilden (Plan 11.4): zwei Slots ohne Trennzeichen
-    („44“ aus zweimal „4“), Ziffern oder Vorzeichen davor/danach. Ein kombinierendes Zeichen (M*) direkt dahinter ginge
-    beim Rendern mit dem Slot unter (`clean_span`) und trennt deshalb nicht."""
+    """Slots dürfen mit ihrer Umgebung keine neue Zahl bilden (Plan 11.4): Direkt davor und dahinter steht nur Leerraum
+    oder ein Zeichen der Erlaubnisliste. Zwischen zwei Slots braucht es einen Buchstaben, einen Zeilenwechsel, „|“ oder
+    Leerraum mit Satzzeichen („44“, „5,5“ aus zweimal „5“). Erlaubte Zeichen verdecken nichts: Hinter ihnen darf weder
+    davor ein Vorzeichen, Vergleichszeichen oder eine Währung noch dahinter ein Anteils- oder Währungszeichen stehen."""
     out: list[tuple[int, int, str]] = []
     paired_before: set[int] = set()
     paired_after: set[int] = set()
     for i in range(len(valid) - 1):
         left, right = valid[i][0], valid[i + 1][0]
-        if re.fullmatch(r"[ \t ]*", norm[left.b: right.a]):
-            out.append((left.a, right.b, "Zwischen zwei Slots muss ein Zeichen stehen, das kein Leerraum ist."))
+        gap = norm[left.b: right.a]
+        words = _LONE_X.sub("", gap)
+        if not (any(ch.isalpha() or ch in "\n\u2028\u2029|" for ch in words)
+                or (any(map(_is_space, gap)) and any(ch in ",;:.!?()/-–—•→·&" for ch in gap))):
+            out.append((left.a, right.b, "Zwischen zwei Slots muss ein Wort, ein Zeilenwechsel, ein senkrechter Strich "
+                                         "oder ein Satzzeichen mit Leerraum stehen."))
             paired_after.add(i)
             paired_before.add(i + 1)
     for i, (c, _) in enumerate(valid):
-        if i not in paired_before and c.a > 0:
-            ch = norm[c.a - 1]
-            if ch.isalnum() or ch in _FORBIDDEN_BEFORE:
-                out.append((c.a - 1, c.b, "Vor einem Slot darf kein Buchstabe, keine Ziffer und kein Vorzeichen stehen."))
-        if i not in paired_after and c.b < len(norm):
-            ch = norm[c.b]
-            if ch.isalnum() or ch in _FORBIDDEN_AFTER or unicodedata.category(ch).startswith("M"):
-                out.append((c.a, c.b + 1, "Nach einem Slot darf kein Buchstabe, keine Ziffer, kein Prozentzeichen und kein kombinierendes Zeichen stehen."))
+        k = c.a - 1  # Indizes statt `rstrip`: keine Textkopie je Slot
+        while k >= 0 and norm[k] in _MARKUP:
+            k -= 1
+        if i not in paired_before and k >= 0:
+            bad = not (_is_space(norm[k]) or norm[k] in _ALLOWED_BEFORE)
+            if not bad:
+                while k >= 0 and (norm[k] in _ALLOWED_BEFORE or hides(norm[k])):
+                    k -= 1
+                bad = k >= 0 and (unicodedata.category(norm[k]) in ("Sm", "Pd", "Sc"))
+            if bad:
+                out.append((k, c.b, "Vor einem Slot darf nur Leerraum, eine Klammer, ein Anführungszeichen, "
+                                    "Doppelpunkt, Schrägstrich oder Formatierung stehen, dahinter kein Vorzeichen und "
+                                    "keine Währung."))
+        k = c.b
+        while k < len(norm) and norm[k] in _MARKUP:
+            k += 1
+        if i not in paired_after and k < len(norm):
+            bad = not (_is_space(norm[k]) or norm[k] in _ALLOWED_AFTER)
+            if not bad:
+                while k < len(norm) and (norm[k] in _ALLOWED_AFTER or hides(norm[k])):
+                    k += 1
+                bad = k < len(norm) and (unicodedata.category(norm[k]) == "Sc" or norm[k] in "%‰‱٪")
+            if bad:
+                out.append((c.a, k + 1, "Nach einem Slot darf nur Leerraum, ein Satzzeichen, eine Klammer, ein "
+                                        "Anführungszeichen, Strich oder Formatierung stehen, dahinter kein Anteils- "
+                                        "oder Währungszeichen."))
     return out
+
+
+def _unit_problems(norm: str, valid: list[tuple[Construct, SlotOk]],
+                   reported: list[tuple[int, int, str]]) -> list[tuple[int, int, str]]:
+    """Werte, die ohne Einheit gerendert werden (Anzahlen, Jahre, Daten), dürfen durch den Text keine bekommen."""
+    return [(c.a, c.b, "Dieser Wert hat keine Einheit: Schreibe weder Einheit noch Faktor dahinter und keine Währung davor.")
+            for c, ok in valid
+            if ok.text[-1].isdigit() and "USD" not in ok.text
+            and not any(a <= c.a and c.b <= b for a, b, _ in reported) and unit_beside(norm, c.a, c.b)]
+
+
+def _glued_zones(norm: str, slots: list[Construct]) -> list[tuple[int, int]]:
+    """Je Slot der Bereich, in dem weder Leerraum noch Buchstabe noch „|“ vom Slot trennt."""
+    def glued(ch: str) -> bool:
+        return not (_is_space(ch) or ch.isalpha() or ch == "|")
+
+    zones = []
+    for c in slots:
+        lo, hi = c.a, c.b
+        while lo > 0 and glued(norm[lo - 1]):
+            lo -= 1
+        while hi < len(norm) and glued(norm[hi]):
+            hi += 1
+        zones.append((lo, hi))
+    return zones
 
 
 def _extracted_entry(n: Normalized, text: str, a: int, b: int, kind: str, status: str,
@@ -234,6 +294,7 @@ def check_text(session: CheckSession, text: str, profile: Profile = "slot_text")
     constructs = find_constructs(norm)
     valid: list[tuple[Construct, SlotOk]] = []
     invalid_spans: list[tuple[int, int]] = []
+    adjacent: list[tuple[int, int, str]] = []
     if profile == "rationale":
         for c in constructs:
             add("INVALID_ARGUMENTS", "slot_markers_not_allowed", c.a, c.b, "In Begründungen sind weder Slots noch Zahlen erlaubt.")
@@ -245,12 +306,18 @@ def check_text(session: CheckSession, text: str, profile: Profile = "slot_text")
             else:
                 invalid_spans.append((c.a, c.b))
                 add(outcome.code, outcome.kind, c.a, c.b, outcome.hint, outcome.reason)
-        for a, b, hint in _adjacency_problems(norm, valid):
+        adjacent = _adjacency_problems(norm, valid)
+        for a, b, hint in [*adjacent, *_unit_problems(norm, valid, adjacent)]:
             add("SLOT_UNKNOWN", "slot_adjacent", a, b, hint)
 
     # Klasse 17 geht vor (Plan 11.2): eine Ausnahme gilt nie für eine Stelle, die aus einem Nicht-ASCII-Zeichen entstand
     exempt = [(a, b) for a, b in exempt_spans(norm, session.warning_ids, session.identifiers, _trigger_terms(tuple(session.terms)))
               if not any(a <= i < b for i in n.foreign_digits)]
+    # Eine Ausnahme mit Ziffer, die am Slot klebt („S,5G“), ergäbe mit dem Wert eine neue Zahl: Dann gilt sie nicht.
+    # Slots, die schon als `slot_adjacent` abgewiesen sind, brauchen keinen zweiten Befund.
+    zones = _glued_zones(norm, [c for c, _ in valid if not any(a <= c.a and c.b <= b for a, b, _ in adjacent)])
+    exempt = [(a, b) for a, b in exempt
+              if not (any(ch.isdigit() for ch in norm[a:b]) and any(b >= lo and a <= hi for lo, hi in zones))]
     masked = BreakText(mask(norm, [*exempt, *[(c.a, c.b) for c, _ in valid]]), n.breaks)
     extracted: list[dict[str, Any]] = []
     for finding in scan_numbers(masked, invalid_spans):
@@ -278,6 +345,7 @@ def _render_body(n: Normalized, valid: list[tuple[Construct, SlotOk]], session: 
     used: set[str] = set()
     pieces: list[str] = []
     pos = 0
+    clean = n.clean.translate(_NARROW_SPACES)
     for c, ok in valid:
         lo = ends[bisect.bisect_right(ends, c.a) - 1] if bisect.bisect_right(ends, c.a) else 0
         k = bisect.bisect_left(starts, c.b)
@@ -293,9 +361,9 @@ def _render_body(n: Normalized, valid: list[tuple[Construct, SlotOk]], session: 
         if extras:
             text += f" ({', '.join(extras)})"
         ca, cb = n.clean_span(c.a, c.b)
-        pieces += [n.clean[pos:ca], text]
+        pieces += [clean[pos:ca], text]
         pos = cb
-    pieces.append(n.clean[pos:])
+    pieces.append(clean[pos:])
     return "".join(pieces), [m for m in MARK_ORDER if m in used]
 
 

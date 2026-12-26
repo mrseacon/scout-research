@@ -22,6 +22,12 @@ PLACEHOLDER = ""
 Buchstabe noch Leerraum."""
 
 
+def hides(ch: str) -> bool:
+    """Zeichen, das für den Leser nichts Trennendes zeigt: kombinierend (M*), Kategorie C* außer Zeilenumbruch und Tab,
+    Braille-Leerzeichen U+2800, U+FFFC und U+1D159 (leer). Bei N2 und Listennummern verdeckt es keine Einheit."""
+    return ch not in "\n\t" and (unicodedata.category(ch)[0] in "MC" or ch in "\u2800\ufffc\U0001d159")
+
+
 # --- Normalisierung ----------------------------------------------------------------------------------------------
 
 
@@ -200,14 +206,83 @@ _COUNT_WORDS = (
 """Mengen-, Zeit- und Rangwörter: nur für die Listennummer. Für N2 nicht: „3M Company“, „3M-Unternehmen“ sind Namensnennungen
 (TA-20.5 Runde 3)."""
 _UNIT_WORDS = rf"(?:{_UNIT_CORE}|{_COUNT_WORDS})"
-_UNIT_AFTER_LIST_NUMBER = re.compile(rf"[ \t]+{_UNIT_WORDS}", re.IGNORECASE)
+_SLOT_UNIT = (
+    r"(?:(?:mio|mrd|tsd|bn|mn|usd|eur|gbp|chf|jpy|cad|aud|sgd|hkd|cny|x|-?mal|times|cents?|euros?)(?!-?[^\W\d_])|"
+    r"-?(?:fach|stellig)(?:e[mnrs]?)?(?![^\W\d_])|"
+    r"prozent|percent|million|billion|milliard|trillion|thousand|tausend|(?:u\.?s\.?[\s\-]?)?dollar|[%$€£])")
+"""Einheiten hinter einem Wert ohne eigene Einheit: wie `_UNIT_CORE`, aber Kürzel nur als ganzes Wort („S Cadence“,
+„S x-beliebige“, „S U.S. peers“ bleiben), dazu „-stellig“."""
+_UNIT_AFTER_LIST_NUMBER = re.compile(rf"[ \t]+(?:{_UNIT_WORDS}|[*_`]+{_SLOT_UNIT})", re.IGNORECASE)
 """Einheit, Skala, Faktor oder Mengenwort hinter der Nummer: dann ist es eine Menge („3. Mal“, „12) Peers“), keine Listennummer."""
 _ENDS_IN_NUMBER = re.compile(r"[0-9](?:[KkMmBbTt]|x|st|nd|rd|th)?$", re.IGNORECASE)
-_QUANTITY_AFTER = re.compile(rf"(?:[\s\-]+{_UNIT_CORE}|\s*[%$€£])", re.IGNORECASE)
-_CURRENCY_BEFORE = re.compile(rf"(?:[$€£]|(?<![A-Za-z])(?:{_CURRENCY_CODES}|us-?\$|us-?dollars?|dollars?|euros?))$", re.IGNORECASE)
-_BEFORE_GAP = " \t\n\r\u00a0\u2028\u2029-"
-"""N2: Einheit, Skala, Währung, „x“ oder „%“ hinter einem Namenstreffer mit Ziffer (Trenner: beliebiger Leerraum, Bindestrich) oder
-eine Währung als letztes Wort davor („$3M“, „USD      3M“, „Dollar 3M“); Mengenwörter zählen hier nicht (HOCH 2, Runde 2 und 3)."""
+_QUANTITY_AFTER = re.compile(rf"(?:[^\w.,;:!?|]|_)*{_UNIT_CORE}", re.IGNORECASE)
+_SLOT_UNIT_AFTER = re.compile(rf"(?:[^\w.,;:!?()|]|_)*{_SLOT_UNIT}", re.IGNORECASE)
+_CURRENCY_BEFORE = re.compile(rf"(?<![A-Za-z])(?:{_CURRENCY_CODES}|us-?\$|us-?dollars?|dollars?|euros?)$", re.IGNORECASE)
+_SIGNS_BEFORE = "+−±≈~≥≤<>="
+_WRAP = "*_`\"'“”„‚‘’«»‹›([{"
+"""Formatierung, Anführungszeichen und öffnende Klammern: verdecken weder Vorzeichen noch Währung."""
+_COLON_BREAK = re.compile(r":[ \t*_`]*[\n\u2028\u2029]")
+_WINDOW_ALNUM, _WINDOW_MAX = 24, 200
+"""N2 liest je Seite nur ein Fenster: bis 24 Buchstaben oder Ziffern (kein Einheitenwort ist länger). Braucht das mehr als
+200 Zeichen, gilt der Treffer als Menge."""
+"""N2: Einheit, Skala, Währung, „x“ oder „%“ hinter einem Namenstreffer mit Ziffer, eine Währung davor („$3M“, „USD: 3M“)
+oder ein Vorzeichen direkt davor. Zwischen Name und Einheit bzw. Währung zählen alle Zeichen außer Buchstaben, Ziffern und
+Satz- und Tabellengrenzen (auch „:“ am Zeilenende davor, „:“ dahinter); Mengenwörter zählen hier nicht (HOCH 2, Runde 2 und 3)."""
+
+
+def _currency_before(prefix: str) -> bool:
+    """Währungszeichen oder -wort vor dem Namen, über die erlaubte Lücke hinweg."""
+    prefix = _COLON_BREAK.split(prefix)[-1]  # nur was hinter der letzten Grenze steht
+    i = len(prefix)
+    while i and not (prefix[i - 1].isalnum() or prefix[i - 1] in ".,;!?|"):
+        i -= 1
+    return any(ch in "$€£" for ch in prefix[i:]) or bool(_CURRENCY_BEFORE.search(prefix[max(0, i - 12):i]))
+
+
+def _currency_directly(prefix: str) -> bool:
+    """Währung vor einem Slot: dazwischen nur Leerraum, Formatierung, Anführungszeichen und Klammern (nicht „:“)."""
+    i = len(prefix)
+    while i and (prefix[i - 1].isspace() or prefix[i - 1] in _WRAP + ")]}"):
+        i -= 1
+    return prefix[i - 1: i] in ("$", "€", "£") or bool(_CURRENCY_BEFORE.search(prefix[max(0, i - 12):i]))
+
+
+def _signed(prefix: str) -> bool:
+    """Vorzeichen direkt vor dem Namen. „-“ zählt nur angeklebt („-3M“, nicht „- 3M“ und nicht „Nicht-3M“)."""
+    head = prefix.rstrip(_WRAP)
+    if head.endswith("-"):
+        lead = head[:-1].rstrip(_WRAP)
+        return not lead or lead[-1].isspace()
+    return head.endswith(tuple(_SIGNS_BEFORE))
+
+
+def _window(norm: str, i: int, step: int) -> str | None:
+    """Fenster ab `i` nach rechts (`step` 1) oder links (-1); `None`, wenn es zu lang würde."""
+    j, seen, end = i, 0, len(norm) if step > 0 else 0
+    while j != end and seen < _WINDOW_ALNUM:
+        seen += norm[j if step > 0 else j - 1].isalnum()
+        j += step
+        if abs(j - i) > _WINDOW_MAX:
+            return None
+    return norm[min(i, j):max(i, j)]
+
+
+def _reads_as_quantity(norm: str, a: int, b: int) -> bool:
+    """N2 für einen Namenstreffer `[a, b)`."""
+    before, after = _window(norm, a, -1), _window(norm, b, 1)
+    return (before is None or after is None
+            or any(_QUANTITY_AFTER.match(rest) for rest in _readings(after))
+            or any(_currency_before(head) or _signed(head) for head in _readings(before)))
+
+
+def unit_beside(norm: str, a: int, b: int) -> bool:
+    """Ob neben `[a, b)`, einem Wert ohne eigene Einheit, eine Einheit dahinter oder eine Währung davor steht."""
+    before, after = _window(norm, a, -1), _window(norm, b, 1)
+    return (before is None or after is None
+            or any(_SLOT_UNIT_AFTER.match(rest) for rest in _readings(after))
+            or any(_currency_directly(head) for head in _readings(before)))
+
+
 _CIK = re.compile(r"(?<![A-Za-z0-9])CIK[  ]+(?P<v>[0-9]{10})(?![0-9])")
 _SIC = re.compile(r"(?<![A-Za-z0-9])SIC(?:-Code)?[  ]+(?P<v>[0-9]{4})(?![0-9])")
 _ACCESSION = re.compile(r"(?<![0-9])[0-9]{10}-[0-9]{2}-[0-9]{6}(?![0-9])")
@@ -232,7 +307,8 @@ def _list_number_spans(norm: str) -> list[tuple[int, int]]:
     bilden einen eigenen Unterblock je Einrückung, die äußere Folge läuft danach weiter. Fortsetzungszeilen ersetzen die
     Vorzeilen-Bedingung nicht (im Zweifel keine Ausnahme). Eine Einheit, ein Faktor oder ein Mengenwort hinter der Nummer
     („17. Peers“) nimmt ihr die Ausnahme; eine solche Zeile beendet alle Blöcke. Zeilengrenzen sind `\\n`, U+2028 und
-    U+2029. Gedeckt wird nur der ASCII-Text der Nummer; Nicht-ASCII-Ziffern nimmt der Aufrufer aus (Klasse 17)."""
+    U+2029. Hinter der Nummer zählt auch die Einheit, die erst ohne verdeckende Zeichen (`hides`) sichtbar wird.
+    Gedeckt wird nur der ASCII-Text der Nummer; Nicht-ASCII-Ziffern nimmt der Aufrufer aus (Klasse 17)."""
     spans: list[tuple[int, int]] = []
     expected: dict[int, int] = {}  # Einrückung -> nächste Nummer des offenen Blocks
     prev = ""  # vorige Zeile
@@ -247,7 +323,7 @@ def _list_number_spans(norm: str) -> list[tuple[int, int]]:
             plain = re.sub(r"[*_#\s]", "", prev)
             heading = prev.lstrip().startswith("#") and len(prev.lstrip("# \t").split()) <= _HEADING_WORDS
             prev_ok = k == 0 or not plain or plain[-1] in _SENTENCE_END or heading or _is_list_line(prev)
-            if n <= 20 and prev_ok and n == expected.get(indent, 1) and not _UNIT_AFTER_LIST_NUMBER.match(norm, m.end()):
+            if n <= 20 and prev_ok and n == expected.get(indent, 1) and not _unit_follows(norm, m.end()):
                 spans.append((m.start("n"), m.end("sep")))
                 expected = {i: v for i, v in expected.items() if i < indent}  # tiefere Unterblöcke enden
                 expected[indent] = n + 1
@@ -259,6 +335,21 @@ def _list_number_spans(norm: str) -> list[tuple[int, int]]:
             expected = {}  # gewöhnliche Textzeile beendet den Block (Leerzeilen und Einrückungen halten ihn offen)
         prev = line
     return spans
+
+
+def _unit_follows(norm: str, i: int) -> bool:
+    """Einheit hinter einer Listennummer, auch über das Zeilenende hinaus („1. US\nDollar“)."""
+    part = _window(norm, i, 1)
+    return part is None or any(_UNIT_AFTER_LIST_NUMBER.match(rest) for rest in _readings(part))
+
+
+def _readings(part: str) -> tuple[str, str, str]:
+    """Ein Ausschnitt, wie er gelesen werden kann (N2, Listennummer): wie er ist, ohne Diakritika („EUŔ“) und dazu ohne
+    die verdeckenden Zeichen (`hides`, „Mi\u2800o“). Weitere Währungs- und Anteilszeichen erscheinen als „$“ und „%“.
+    Jede Fassung zählt, also nur strenger."""
+    plain = "".join("$" if unicodedata.category(ch) == "Sc" else "%" if ch in "‰‱٪" else ch
+                    for ch in strip_diacritics(part))
+    return (part, plain, "".join(ch for ch in plain if not hides(ch)))
 
 
 def _is_list_line(line: str) -> bool:
@@ -292,10 +383,10 @@ def exempt_spans(
         flags = re.IGNORECASE if any(ch.isdigit() for ch in term) else 0
         for m in re.finditer(rf"(?<![A-Za-z0-9]){re.escape(term)}(?![A-Za-z0-9])", norm, flags):
             # N2 (TA-20.5): ein Treffer, der auf eine Ziffer (oder Ziffer + Skalenbuchstabe, „3M“) endet, ist mit Einheit,
-            # Währung, Skala, „x“ oder „%“ dahinter (`_UNIT_CORE`) oder einer Währung davor eine Menge („Umsatz von 3M USD“,
-            # „$3M“); Mengenwörter zählen hier nicht („3M Company“ ist eine Namensnennung, Runde 3)
-            if _ENDS_IN_NUMBER.search(m.group(0)) and (
-                    _QUANTITY_AFTER.match(norm, m.end()) or _CURRENCY_BEFORE.search(norm[:m.start()].rstrip(_BEFORE_GAP)[-12:])):
+            # Währung, Skala, „x“ oder „%“ dahinter (`_UNIT_CORE`), einer Währung davor oder einem Vorzeichen direkt davor
+            # eine Menge („Umsatz von 3M USD“, „$3M“, „≈3M“); Mengenwörter zählen hier nicht („3M Company“ ist eine Namensnennung,
+            # Runde 3)
+            if _ENDS_IN_NUMBER.search(m.group(0)) and _reads_as_quantity(norm, m.start(), m.end()):
                 continue
             spans.append(m.span())
     return spans

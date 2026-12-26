@@ -18,13 +18,18 @@ from __future__ import annotations
 import codecs
 import logging
 import os
+import readline  # noqa: F401 — Zeileneditor für `input()` ohne `ICANON`; ohne ihn wären Rücktaste und Pfeile bloße Zeichen
+import select
 import signal
 import sys
 import termios
+import time
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+from termios import ECHO, ICANON, TCSANOW, tcgetattr, tcsetattr
+from termios import error as TermiosError
 from typing import Any
 
 from scout_research import cli
@@ -54,6 +59,10 @@ EXIT_RANK = (EXIT_SECRET, EXIT_COST, EXIT_EXCEPTION, EXIT_TRACE, EXIT_ABORTED, E
 MAX_INPUT_CHARS = 4000
 """L-25: Ein längerer (eingefügter) Text würde einmal voll bezahlt."""
 RELEASE_WORD = "LIVE"
+QUIET_SECONDS = 0.3
+"""So lange muss nach dem Leeren oder nach einer Zeile Ruhe sein."""
+FLUSH_LIMIT_SECONDS = 5.0
+"""Obergrenze für das Leeren: ein endloser Strom hängt nicht ewig, sondern beendet die Sitzung."""
 STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
 GIT_RUNNER: GitRunner | None = None
 """Ersatz für den git-Aufruf des Arbeitsstands (nur Tests)."""
@@ -62,6 +71,7 @@ NOT_A_TERMINAL_TEXT = "Live-Modus: Eingabe und Ausgabe müssen ein Terminal sein
 ENCODING_TEXT = "Live-Modus: Die Ausgabe des Terminals ist nicht UTF-8 (Locale prüfen)."
 BANNER = "Scout Research, Live-Gespräch. Befehle: /confirm [TICKER ...], /reject, /quit. Strg+D beendet."
 TOO_LONG_TEXT = "Die Eingabe ist zu lang; sie wurde nicht gesendet."
+MULTILINE_TEXT = "Die Eingabe hat mehrere Zeilen; sie wurde nicht gesendet. Bitte als eine Zeile einfügen."
 UNREADABLE_INPUT_TEXT = "Die Eingabe ist nicht lesbar (kein UTF-8); sie wurde nicht gesendet."
 NOT_DECIDED_TEXT = "Noch nichts entschieden: bitte den Vorschlag prüfen und den Befehl erneut eingeben."
 NOT_SHOWN_TEXT = "Hinweis: Der Vorschlag konnte nicht vollständig angezeigt werden."
@@ -89,16 +99,61 @@ def _is_utf8(stream: Any) -> bool:
         return False
 
 
+class _MultilineInput(Exception):
+    """Hinter der gelesenen Zeile lag noch Eingabe: Die Zeile wäre nur der Anfang des Eingefügten."""
+
+
+@contextmanager
+def _noncanonical() -> Iterator[None]:
+    """Terminal ohne `ICANON` (ein Rest ohne Enter ist per `select` sichtbar, keine Grenze je Zeile) und ohne Echo (sonst doppelt)."""
+    if not sys.stdin.isatty():  # nur ersetztes stdin in Tests; der Live-Modus verlangt ein Terminal
+        yield
+        return
+    mode = tcgetattr(sys.stdin)
+    raw = [*mode]
+    raw[3] &= ~(ICANON | ECHO)
+    try:
+        tcsetattr(sys.stdin, TCSANOW, raw)  # TCSANOW: TCSAFLUSH verwürfe, was geprüft werden soll
+        yield
+    finally:
+        try:
+            tcsetattr(sys.stdin, TCSANOW, mode)
+        except TermiosError:  # Terminal weg: die laufende Ausnahme (Strg+C aus SIGHUP) bleibt sichtbar
+            pass
+
+
 def _terminal_line(prompt: str) -> str:
     """Die Lesefunktion des Live-Modus: eine Zeile vom Terminal; `EOFError` bei Strg+D."""
-    cli._out(prompt, end="")
-    return input()
+    with _noncanonical():
+        cli._out(prompt, end="")
+        sys.stdout.flush()
+        # Erst beim ersten Byte liest editline: ein Signal während seiner Einrichtung bliebe bis zur nächsten Taste liegen
+        select.select([sys.stdin], [], [])
+        line = input()
+    if _input_pending():
+        _flush_input()
+        raise _MultilineInput
+    return line
+
+
+def _input_pending() -> bool:
+    """Kommt innerhalb von `QUIET_SECONDS` noch Eingabe?"""
+    if not sys.stdin.isatty():
+        return False
+    with _noncanonical():
+        return bool(select.select([sys.stdin], [], [], QUIET_SECONDS)[0])
 
 
 def _flush_input() -> None:
-    """L-32: Vorausgetipptes und Eingefügtes entscheidet nichts und startet keinen bezahlten Zug. Scheitert das Leeren, steigt
-    der Fehler auf (fail closed)."""
-    termios.tcflush(sys.stdin, termios.TCIFLUSH)
+    """L-32: Vorausgetipptes und Eingefügtes entscheidet nichts und startet keinen bezahlten Zug. Geleert wird, bis Ruhe ist.
+    Scheitert das Leeren oder endet der Strom nicht, steigt der Fehler auf (fail closed)."""
+    deadline = time.monotonic() + FLUSH_LIMIT_SECONDS
+    while True:
+        termios.tcflush(sys.stdin, termios.TCIFLUSH)
+        if not _input_pending():
+            return
+        if time.monotonic() > deadline:
+            raise OSError("Die Eingabe kommt nicht zur Ruhe.")
 
 
 def _real_context(settings: Any, secrets: list[str], language: str) -> ToolContext:
@@ -198,7 +253,12 @@ def _prepare(runs_dir: Path | None, env: Mapping[str, str], input_fn: Callable[[
         return None
     _preview(config, prices, budget, spent, out)
     _flush_input()
-    if not typed_confirmation(input_fn, f"Zum Starten exakt '{RELEASE_WORD}' eingeben: ", RELEASE_WORD):
+    try:
+        released = typed_confirmation(input_fn, f"Zum Starten exakt '{RELEASE_WORD}' eingeben: ", RELEASE_WORD)
+    except _MultilineInput:
+        cli._err(MULTILINE_TEXT)
+        return None
+    if not released:
         cli._err(cli.LIVE_NOT_ALLOWED)
         return None
     secrets = list(dict.fromkeys([*secrets_of(settings), api_key]))
@@ -306,6 +366,9 @@ class _Session:
             except EOFError:  # keine Entscheidung (L-36)
                 cli._out()
                 return EXIT_OK
+            except _MultilineInput:
+                cli._out(MULTILINE_TEXT)
+                continue
             except UnicodeDecodeError:
                 cli._out(UNREADABLE_INPUT_TEXT)
                 continue

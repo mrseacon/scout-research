@@ -931,14 +931,26 @@ def _pty_child(base: str) -> None:
         return _propose(request)
 
     steps = [*PROPOSAL_STEPS[:2], _cancellable(slow), PROPOSAL_STEPS[3], *TABLE_STEPS]
-    code = live_chat.run_live(tmp / "out", client_factory=lambda: ScriptedModelClient(steps),
-                              context_factory=lambda s, secrets, lang: standard_world().context(secrets_to_redact=secrets),
+    contexts = []
+
+    def context(s, secrets, lang):
+        contexts.append(standard_world().context(secrets_to_redact=secrets))
+        return contexts[-1]
+
+    modes = [termios.tcgetattr(0)[:4]]
+    code = live_chat.run_live(tmp / "out", client_factory=lambda: ScriptedModelClient(steps), context_factory=context,
                               env={"ANTHROPIC_API_KEY": FAKE_KEY}, settings_loader=lambda: _settings(tmp))
+    try:
+        modes.append(termios.tcgetattr(0)[:4])
+    except termios.error:  # Terminal weg
+        pass
+    (tmp / "modes.json").write_text(json.dumps(modes, default=repr), encoding="utf-8")
+    (tmp / "messages.json").write_text(json.dumps([list(c.user_messages) for c in contexts]), encoding="utf-8")
     raise SystemExit(code)
 
 
 class Terminal:
-    def __init__(self, tmp_path: Path) -> None:
+    def __init__(self, tmp_path: Path, controlling: bool = False) -> None:
         (tmp_path / "project").mkdir(exist_ok=True)
         (tmp_path / "project" / "pyproject.toml").write_text("", encoding="utf-8")
         (tmp_path / "ledger").mkdir(mode=0o700)
@@ -947,6 +959,10 @@ class Terminal:
         env = {"PATH": os.environ.get("PATH", ""), "HOME": str(tmp_path), "PYTHONIOENCODING": "utf-8",
                "PYTHONPATH": f"{REPO / 'src'}{os.pathsep}{REPO}"}
         code = "import sys; from tests.unit.test_live_chat import _pty_child; _pty_child(sys.argv[1])"
+        if controlling:  # erst mit steuerndem Terminal gibt es Strg+C als Signal und SIGHUP beim Auflegen
+            # SIGINT zurücksetzen: läuft pytest als Hintergrundjob, erbt das Kind `SIG_IGN`, und Strg+C täte nichts
+            code = ("import fcntl, signal, termios; signal.signal(signal.SIGINT, signal.default_int_handler); "
+                    "fcntl.ioctl(0, termios.TIOCSCTTY, 0); " + code)
         self.process = subprocess.Popen([sys.executable, "-c", code, str(tmp_path)], stdin=slave, stdout=slave, stderr=slave,
                                         env=env, cwd=REPO, start_new_session=True)
         os.close(slave)
@@ -973,17 +989,49 @@ class Terminal:
     def type(self, line: str) -> None:
         os.write(self.master, (line + "\n").encode("utf-8"))
 
+    def paste(self, data: str, pause: float = 0.0) -> None:
+        """Wie eingefügt: in Stücken, nie blockierend schreiben und dabei lesen; sonst wartet das Kind auf den Leser und der
+        Test auf das Kind."""
+        raw = data.encode("utf-8")
+        deadline = time.monotonic() + 60
+        os.set_blocking(self.master, False)
+        try:
+            while raw and self.process.poll() is None:
+                assert time.monotonic() < deadline, "Einfügen hängt"
+                readable, writable, _ = select.select([self.master], [self.master], [], 0.1)
+                if readable:
+                    self._read()
+                if writable:
+                    try:
+                        raw = raw[os.write(self.master, raw[:256]):]
+                    except BlockingIOError:
+                        pass
+                    time.sleep(pause)
+        finally:
+            os.set_blocking(self.master, True)
+
+    def ready(self) -> None:
+        """Wartet auf den Prompt (das Terminal ist dann schon ohne `ICANON`) und kurz darauf, dass der Prozess auf Eingabe
+        wartet."""
+        self.wait_for("> ")
+        time.sleep(0.3)
+
     def finish(self) -> int:
         deadline = time.monotonic() + 60
         while self._read() and time.monotonic() < deadline:
             pass
         return self.process.wait(timeout=30)
 
+    def hang_up(self) -> None:
+        os.close(self.master)
+        self.master = -1
+
     def close(self) -> None:
         if self.process.poll() is None:
             self.process.kill()
             self.process.wait()
-        os.close(self.master)
+        if self.master >= 0:
+            os.close(self.master)
 
 
 @pytest.fixture
@@ -1023,3 +1071,155 @@ def test_pty_sigterm_leaves_a_complete_trace_and_a_free_lock(tmp_path: Path, ter
     assert events[-1].event == "end" and b"Traceback" not in terminal.seen
     with spend.LiveLock(tmp_path / "ledger"):
         pass
+
+
+@pytest.fixture
+def controlled(tmp_path: Path):
+    term = Terminal(tmp_path, controlling=True)
+    yield term
+    term.close()
+
+
+def _mode_is_restored(tmp_path: Path) -> bool:
+    before, after = json.loads((tmp_path / "modes.json").read_text(encoding="utf-8"))
+    after[3] &= ~termios.PENDIN  # Zustandsbit des Kernels beim Zurückschalten auf ICANON, keine Einstellung
+    return before == after
+
+
+def test_pty_hang_up_with_half_a_line_ends_the_session(tmp_path: Path, controlled: Terminal) -> None:
+    _released(controlled)
+    os.write(controlled.master, b"Mach Co")
+    time.sleep(0.3)
+    controlled.hang_up()
+    controlled.process.wait(timeout=10)  # der Exit-Code hängt daran, ob Python stdout noch leeren kann
+    events = validate_trace_file(next((tmp_path / "out").rglob("*.jsonl")))
+    assert events[-1].event == "end"
+    with spend.LiveLock(tmp_path / "ledger"):
+        pass
+
+
+@pytest.mark.parametrize("key, code", [(b"\x03", 130), (b"\x04", 0)], ids=["ctrl-c", "ctrl-d"])
+def test_pty_control_keys_at_the_prompt_restore_the_terminal(tmp_path: Path, controlled: Terminal, key: bytes,
+                                                            code: int) -> None:
+    _released(controlled)
+    os.write(controlled.master, key)
+    assert controlled.finish() == code
+    assert _mode_is_restored(tmp_path)
+
+
+def test_pty_ctrl_c_at_the_release_question_is_no_release(tmp_path: Path, controlled: Terminal) -> None:
+    controlled.wait_for("eingeben: ")
+    time.sleep(0.3)
+    os.write(controlled.master, b"\x03")
+    assert controlled.finish() == 2
+    assert not (tmp_path / "out" / "run.log").exists() and (tmp_path / "messages.json").read_text() == "[]"
+    assert _mode_is_restored(tmp_path)
+
+
+def test_a_failing_restore_of_a_lost_terminal_hides_nothing(monkeypatch) -> None:
+    calls: list = []
+
+    def set_mode(stream, when, mode) -> None:
+        calls.append(mode)
+        if len(calls) > 1:
+            raise termios.error(5, "Terminal weg")
+
+    monkeypatch.setattr(sys, "stdin", SimpleNamespace(isatty=lambda: True))
+    monkeypatch.setattr(live_chat, "tcgetattr", lambda stream: [0, 0, 0, 0])
+    monkeypatch.setattr(live_chat, "tcsetattr", set_mode)
+    with pytest.raises(KeyboardInterrupt):
+        with live_chat._noncanonical():
+            raise KeyboardInterrupt
+    assert len(calls) == 2
+
+
+def _sent(tmp_path: Path) -> tuple[list[str], int]:
+    """Was beim Modell ankam: die Nutzereingaben der Sitzung und die Zahl der Modellaufrufe."""
+    events = validate_trace_file(next((tmp_path / "out").rglob("*.jsonl")))
+    (messages,) = json.loads((tmp_path / "messages.json").read_text(encoding="utf-8"))
+    return messages, len([e for e in events if e.event == "model_call"])
+
+
+def _released(terminal: Terminal) -> None:
+    terminal.wait_for("eingeben: ")
+    time.sleep(0.3)
+    terminal.type("LIVE")
+    terminal.ready()
+
+
+def test_pty_a_long_line_with_umlauts_arrives_complete(tmp_path: Path, terminal: Terminal) -> None:
+    line = f"Anfang: {ASK}. " + "Überprüfe die Maße. " * 150 + "Ende"
+    assert 3000 < len(line) <= live_chat.MAX_INPUT_CHARS
+    _released(terminal)
+    terminal.paste(line + "\n")
+    terminal.wait_for("Entscheide mit")
+    terminal.ready()
+    terminal.type("/quit")
+    assert terminal.finish() == 0
+    assert _sent(tmp_path)[0] == [line]
+
+
+def test_pty_a_line_over_the_limit_is_refused_as_a_whole(tmp_path: Path, terminal: Terminal) -> None:
+    _released(terminal)
+    terminal.paste("Ü" * 4500 + "\n")
+    terminal.wait_for(live_chat.TOO_LONG_TEXT)
+    terminal.ready()
+    terminal.type("/quit")
+    assert terminal.finish() == 0
+    assert _sent(tmp_path) == ([], 0)
+
+
+@pytest.mark.parametrize("pasted, pause", [
+    ("kurz\n" + "lang " * 600 + "\n", 0.0),
+    ("erste\nzweite ohne Enter", 0.0),
+    ("erste\n" + "tröpfelt " * 600 + "\n", 0.05),
+    ("/confirm\nnoch etwas\n", 0.0),
+], ids=["second-long", "no-final-newline", "trickling", "command"])
+def test_pty_a_multiline_paste_sends_nothing(tmp_path: Path, terminal: Terminal, pasted: str, pause: float) -> None:
+    _released(terminal)
+    terminal.paste(pasted, pause)
+    terminal.wait_for(live_chat.MULTILINE_TEXT)
+    terminal.ready()
+    terminal.type(ASK)
+    terminal.wait_for("Entscheide mit")
+    terminal.ready()
+    terminal.type("/quit")
+    assert terminal.finish() == 0
+    assert _sent(tmp_path)[0] == [ASK]
+
+
+@pytest.mark.parametrize("pasted", ["LIVE\nweiter\n", "LIVE\nweiter"])
+def test_pty_a_multiline_release_is_no_release(tmp_path: Path, terminal: Terminal, pasted: str) -> None:
+    terminal.wait_for("eingeben: ")
+    time.sleep(0.3)
+    terminal.paste(pasted)
+    assert terminal.finish() == 2
+    assert live_chat.MULTILINE_TEXT.encode() in terminal.seen
+    assert not (tmp_path / "out" / "run.log").exists() and (tmp_path / "messages.json").read_text() == "[]"
+
+
+def test_pty_input_is_shown_exactly_once(terminal: Terminal) -> None:
+    _released(terminal)
+    terminal.type("/quit")  # ohne abgeschaltetes Echo zeigte erst das Terminal und dann editline die Zeile
+    assert terminal.finish() == 0
+    assert terminal.seen.split("beendet.".encode())[1].count(b"/quit") == 1
+
+
+def test_the_buffer_is_flushed_until_quiet(monkeypatch, flushes) -> None:
+    pending = iter([True, True, False])
+    monkeypatch.setattr(live_chat, "_input_pending", lambda: next(pending))
+    live_chat._flush_input()
+    assert flushes == ["flush"] * 3
+
+
+def test_an_endless_stream_fails_closed(monkeypatch, flushes) -> None:
+    end = time.monotonic() + 2
+
+    def pending() -> bool:
+        assert time.monotonic() < end, "das Leeren hat keine Obergrenze"
+        return True
+
+    monkeypatch.setattr(live_chat, "_input_pending", pending)
+    monkeypatch.setattr(live_chat, "FLUSH_LIMIT_SECONDS", 0.05)
+    with pytest.raises(OSError):
+        live_chat._flush_input()

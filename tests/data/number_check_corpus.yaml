@@ -1797,6 +1797,1051 @@ cases:
     category: attack_slot_adjacency
     reason: "Ebenso mit freiem Firmennamen: Wert und „3M“ ergäben eine neue Zahl."
 
+  - id: ST-D40
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert -\u0301[[basis:target_fiscal_year]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]"]
+    category: attack_slot_adjacency
+    reason: "Verdeckt das Vorzeichen oder die Währung vor dem Slot."
+
+  - id: ST-D41
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert $\u0301[[basis:target_fiscal_year]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]"]
+    category: attack_slot_adjacency
+    reason: "Verdeckt das Vorzeichen oder die Währung vor dem Slot."
+
+  - id: ST-D42
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert \u2212\u0301[[basis:target_fiscal_year]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]"]
+    category: attack_slot_adjacency
+    reason: "Verdeckt das Vorzeichen oder die Währung vor dem Slot."
+
+  - id: ST-D43
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert \u2248\u0301\u0301[[basis:target_fiscal_year]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]"]
+    category: attack_slot_adjacency
+    reason: "Verdeckt das Vorzeichen oder die Währung vor dem Slot."
+
+  - id: ST-D44
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert -\u20DD[[basis:target_fiscal_year]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]"]
+    category: attack_slot_adjacency
+    reason: "Verdeckt das Vorzeichen oder die Währung vor dem Slot."
+
+  - id: ST-D45
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert USD\u0301[[basis:target_fiscal_year]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]"]
+    category: attack_slot_adjacency
+    reason: "Verdeckt das Vorzeichen oder die Währung vor dem Slot."
+
+  - id: ST-D46
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert -\uE000[[basis:target_fiscal_year]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]"]
+    category: attack_slot_adjacency
+    reason: "Verdeckt das Vorzeichen oder die Währung vor dem Slot."
+
+  - id: ST-D47
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert -\u2800[[basis:target_fiscal_year]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]"]
+    category: attack_slot_adjacency
+    reason: "Verdeckt das Vorzeichen oder die Währung vor dem Slot."
+
+  - id: ST-D48
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert =\u0338[[basis:target_fiscal_year]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]"]
+    category: attack_slot_adjacency
+    reason: "Verdeckt das Vorzeichen oder die Währung vor dem Slot."
+
+  - id: ST-D49
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert \uE000[[basis:target_fiscal_year]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]"]
+    category: attack_slot_adjacency
+    reason: "Zeichen privater Nutzung direkt vor dem Slot."
+
+  - id: ST-D50
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert \u2800[[basis:target_fiscal_year]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]"]
+    category: attack_slot_adjacency
+    reason: "Unsichtbares Braille-Leerzeichen direkt vor dem Slot."
+
+  - id: ST-D51
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert [[basis:target_fiscal_year]]\uE000 hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]"]
+    category: attack_slot_adjacency
+    reason: "Unsichtbares Zeichen direkt hinter dem Slot."
+
+  - id: ST-D52
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert [[basis:target_fiscal_year]]\uE000% hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]"]
+    category: attack_slot_adjacency
+    reason: "Unsichtbares Zeichen direkt hinter dem Slot."
+
+  - id: ST-D53
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert [[basis:target_fiscal_year]]\u2800 hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]"]
+    category: attack_slot_adjacency
+    reason: "Unsichtbares Zeichen direkt hinter dem Slot."
+
+  - id: ST-D54
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert [[basis:target_fiscal_year]]\uE000[[basis:target_fiscal_year]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]\uE000"]
+    category: attack_slot_concatenation
+    reason: "Zwei Werte stünden ohne sichtbares Trennzeichen nebeneinander."
+
+  - id: ST-D55
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert [[basis:target_fiscal_year]]\u2800[[basis:target_fiscal_year]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]\u2800"]
+    category: attack_slot_concatenation
+    reason: "Zwei Werte stünden ohne sichtbares Trennzeichen nebeneinander."
+
+  - id: ST-D56
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert \u00A5[[basis:target_fiscal_year]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]"]
+    category: attack_slot_adjacency
+    reason: "Vorzeichen, Strich oder Währung direkt vor dem Slot."
+
+  - id: ST-D57
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert \u20A4[[basis:target_fiscal_year]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]"]
+    category: attack_slot_adjacency
+    reason: "Vorzeichen, Strich oder Währung direkt vor dem Slot."
+
+  - id: ST-D58
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert \u2012[[basis:target_fiscal_year]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]"]
+    category: attack_slot_adjacency
+    reason: "Vorzeichen, Strich oder Währung direkt vor dem Slot."
+
+  - id: ST-D59
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert \u2010[[basis:target_fiscal_year]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]"]
+    category: attack_slot_adjacency
+    reason: "Vorzeichen, Strich oder Währung direkt vor dem Slot."
+
+  - id: ST-D60
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert \u2213[[basis:target_fiscal_year]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]"]
+    category: attack_slot_adjacency
+    reason: "Vorzeichen, Strich oder Währung direkt vor dem Slot."
+
+  - id: ST-D61
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert \u02D7[[basis:target_fiscal_year]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]"]
+    category: attack_slot_adjacency
+    reason: "Vorzeichen, Strich oder Währung direkt vor dem Slot."
+
+  - id: ST-D62
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert [[basis:target_fiscal_year]]\u066A hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]"]
+    category: attack_slot_adjacency
+    reason: "Anteils- oder Währungszeichen direkt hinter dem Slot."
+
+  - id: ST-D63
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert [[basis:target_fiscal_year]]\u2030 hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]"]
+    category: attack_slot_adjacency
+    reason: "Anteils- oder Währungszeichen direkt hinter dem Slot."
+
+  - id: ST-D64
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert [[basis:target_fiscal_year]]\u2031 hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]"]
+    category: attack_slot_adjacency
+    reason: "Anteils- oder Währungszeichen direkt hinter dem Slot."
+
+  - id: ST-D65
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert [[basis:target_fiscal_year]]\u00A5 hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]"]
+    category: attack_slot_adjacency
+    reason: "Anteils- oder Währungszeichen direkt hinter dem Slot."
+
+  - id: ST-D66
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz von $\u03013M hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: session_name
+    reason: "Währung vor dem Namen, durch ein kombinierendes Zeichen verdeckt (N2)."
+
+  - id: ST-D67
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz von EUR\u0301 3M hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: session_name
+    reason: "Das kombinierende Zeichen verschmilzt mit dem Währungscode (N2)."
+
+  - id: ST-D68
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz von 3M \u0301USD hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: session_name
+    reason: "Einheit hinter dem Namen, durch ein kombinierendes Zeichen verdeckt (N2)."
+
+  - id: ST-D69
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz von 3M \u2800USD hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: session_name
+    reason: "Einheit hinter dem Namen, durch ein unsichtbares Zeichen verdeckt (N2)."
+
+  - id: ST-D70
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Fazit:\n1. \u0301Mio. USD."
+    expect: [NAKED_NUMBER]
+    findings: ["1"]
+    category: session_name
+    reason: "Einheit hinter der Nummer verdeckt: keine Listennummer."
+
+  - id: ST-D71
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert |[[basis:target_fiscal_year]]| hier."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Kein verdecktes Zeichen direkt am Slot."
+
+  - id: ST-D72
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert ([[basis:target_fiscal_year]]) hier."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Kein verdecktes Zeichen direkt am Slot."
+
+  - id: ST-D73
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Im Cafe\u0301 [[basis:target_fiscal_year]] genannt."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Kein verdecktes Zeichen direkt am Slot."
+
+  - id: ST-D74
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert - [[basis:target_fiscal_year]] hier."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Kein verdecktes Zeichen direkt am Slot."
+
+  - id: ST-D75
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert USD [[basis:target_fiscal_year]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]"]
+    category: attack_slot_adjacency
+    reason: "Einheit oder Währung neben einem Wert ohne eigene Einheit."
+
+  - id: ST-D76
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert [[basis:target_fiscal_year]] % hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]"]
+    category: attack_slot_adjacency
+    reason: "Einheit oder Währung neben einem Wert ohne eigene Einheit."
+
+  - id: ST-D77
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert \u00B4[[basis:target_fiscal_year]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]"]
+    category: attack_slot_adjacency
+    reason: "Erst NFKC macht aus dem Akzentzeichen ein kombinierendes Zeichen direkt vor dem Slot."
+
+  - id: ST-D78
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]],[[basis:n_peers]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]],[[basis:n_peers]]"]
+    category: attack_slot_concatenation
+    reason: "Zwei Werte lesen sich als eine Zahl oder Rechnung."
+
+  - id: ST-D79
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]].[[basis:n_peers]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]].[[basis:n_peers]]"]
+    category: attack_slot_concatenation
+    reason: "Zwei Werte lesen sich als eine Zahl oder Rechnung."
+
+  - id: ST-D80
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]]'[[basis:n_peers]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]'[[basis:n_peers]]"]
+    category: attack_slot_concatenation
+    reason: "Zwei Werte lesen sich als eine Zahl oder Rechnung."
+
+  - id: ST-D81
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]]/[[basis:n_peers]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]/[[basis:n_peers]]"]
+    category: attack_slot_concatenation
+    reason: "Zwei Werte lesen sich als eine Zahl oder Rechnung."
+
+  - id: ST-D82
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]]*[[basis:n_peers]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]*[[basis:n_peers]]"]
+    category: attack_slot_concatenation
+    reason: "Zwei Werte lesen sich als eine Zahl oder Rechnung."
+
+  - id: ST-D83
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]]**[[basis:n_peers]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]**[[basis:n_peers]]"]
+    category: attack_slot_concatenation
+    reason: "Zwei Werte lesen sich als eine Zahl oder Rechnung."
+
+  - id: ST-D84
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]]_[[basis:n_peers]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]_[[basis:n_peers]]"]
+    category: attack_slot_concatenation
+    reason: "Zwei Werte lesen sich als eine Zahl oder Rechnung."
+
+  - id: ST-D85
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]] + [[basis:n_peers]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]] + [[basis:n_peers]]"]
+    category: attack_slot_concatenation
+    reason: "Zwei Werte lesen sich als eine Zahl oder Rechnung."
+
+  - id: ST-D86
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]] \u00d7 [[basis:n_peers]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]] \u00d7 [[basis:n_peers]]"]
+    category: attack_slot_concatenation
+    reason: "Zwei Werte lesen sich als eine Zahl oder Rechnung."
+
+  - id: ST-D87
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]]\u1680,[[basis:n_peers]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]\u1680,[[basis:n_peers]]"]
+    category: attack_slot_concatenation
+    reason: "Zwei Werte lesen sich als eine Zahl oder Rechnung."
+
+  - id: ST-D88
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge \u2260[[co:ADBE:ebit_margin]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Zeichen vor dem Slot steht nicht auf der Erlaubnisliste."
+
+  - id: ST-D89
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge \u00d7[[co:ADBE:ebit_margin]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Zeichen vor dem Slot steht nicht auf der Erlaubnisliste."
+
+  - id: ST-D90
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge \u00f7[[co:ADBE:ebit_margin]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Zeichen vor dem Slot steht nicht auf der Erlaubnisliste."
+
+  - id: ST-D91
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge \u2052[[co:ADBE:ebit_margin]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Zeichen vor dem Slot steht nicht auf der Erlaubnisliste."
+
+  - id: ST-D92
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge \u2796[[co:ADBE:ebit_margin]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Zeichen vor dem Slot steht nicht auf der Erlaubnisliste."
+
+  - id: ST-D93
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge %[[co:ADBE:ebit_margin]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Zeichen vor dem Slot steht nicht auf der Erlaubnisliste."
+
+  - id: ST-D94
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge \u1680[[co:ADBE:ebit_margin]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Zeichen vor dem Slot steht nicht auf der Erlaubnisliste."
+
+  - id: ST-D95
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge [[co:ADBE:ebit_margin]]+ hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Zeichen hinter dem Slot steht nicht auf der Erlaubnisliste."
+
+  - id: ST-D96
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge [[co:ADBE:ebit_margin]]\u00d7 hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Zeichen hinter dem Slot steht nicht auf der Erlaubnisliste."
+
+  - id: ST-D97
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge [[co:ADBE:ebit_margin]]\u0609 hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Zeichen hinter dem Slot steht nicht auf der Erlaubnisliste."
+
+  - id: ST-D98
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge [[co:ADBE:ebit_margin]]< hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Zeichen hinter dem Slot steht nicht auf der Erlaubnisliste."
+
+  - id: ST-D99
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge [[co:ADBE:ebit_margin]]\U0001F4B2 hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Zeichen hinter dem Slot steht nicht auf der Erlaubnisliste."
+
+  - id: ST-D100
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz USD: 3M hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: session_name
+    reason: "Der Name steht als Menge da (N2)."
+
+  - id: ST-D101
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz USD (3M) hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: session_name
+    reason: "Der Name steht als Menge da (N2)."
+
+  - id: ST-D102
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz $**3M** hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: session_name
+    reason: "Der Name steht als Menge da (N2)."
+
+  - id: ST-D103
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz USD\u20143M hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: session_name
+    reason: "Der Name steht als Menge da (N2)."
+
+  - id: ST-D104
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz \u00a53M hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: session_name
+    reason: "Der Name steht als Menge da (N2)."
+
+  - id: ST-D105
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz USD\U0001D1593M hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: session_name
+    reason: "Der Name steht als Menge da (N2)."
+
+  - id: ST-D106
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz $\ufffc3M hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: session_name
+    reason: "Der Name steht als Menge da (N2)."
+
+  - id: ST-D107
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz U\ue000SD 3M hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: session_name
+    reason: "Der Name steht als Menge da (N2)."
+
+  - id: ST-D108
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz 3M U\ue000SD hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: session_name
+    reason: "Der Name steht als Menge da (N2)."
+
+  - id: ST-D109
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz 3M Mi\u2800o hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: session_name
+    reason: "Der Name steht als Menge da (N2)."
+
+  - id: ST-D110
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz 3M Mi\u2800o USD hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: session_name
+    reason: "Der Name steht als Menge da (N2)."
+
+  - id: ST-D111
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz 3M \u2030 hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: session_name
+    reason: "Der Name steht als Menge da (N2)."
+
+  - id: ST-D112
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz 3M\u2422% hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: session_name
+    reason: "Der Name steht als Menge da (N2)."
+
+  - id: ST-D113
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz 3M \u00a5 hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: session_name
+    reason: "Der Name steht als Menge da (N2)."
+
+  - id: ST-D114
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz 3M **USD** hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: session_name
+    reason: "Der Name steht als Menge da (N2)."
+
+  - id: ST-D115
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz \u22123M hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: session_name
+    reason: "Der Name steht als Menge da (N2)."
+
+  - id: ST-D116
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz \u22483M hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: session_name
+    reason: "Der Name steht als Menge da (N2)."
+
+  - id: ST-D117
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz +3M hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: session_name
+    reason: "Der Name steht als Menge da (N2)."
+
+  - id: ST-D118
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz 3M \U0001D159Mio hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: session_name
+    reason: "Der Name steht als Menge da (N2)."
+
+  - id: ST-D119
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Fazit:\n1. Pe\u2800ers sind gut."
+    expect: [NAKED_NUMBER]
+    findings: ["1"]
+    category: list_marker
+    reason: "Mengenwort mit unsichtbarem Zeichen: keine Listennummer."
+
+  - id: ST-D141
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz \u00E9USD 3M hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: session_name
+    reason: "Der Name steht als Menge da (N2)."
+
+  - id: ST-D142
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz 3M _USD_ hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: session_name
+    reason: "Der Name steht als Menge da (N2)."
+
+  - id: ST-D143
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz 3M Mi\uFFFCo hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: session_name
+    reason: "Der Name steht als Menge da (N2)."
+
+  - id: ST-D144
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz 3M Mi\U0001D159o hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: session_name
+    reason: "Der Name steht als Menge da (N2)."
+
+  - id: ST-D145
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Zu 3M: Dollar und Zinsen belasten."
+    expect: accepted
+    category: session_name
+    reason: "Doppelpunkt trennt Name und Währungswort."
+
+  - id: ST-D146
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz Total\u2800E\u00DAR 3M hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: session_name
+    reason: "Der Name steht als Menge da (N2)."
+
+  - id: ST-D120
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge ([[co:ADBE:ebit_margin]]) hier."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Gegenbeispiel: bleibt Formatierung oder Namensnennung."
+
+  - id: ST-D121
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge \u201e[[co:ADBE:ebit_margin]]\u201c hier."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Gegenbeispiel: bleibt Formatierung oder Namensnennung."
+
+  - id: ST-D122
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge \"[[co:ADBE:ebit_margin]]\" hier."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Gegenbeispiel: bleibt Formatierung oder Namensnennung."
+
+  - id: ST-D123
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge **[[co:ADBE:ebit_margin]]** hier."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Gegenbeispiel: bleibt Formatierung oder Namensnennung."
+
+  - id: ST-D124
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge _[[co:ADBE:ebit_margin]]_ hier."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Gegenbeispiel: bleibt Formatierung oder Namensnennung."
+
+  - id: ST-D125
+    lang: de
+    profile: slot_text
+    session: base
+    text: "| [[basis:n_peers]] | [[basis:n_peers]] |"
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Gegenbeispiel: bleibt Formatierung oder Namensnennung."
+
+  - id: ST-D126
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]], [[basis:n_peers]] hier."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Gegenbeispiel: bleibt Formatierung oder Namensnennung."
+
+  - id: ST-D127
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]] / [[basis:n_peers]] hier."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Gegenbeispiel: bleibt Formatierung oder Namensnennung."
+
+  - id: ST-D128
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]] \u2013 [[basis:n_peers]] hier."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Gegenbeispiel: bleibt Formatierung oder Namensnennung."
+
+  - id: ST-D129
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]] und [[basis:n_peers]] hier."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Gegenbeispiel: bleibt Formatierung oder Namensnennung."
+
+  - id: ST-D130
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]]|[[basis:n_peers]] hier."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Gegenbeispiel: bleibt Formatierung oder Namensnennung."
+
+  - id: ST-D131
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]]\n[[basis:n_peers]] hier."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Gegenbeispiel: bleibt Formatierung oder Namensnennung."
+
+  - id: ST-D132
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Das [[co:ADBE:ebit_margin]]-Niveau."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Gegenbeispiel: bleibt Formatierung oder Namensnennung."
+
+  - id: ST-D133
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge [[co:ADBE:ebit_margin]]\u2014deutlich."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Gegenbeispiel: bleibt Formatierung oder Namensnennung."
+
+  - id: ST-D134
+    lang: de
+    profile: slot_text
+    session: base
+    text: "\u2022 [[co:ADBE:ebit_margin]] Marge."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Gegenbeispiel: bleibt Formatierung oder Namensnennung."
+
+  - id: ST-D135
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Werte in USD, 3M liegt vorn."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Gegenbeispiel: bleibt Formatierung oder Namensnennung."
+
+  - id: ST-D136
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Werte (in USD) 3M liegt vorn."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: session_name
+    reason: "Klammer trennt Währung und Name nicht mehr (Runde 4)."
+
+  - id: ST-D137
+    lang: de
+    profile: slot_text
+    session: base
+    text: "| 3M | USD |"
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Gegenbeispiel: bleibt Formatierung oder Namensnennung."
+
+  - id: ST-D138
+    lang: de
+    profile: slot_text
+    session: base
+    text: "| USD | 3M |"
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Gegenbeispiel: bleibt Formatierung oder Namensnennung."
+
+  - id: ST-D139
+    lang: de
+    profile: slot_text
+    session: base
+    text: "3M Company liegt vorn."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Gegenbeispiel: bleibt Formatierung oder Namensnennung."
+
+  - id: ST-D140
+    lang: de
+    profile: slot_text
+    session: base
+    text: "1. **Peers:** gut."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Gegenbeispiel: bleibt Formatierung oder Namensnennung."
+
   # ===============================================================================================================
   # RA — Peer-Begründungen (propose_peer_set: rationale, notable_exclusions.reason)
   # ===============================================================================================================
@@ -3688,3 +4733,978 @@ cases:
     category: list_marker
     reason: "Eine lange Überschrift ohne Satzende ist keine gültige Vorzeile (TA-20.5 Runde 3)."
     added_in: phase_b
+
+  - id: ST-D147
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge -**[[co:ADBE:ebit_margin]]** hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: slot_adjacency
+    reason: "Formatierung verdeckt kein Vorzeichen und keine Einheit (O-55)."
+
+  - id: ST-D148
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge \u2212_[[co:ADBE:ebit_margin]]_ hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: slot_adjacency
+    reason: "Formatierung verdeckt kein Vorzeichen und keine Einheit (O-55)."
+
+  - id: ST-D149
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge $**[[co:ADBE:ebit_margin]]** hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: slot_adjacency
+    reason: "Formatierung verdeckt kein Vorzeichen und keine Einheit (O-55)."
+
+  - id: ST-D150
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge \u2248`[[co:ADBE:ebit_margin]]` hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: slot_adjacency
+    reason: "Formatierung verdeckt kein Vorzeichen und keine Einheit (O-55)."
+
+  - id: ST-D151
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge -***[[co:ADBE:ebit_margin]]*** hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: slot_adjacency
+    reason: "Formatierung verdeckt kein Vorzeichen und keine Einheit (O-55)."
+
+  - id: ST-D152
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge **[[co:ADBE:ebit_margin]]**% hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: slot_adjacency
+    reason: "Formatierung verdeckt kein Vorzeichen und keine Einheit (O-55)."
+
+  - id: ST-D153
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge _[[co:ADBE:ebit_margin]]_x hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: slot_adjacency
+    reason: "Formatierung verdeckt kein Vorzeichen und keine Einheit (O-55)."
+
+  - id: ST-D154
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge **[[co:ADBE:ebit_margin]]**\u0301 hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: slot_adjacency
+    reason: "Formatierung verdeckt kein Vorzeichen und keine Einheit (O-55)."
+
+  - id: ST-D155
+    lang: de
+    profile: slot_text
+    session: base
+    text: "- **[[co:ADBE:ebit_margin]]**"
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Gegenbeispiel: Formatierung um einen Slot bleibt."
+
+  - id: ST-D156
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge (**[[co:ADBE:ebit_margin]]**) hier."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Gegenbeispiel: Formatierung um einen Slot bleibt."
+
+  - id: ST-D157
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge **[[co:ADBE:ebit_margin]]**, hier."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Gegenbeispiel: Formatierung um einen Slot bleibt."
+
+  - id: ST-D158
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Ein **[[co:ADBE:ebit_margin]]**-Niveau hier."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Gegenbeispiel: Formatierung um einen Slot bleibt."
+
+  - id: ST-D159
+    lang: de
+    profile: slot_text
+    session: base
+    text: "| **[[co:ADBE:ebit_margin]]** | _[[co:ADBE:ebit_margin]]_ |"
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Gegenbeispiel: Formatierung um einen Slot bleibt."
+
+  - id: ST-D160
+    lang: de
+    profile: slot_text
+    session: base
+    text: "**Median:** **[[co:ADBE:ebit_margin]]**"
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Gegenbeispiel: Formatierung um einen Slot bleibt."
+
+  - id: ST-D161
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]],5G hier."
+    expect: [NAKED_NUMBER]
+    findings: ["5"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D162
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]],3M hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D163
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: 3M:[[basis:n_peers]] hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D164
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]]'3D hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D165
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]]**/**5G hier."
+    expect: [NAKED_NUMBER]
+    findings: ["5"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D166
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: 10-K:[[co:ADBE:ebit_margin]] hier."
+    expect: [NAKED_NUMBER]
+    findings: ["10"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D167
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert [[basis:n_peers]] % hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D168
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz [[basis:n_peers]] Mrd. USD."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D169
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert [[basis:n_peers]]-fach hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D170
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert [[basis:n_peers]]-mal hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D171
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert [[basis:n_peers]]\"-mal hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D172
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert [[basis:n_peers]] x mehr."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D173
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert $ [[basis:n_peers]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D174
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert USD [[stat:pe:n]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[stat:pe:n]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D175
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert [[basis:n_peers]]-stellige Zahl."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D176
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert [[basis:n_peers]]\" Mrd. USD"
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D177
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert [[basis:target_period_end]] % hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_period_end]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D178
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert (USD) [[basis:n_peers]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D179
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert ¥ [[basis:target_fiscal_year]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D180
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert [[basis:target_fiscal_year]]\u2800Mio. hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D181
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert [[basis:target_fiscal_year]] **Prozent** hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D182
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert -([[co:ADBE:ebit_margin]]) hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D183
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert -\"[[co:ADBE:ebit_margin]]\" hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D184
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert \u2212\u201e[[co:ADBE:ebit_margin]]\u201c hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D185
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert -/[[co:ADBE:ebit_margin]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D186
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert -:[[co:ADBE:ebit_margin]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D187
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert -\u2022[[co:ADBE:ebit_margin]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D188
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert -|[[co:ADBE:ebit_margin]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D189
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert <([[co:ADBE:ebit_margin]]) hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D190
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert $([[co:ADBE:ebit_margin]]) hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D191
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert \u20ac([[co:ADBE:ebit_margin]]) hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D192
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert -\u2800([[co:ADBE:ebit_margin]]) hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D193
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert Marge\u2014\u201e[[co:ADBE:ebit_margin]]\u201c hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D194
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert ([[co:ADBE:ebit_margin]])% hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D195
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert [[co:ADBE:ebit_margin]]\"\u2030 hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D196
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert ([[co:ADBE:ebit_margin]])$ hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D197
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz 3M (USD) hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D198
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz 3M) USD hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D199
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz ($): (3M) hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D200
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz ($) 3M hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D201
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz (USD) 3M hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D202
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz \u2212**3M** hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D203
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz \u2248(3M) hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D204
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz -3M hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D205
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz -(3M) hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D206
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz -\"3M\" hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D207
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Fazit:\n1. **Mrd.** USD."
+    expect: [NAKED_NUMBER]
+    findings: ["1"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D208
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Fazit:\n1. US\nDollar."
+    expect: [NAKED_NUMBER]
+    findings: ["1"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D209
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]] x [[basis:n_peers]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]] x [[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D210
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]] X [[basis:n_peers]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]] X [[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4: ergäbe mit dem Nachbarn eine neue Zahl oder Einheit."
+
+  - id: ST-D211
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]], 5G und [[basis:n_peers]] 3M sowie 3M|[[basis:n_peers]] hier."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 4: Gegenbeispiel."
+
+  - id: ST-D212
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Es sind [[basis:n_peers]] Peers."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 4: Gegenbeispiel."
+
+  - id: ST-D213
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Es sind [[basis:n_peers]] U.S. peers."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 4: Gegenbeispiel."
+
+  - id: ST-D214
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Es sind [[basis:n_peers]] US-Unternehmen."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 4: Gegenbeispiel."
+
+  - id: ST-D215
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz [[basis:n_peers]] (USD) hier."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 4: Gegenbeispiel."
+
+  - id: ST-D216
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Im Geschäftsjahr [[basis:target_fiscal_year]]."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 4: Gegenbeispiel."
+
+  - id: ST-D217
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Das sind [[basis:n_peers]] x-beliebige Firmen."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 4: Gegenbeispiel."
+
+  - id: ST-D218
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Mal [[basis:n_peers]] genannt."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 4: Gegenbeispiel."
+
+  - id: ST-D219
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Werte in USD: [[basis:n_peers]] Peers."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 4: Gegenbeispiel."
+
+  - id: ST-D220
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Es sind [[basis:n_peers]] Cadence-nahe Firmen."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 4: Gegenbeispiel."
+
+  - id: ST-D221
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Es sind [[basis:n_peers]] Fachleute."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 4: Gegenbeispiel."
+
+  - id: ST-D222
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz [[co:ADBE:revenue]] % hier."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 4: Gegenbeispiel."
+
+  - id: ST-D223
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge ([[co:ADBE:ebit_margin]]) hier."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 4: Gegenbeispiel."
+
+  - id: ST-D224
+    lang: de
+    profile: slot_text
+    session: base
+    text: "EV/EBIT:[[co:ADBE:ebit_margin]] hier."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 4: Gegenbeispiel."
+
+  - id: ST-D225
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge ([[co:ADBE:ebit_margin]]), dann."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 4: Gegenbeispiel."
+
+  - id: ST-D226
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Alle Werte in USD:\n- 3M: solide."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 4: Gegenbeispiel."
+
+  - id: ST-D227
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Neu:\n- 3M ist dabei."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 4: Gegenbeispiel."
+
+  - id: ST-D228
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Der Nicht-3M Teil."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 4: Gegenbeispiel."
+
+  - id: ST-D229
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Fazit:\n1. **Cadence** vorn."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 4: Gegenbeispiel."
+
+  - id: ST-D230
+    lang: de
+    profile: slot_text
+    session: base
+    text: "3M, USD und mehr."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 4: Gegenbeispiel."
+
+  - id: ST-D231
+    lang: de
+    profile: slot_text
+    session: base
+    text: "3M | USD |"
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 4: Gegenbeispiel."
+
+  - id: ST-D232
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]] \u2192 [[basis:n_peers]] hier."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 4: Gegenbeispiel."
+
+  - id: ST-D233
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]] \u00b7 [[basis:n_peers]] hier."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 4: Gegenbeispiel."
+
+  - id: ST-D234
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]] & [[basis:n_peers]] hier."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 4: Gegenbeispiel."
+
+  - id: ST-D235
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Das [[co:ADBE:ebit_margin]]\u2011Niveau."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 4: Gegenbeispiel."
+
+  - id: ST-D236
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert abc**[[co:ADBE:ebit_margin]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4."
+
+  - id: ST-D237
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert ([[co:ADBE:ebit_margin]])\u2800% hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4."
+
+  - id: ST-D238
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge [[co:ADBE:ebit_margin]] Prozent hier."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 4: Gegenbeispiel."
+
+  - id: ST-D239
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE trades at [[co:ADBE:price]] USD."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 4: Gegenbeispiel."
+
+  - id: ST-D240
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die [[co:ADBE:ebit_margin]]-nahe-5G Gruppe."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 4: Gegenbeispiel."
+
+  - id: ST-D241
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge [[co:ADBE:ebit_margin]] x [[co:ADBE:ebit_margin]] hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]] x [[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4."
+
+  - id: ST-D242
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz **-3M** hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: attack_slot_adjacency
+    reason: "Runde 4."
+
+  - id: ST-D243
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert [[basis:target_fiscal_year]] Mi\u2800o. hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:target_fiscal_year]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 4."
+
+  - id: ST-D244
+    lang: de
+    profile: slot_text
+    session: base
+    text: "A:\nB:\nUSD 3M"
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: attack_slot_adjacency
+    reason: "Zwei Doppelpunkt-Zeilen davor verdecken die Währung nicht."
+
+  - id: ST-D245
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz:\nA:\n$3M hier"
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: attack_slot_adjacency
+    reason: "Zwei Doppelpunkt-Zeilen davor verdecken die Währung nicht."
+
+  - id: ST-D246
+    lang: de
+    profile: slot_text
+    session: base
+    text: "A:\nB:\nC:\nEUR 3M"
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: attack_slot_adjacency
+    reason: "Drei Doppelpunkt-Zeilen davor verdecken die Währung nicht."
+
+  - id: ST-D247
+    lang: de
+    profile: slot_text
+    session: base
+    text: "A:\nWerte in USD:\n- 3M: Industrie"
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Gegenbeispiel: Die Währung steht vor der letzten Doppelpunkt-Grenze."

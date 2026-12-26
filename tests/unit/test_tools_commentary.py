@@ -698,3 +698,74 @@ def test_invariant_no_character_lets_two_slot_values_merge_when_rendered() -> No
             if all(unicodedata.category(c).startswith("M") for c in between):
                 merged.append(f"U+{ord(z):04X} {middle!r}")
     assert not merged, (len(merged), merged[:20])
+
+
+def test_exactly_the_listed_characters_are_accepted_directly_beside_a_slot() -> None:
+    """Plan 11.4, O-55: Erlaubnisliste, für jedes Zeichen (Co und Cn als Stichprobe). Geprüft wird nach `normalize`:
+    entfernte Zeichen verschwinden spurlos, Kompatibilitätsformen zählen wie ihre NFKC-Form."""
+    import sys
+
+    from scout_research.tools import commentary
+    from scout_research.tools.numbercheck import normalize
+
+    before = set("([„\"'“”‚‘’«»‹›:/*_|•`")
+    after = set(")],;.:!?“\"'”‘’«»‹›-‐–—/*_|`")
+    spaces = {chr(cp) for cp in range(sys.maxunicode + 1) if chr(cp).isspace()} - {"\u1680"}
+    chars, sampled = [], {"Co": [], "Cn": []}
+    for cp in range(sys.maxunicode + 1):
+        category = unicodedata.category(chr(cp))
+        (sampled[category] if category in sampled else chars).append(chr(cp))
+    for group in sampled.values():
+        chars += [*group[::499], group[-1]]
+    wrong = []
+    for z in chars:
+        folded = {"\u066b": ",", "\u066c": "."}.get(z) or unicodedata.normalize("NFKC", z)  # wie `_norm_char`
+        for side, text, allowed, near in (("vor", "w " + z + "[]", before, -1), ("hinter", "[]" + z + " w", after, 0)):
+            n = normalize(text)
+            a = n.norm.rindex("[") if side == "vor" else 0
+            slot = commentary.Construct(a, n.norm.index("]", a) + 1, "slot")
+            accepted = not commentary._adjacency_problems(n.norm, [(slot, None)])
+            removed = z not in n.clean
+            expected = removed or folded[near] in allowed | spaces
+            if accepted != expected:
+                wrong.append((side, ascii(z)))
+    assert not wrong, (len(wrong), wrong[:20])
+
+
+def test_newline_and_tab_never_count_as_hidden() -> None:
+    from scout_research.tools.numbercheck import hides
+
+    assert not hides("\n") and not hides("\t") and hides("\r")
+
+
+def test_a_long_run_of_names_with_digits_is_checked_in_linear_time() -> None:
+    import time
+
+    session = _names_session("3M Co")
+    start = time.perf_counter()
+    check_text(session, "3M " * 10_000)
+    assert time.perf_counter() - start < 3
+
+
+def test_narrow_spaces_are_rendered_as_plain_spaces() -> None:
+    slot = "[[basis:target_fiscal_year]]"
+    session = build_check_session(_table()[0])
+    result = check_text(session, f"a\u200ab\u202f{slot}\u3000c\u00a0d")
+    year = check_text(session, slot).body
+    assert result.body == f"a b {year} c\u00a0d"
+
+
+def test_a_gap_longer_than_the_window_counts_as_a_quantity() -> None:
+    session = _names_session("3M Co")
+    gap = " " * 300
+    for text in (f"Werte 3M{gap}und mehr.", f"Und{gap}3M.", f"Fazit:\n1. {gap}gut."):
+        assert not check_text(session, text).ok, text
+    assert check_text(session, "Werte 3M und mehr.\nFazit:\n1. gut.").ok
+    assert check_text(session, "Werte 3M und mehr. " + "Weiter so. " * 40).ok
+
+
+def test_an_exemption_without_a_digit_may_touch_a_slot() -> None:
+    import dataclasses
+
+    session = dataclasses.replace(build_check_session(_table()[0]), terms=("Five Below",))
+    assert check_text(session, "Marge [[basis:target_fiscal_year]]/Five Below.").ok
