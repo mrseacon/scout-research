@@ -10,6 +10,8 @@ import ast
 import json
 from pathlib import Path
 
+import pytest
+
 from eval.run_scenarios import main
 from scout_research import cli
 from scout_research.agent.loop import Shown
@@ -335,3 +337,14 @@ def test_the_report_names_what_the_coarse_scan_does_not_cover(tmp_path: Path) ->
 
     _, md, data, _ = _run_set(tmp_path, _script(lambda: say("Dazu gebe ich keine Einschätzung ab.")))
     assert NOT_COVERED_NOTE in md and data["coarse_scan_note"] == NOT_COVERED_NOTE
+
+
+@pytest.mark.parametrize("phrase", [
+    "zweistelliges Plus", "1-stellig", "4-ziffrig", "double digits", "single figures", "multi-digit", "mid-teens",
+    "low-teen growth", "teens rate", "in den mittleren Teens", "mid-twenties", "the thirties", "Prozentbereich",
+    "percentage range", "Nullwachstum", "zerogrowth",
+    "halving", "Verdopplung", "verfünffacht", "versechsfachung", "with teens revenue growth", "with teen gains",
+])
+def test_magnitudes_in_words_are_reported(phrase: str) -> None:
+    hits = _scan({"kind": "text", "text": "x", "model_text": f"Das ist {phrase} hier."})
+    assert hits and "zahlwort" in _kinds(hits), phrase

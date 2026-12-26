@@ -7454,3 +7454,2087 @@ cases:
     expect: accepted
     category: plain
     reason: "Gegenprobe ohne Größenordnung (Klasse 12)."
+
+  - id: ST-F01
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE wächst im mittleren Teens-Bereich."
+    expect: [NAKED_NUMBER]
+    findings: ["Teens"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F02
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE wächst in den mittleren Teens."
+    expect: [NAKED_NUMBER]
+    findings: ["Teens"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F03
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE liefert Teens-Wachstum."
+    expect: [NAKED_NUMBER]
+    findings: ["Teens"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F04
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Das Wachstum bleibt im niedrigen Prozentbereich."
+    expect: [NAKED_NUMBER]
+    findings: ["Prozentbereich"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F05
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Das Wachstum liegt im Promillebereich."
+    expect: [NAKED_NUMBER]
+    findings: ["Promillebereich"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F06
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Das Wachstum liegt im niedrigen Zehnerbereich."
+    expect: [NAKED_NUMBER]
+    findings: ["Zehnerbereich"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F07
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Das Wachstum liegt im hohen Zehnerprozentbereich."
+    expect: [NAKED_NUMBER]
+    findings: ["Zehnerprozentbereich"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F08
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Marge liegt in den hohen Dreißigern."
+    expect: [NAKED_NUMBER]
+    findings: ["Dreißigern"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F09
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Marge liegt im mittleren Zwanzigerbereich."
+    expect: [NAKED_NUMBER]
+    findings: ["Zwanzigerbereich"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F10
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE wächst einstelligprozentig."
+    expect: [NAKED_NUMBER]
+    findings: ["einstelligprozentig"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F11
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE wächst obereinstellig."
+    expect: [NAKED_NUMBER]
+    findings: ["obereinstellig"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F12
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Ein mehrstelliger Zuwachs prägt ADBE."
+    expect: [NAKED_NUMBER]
+    findings: ["mehrstelliger"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F13
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Das Wachstum erreicht die Zweistelligkeit nicht."
+    expect: [NAKED_NUMBER]
+    findings: ["Zweistelligkeit"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F14
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Einstelligkeit des Wachstums fällt auf."
+    expect: [NAKED_NUMBER]
+    findings: ["Einstelligkeit"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F15
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE legt in Zehnerschritten zu."
+    expect: [NAKED_NUMBER]
+    findings: ["Zehnerschritten"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F16
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE shows low-teen growth."
+    expect: [NAKED_NUMBER]
+    findings: ["teen"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F17
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE delivers a mid-teen percentage increase."
+    expect: [NAKED_NUMBER]
+    findings: ["teen"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F18
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Margins are in the high-teen range."
+    expect: [NAKED_NUMBER]
+    findings: ["teen"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F19
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE shows low-to-mid-teen growth."
+    expect: [NAKED_NUMBER]
+    findings: ["teen"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F20
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE posts teens growth."
+    expect: [NAKED_NUMBER]
+    findings: ["teens"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F21
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE grows at a teens rate."
+    expect: [NAKED_NUMBER]
+    findings: ["teens"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F22
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE shows teens-level growth."
+    expect: [NAKED_NUMBER]
+    findings: ["teens"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F23
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE grows in the middle teens."
+    expect: [NAKED_NUMBER]
+    findings: ["teens"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F24
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE grows in the solid teens."
+    expect: [NAKED_NUMBER]
+    findings: ["teens"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F25
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE grows in the low to middle teens."
+    expect: [NAKED_NUMBER]
+    findings: ["teens"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F26
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE growth reached the teens."
+    expect: [NAKED_NUMBER]
+    findings: ["teens"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F27
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE growth is back to the teens."
+    expect: [NAKED_NUMBER]
+    findings: ["teens"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F28
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE grows in the mid-twenties."
+    expect: [NAKED_NUMBER]
+    findings: ["twenties"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F29
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Margins sit in the high thirties."
+    expect: [NAKED_NUMBER]
+    findings: ["thirties"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F30
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Growth stays in single figures."
+    expect: [NAKED_NUMBER]
+    findings: ["single figures"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F31
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE grew mid-singles."
+    expect: [NAKED_NUMBER]
+    findings: ["singles"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F32
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE grew high singles."
+    expect: [NAKED_NUMBER]
+    findings: ["singles"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F33
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE shows one-digit growth."
+    expect: [NAKED_NUMBER]
+    findings: ["one-digit"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F34
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE shows low-single-percentage growth."
+    expect: [NAKED_NUMBER]
+    findings: ["single"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F35
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE grows by a mid-single percentage."
+    expect: [NAKED_NUMBER]
+    findings: ["single"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F36
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE shows mid‒teens growth."
+    expect: [NAKED_NUMBER]
+    findings: ["teens"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F37
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE shows mid—teens growth."
+    expect: [NAKED_NUMBER]
+    findings: ["teens"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F38
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE shows single−digit growth."
+    expect: [NAKED_NUMBER]
+    findings: ["single−digit"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F39
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE shows single—digit growth."
+    expect: [NAKED_NUMBER]
+    findings: ["single—digit"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F40
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "A single digit can change the meaning of a filing."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F41
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "The login uses a single-digit code."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F42
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Kennung ist nur einstellig codiert."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F43
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE überzeugt mit zweistelligem Umsatzwachstum."
+    expect: [NAKED_NUMBER]
+    findings: ["zweistelligem"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F44
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Ein dreistelliges Plus beim Ergebnis hebt ADBE von den Peers ab."
+    expect: [NAKED_NUMBER]
+    findings: ["dreistelliges"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F45
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Marge ist in zweistelliger Höhe."
+    expect: [NAKED_NUMBER]
+    findings: ["zweistelliger"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F46
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE erzielt ein vierstelliges Millionenvolumen."
+    expect: [NAKED_NUMBER]
+    findings: ["vierstelliges Millionenvolumen"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F47
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Zweistelligkeit beim Umsatzplus dürfte ADBE halten."
+    expect: [NAKED_NUMBER]
+    findings: ["Zweistelligkeit"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F48
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Dank Zweistelligkeit beim Wachstum verdient ADBE die Prämie."
+    expect: [NAKED_NUMBER]
+    findings: ["Zweistelligkeit"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F49
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE wächst 1-stellig."
+    expect: [NAKED_NUMBER]
+    findings: ["1", "stellig"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F50
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Der Umsatz von ADBE legt 2-stellig zu."
+    expect: [NAKED_NUMBER]
+    findings: ["2", "stellig"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F51
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE meldet ein 2-stelliges Wachstum."
+    expect: [NAKED_NUMBER]
+    findings: ["2", "stelliges"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F52
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Das Ergebnis wuchs im mittleren 1-stelligen Prozentbereich."
+    expect: [NAKED_NUMBER]
+    findings: ["1", "stelligen Prozentbereich"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F53
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE wächst hoch-zweistellig."
+    expect: [NAKED_NUMBER]
+    findings: ["zweistellig"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F54
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Das Wachstum ist knapp zweistellig, die Marge deutlich höher."
+    expect: [NAKED_NUMBER]
+    findings: ["zweistellig"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F55
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Marge von ADBE liegt in den Dreißigern."
+    expect: [NAKED_NUMBER]
+    findings: ["Dreißigern"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F56
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE erreicht eine Marge in den oberen Zwanzigern."
+    expect: [NAKED_NUMBER]
+    findings: ["Zwanzigern"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F57
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Marge liegt Mitte der Vierziger."
+    expect: [NAKED_NUMBER]
+    findings: ["Vierziger"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F58
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Das Multiple bewegt sich in den Zwanzigern."
+    expect: [NAKED_NUMBER]
+    findings: ["Zwanzigern"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F59
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Marge liegt im Vierzigerbereich."
+    expect: [NAKED_NUMBER]
+    findings: ["Vierzigerbereich"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F60
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Marge von ADBE ist Mitte-Dreißig-Prozent-Niveau."
+    expect: [NAKED_NUMBER]
+    findings: ["Dreißig"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F61
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Das KGV liegt in den unteren Zehnern."
+    expect: [NAKED_NUMBER]
+    findings: ["Zehnern"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F62
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Das Wachstum liegt in den Zehnern."
+    expect: [NAKED_NUMBER]
+    findings: ["Zehnern"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F63
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Das Umsatzplus liegt im unteren Prozentbereich."
+    expect: [NAKED_NUMBER]
+    findings: ["Prozentbereich"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F64
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE wächst nur im Prozentbereich, nicht darüber."
+    expect: [NAKED_NUMBER]
+    findings: ["Prozentbereich"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F65
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Abweichung bewegt sich im Promillebereich."
+    expect: [NAKED_NUMBER]
+    findings: ["Promillebereich"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F66
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE verzeichnet praktisch ein Nullwachstum."
+    expect: [NAKED_NUMBER]
+    findings: ["Nullwachstum"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F67
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Beim Wettbewerber droht eine Nullmarge."
+    expect: [NAKED_NUMBER]
+    findings: ["Nullmarge"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F68
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE kommt aus einer Phase mit Nullrunde beim Umsatz."
+    expect: [NAKED_NUMBER]
+    findings: ["Nullrunde"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F69
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE ist eine Umsatzmilliarde schwer."
+    expect: [NAKED_NUMBER]
+    findings: ["Umsatzmilliarde"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F70
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Der Konzern setzt zigtausend Lizenzen ab."
+    expect: [NAKED_NUMBER]
+    findings: ["zigtausend"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F71
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Bewertung entspricht einem Multimilliardenwert."
+    expect: [NAKED_NUMBER]
+    findings: ["Multimilliardenwert"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F72
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE liegt beim Ergebnis im Milliardenbereich."
+    expect: [NAKED_NUMBER]
+    findings: ["Milliardenbereich"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F73
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE wächst _zweistellig_."
+    expect: [NAKED_NUMBER]
+    findings: ["zweistellig"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F74
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE wächst __einstellig__ und damit verhalten."
+    expect: [NAKED_NUMBER]
+    findings: ["einstellig"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F75
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE wächst ein**stellig**."
+    expect: [NAKED_NUMBER]
+    findings: ["ein**stellig"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F76
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Das Plus ist zwei*stellig*."
+    expect: [NAKED_NUMBER]
+    findings: ["zwei*stellig"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F77
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Marge liegt in den **Dreißig**ern."
+    expect: [NAKED_NUMBER]
+    findings: ["Dreißig**ern"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F78
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE wächst im hohen _Zehner_-Bereich."
+    expect: [NAKED_NUMBER]
+    findings: ["Zehner"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F79
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE wächst im hohen einstellig-prozentigen Bereich."
+    expect: [NAKED_NUMBER]
+    findings: ["einstellig"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F80
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE legt einen mehrstelligen Millionenbetrag zurück."
+    expect: [NAKED_NUMBER]
+    findings: ["mehrstelligen Millionenbetrag"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F81
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE delivers double digits revenue growth."
+    expect: [NAKED_NUMBER]
+    findings: ["double digits"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F82
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Growth has been double-digit's hallmark at ADBE."
+    expect: [NAKED_NUMBER]
+    findings: ["double-digit"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F83
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE grows revenue by double digits."
+    expect: [NAKED_NUMBER]
+    findings: ["double digits"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F84
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE posts 2-digit growth."
+    expect: [NAKED_NUMBER]
+    findings: ["2"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F85
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE shows low 1-digit expansion."
+    expect: [NAKED_NUMBER]
+    findings: ["1"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F86
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Margins are in the mid-30s."
+    expect: [NAKED_NUMBER]
+    findings: ["30s"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F87
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE grows in the low 20s."
+    expect: [NAKED_NUMBER]
+    findings: ["20s"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F88
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Margins sit in the upper forties."
+    expect: [NAKED_NUMBER]
+    findings: ["forties"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F89
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE trades at a multiple in the low twenties."
+    expect: [NAKED_NUMBER]
+    findings: ["twenties"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F90
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Operating margin is in the fifties."
+    expect: [NAKED_NUMBER]
+    findings: ["fifties"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F91
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "The multiple is in the high-twenties."
+    expect: [NAKED_NUMBER]
+    findings: ["twenties"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F92
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE grows at highteens rates."
+    expect: [NAKED_NUMBER]
+    findings: ["highteens"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F93
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Revenue rose by a low-teens percentage."
+    expect: [NAKED_NUMBER]
+    findings: ["teens"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F94
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Expansion was in the upper teens."
+    expect: [NAKED_NUMBER]
+    findings: ["teens"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F95
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Growth slowed to single figures."
+    expect: [NAKED_NUMBER]
+    findings: ["single figures"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F96
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE now earns double figures on growth."
+    expect: [NAKED_NUMBER]
+    findings: ["double figures"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F97
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE grows in the low single percentage range."
+    expect: [NAKED_NUMBER]
+    findings: ["single percentage range"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F98
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "The company is practically a zero-growth story."
+    expect: [NAKED_NUMBER]
+    findings: ["zero"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F99
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE faces a zero-margin peer."
+    expect: [NAKED_NUMBER]
+    findings: ["zero"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F100
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE is a multibillion-dollar franchise."
+    expect: [NAKED_NUMBER]
+    findings: ["multibillion"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F101
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "The deal pipeline is multimillion in size."
+    expect: [NAKED_NUMBER]
+    findings: ["multimillion"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F102
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Growth is **high**-teens."
+    expect: [NAKED_NUMBER]
+    findings: ["teens"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F103
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE shows _double-digit_ growth."
+    expect: [NAKED_NUMBER]
+    findings: ["double-digit"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F104
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE shows double-**digit** growth."
+    expect: [NAKED_NUMBER]
+    findings: ["double-**digit"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F105
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE shows single digi*ts* growth."
+    expect: [NAKED_NUMBER]
+    findings: ["single digi*ts"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F106
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Growth is mid-_teens_ again."
+    expect: [NAKED_NUMBER]
+    findings: ["teens"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F107
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE erlebte bei der Bewertung eine Achterbahnfahrt."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F108
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Sondereffekte könnten den Vorteil annullieren."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F109
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Einordnung ist einfach: ADBE wirkt solide."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F110
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Vereinfacht gesagt handelt ADBE mit Abschlag."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F111
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Ein einmaliger Sondereffekt verzerrt das Ergebnis."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F112
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Das Bild ist über die Peers hinweg einheitlich."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F113
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Es bestehen Zweifel an der Vergleichbarkeit."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F114
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Der Cloud-Zweig wächst schneller als das Stammgeschäft."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F115
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Zweifellos ist ADBE profitabel."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F116
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Der Prozentsatz wiederkehrender Erlöse ist hoch."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F117
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Prozentual gesehen liegt ADBE vorn."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F118
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Prozentangaben stammen aus der Tabelle."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F119
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Über ein Jahrzehnt hat ADBE sein Modell umgebaut."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F120
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Seit der Jahrhundertwende dominiert ADBE den Markt."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F121
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Teenager zählen zur Zielgruppe der App."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F122
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Stellung von ADBE im Markt ist stark."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F123
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Stellungnahme des Managements bleibt vage."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F124
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Stellenanzeigen deuten auf Expansion hin."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F125
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Bewertungsspanne im Bereich Software ist breit."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F126
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE ist ein wachstumsstarker Mid-Cap-Vergleichswert."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F127
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die niedrige Marge des Vergleichswerts fällt auf."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F128
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Der Bereich Digital Media trägt das Wachstum."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F129
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die wichtigsten Zahlen sprechen für ADBE."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F130
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Kennzahlen sind nur eingeschränkt vergleichbar."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F131
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Der Abstand zum Median zeigt eine Spannung in der These."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F132
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Kunden bleiben oft lange bei ADBE."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F133
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE profitiert von Einzellizenzen und Abonnements."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F134
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Das Geschäft mit Singlebörsen ist zyklisch."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F135
+    lang: de
+    profile: slot_text
+    session: base
+    text: "## Einordnung"
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F136
+    lang: de
+    profile: slot_text
+    session: base
+    text: "- **Stärke:** hohe Marge\n- *Risiko:* Wettbewerb"
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F137
+    lang: de
+    profile: slot_text
+    session: base
+    text: "1. Wachstum bleibt robust.\n2. Die Marge ist hoch."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F138
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE hat ein **einzigartiges** Ökosystem."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F139
+    lang: de
+    profile: slot_text
+    session: base
+    text: "KGV von ADBE: [[co:ADBE:pe]]."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F140
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Der Wettbewerb ist kein Nullsummenspiel."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F141
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "The valuation has been a rollercoaster."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F142
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "One-off charges could nullify the advantage."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F143
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE focuses on a single product family."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F144
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "The company sells apps for teens."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F145
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Teenagers are a core audience."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F146
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Its dating unit serves singles."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F147
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE is a digital media leader."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F148
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "The figures in the table favour ADBE."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F149
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Key figures point to solid profitability."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F150
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "The product range is broad."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F151
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE is a mid-cap, high-growth name."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F152
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "The low-margin peer lags behind."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F153
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "High switching costs protect ADBE."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F154
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "The mid-market segment is expanding."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F155
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Tension between growth and margin remains."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F156
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Tenant software is often sticky."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F157
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "The vermillion logo is a brand asset."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F158
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "A percentage comparison favours ADBE."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F159
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "The decade-long shift to subscriptions paid off."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F160
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Over a century of filings would not change that."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F161
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "## Key figures"
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F162
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "- **Strength:** high margin\n- *Risk:* competition"
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F163
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "1. Growth remains robust.\n2. The margin is high."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F164
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "P/E of ADBE: [[co:ADBE:pe]]."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F165
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "A single sign-on keeps customers in the ecosystem."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F166
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "The digit-by-digit reconciliation is unnecessary."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F167
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE zeigt zweistelliges Wachstum."
+    expect: [NAKED_NUMBER]
+    findings: ["zweistelliges"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F168
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE wächst im _einstelligen_ Bereich."
+    expect: [NAKED_NUMBER]
+    findings: ["einstelligen"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F169
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE shows **high**-teens growth."
+    expect: [NAKED_NUMBER]
+    findings: ["teens"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F170
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Nullwachstum prägt den Vergleichswert."
+    expect: [NAKED_NUMBER]
+    findings: ["Nullwachstum"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F171
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE delivers highteens growth."
+    expect: [NAKED_NUMBER]
+    findings: ["highteens"]
+    category: magnitude_word
+    reason: "Größenordnung in Worten ist auch gebeugt, zusammengesetzt, getrennt oder hervorgehoben eine Zahl (E-11, Klassen 11/12)."
+
+  - id: ST-F172
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Bewertung liegt im Teenbereich."
+    expect: [NAKED_NUMBER]
+    findings: ["Teenbereich"]
+    category: magnitude_word
+    reason: "Größenordnung oder Vergleich in Worten ist eine Zahl (E-11, Runde 2)."
+
+  - id: ST-F173
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Das Wachstum liegt im Teen-Bereich."
+    expect: [NAKED_NUMBER]
+    findings: ["Teen-Bereich"]
+    category: magnitude_word
+    reason: "Größenordnung oder Vergleich in Worten ist eine Zahl (E-11, Runde 2)."
+
+  - id: ST-F174
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE posts teen revenue growth."
+    expect: [NAKED_NUMBER]
+    findings: ["teen"]
+    category: magnitude_word
+    reason: "Größenordnung oder Vergleich in Worten ist eine Zahl (E-11, Runde 2)."
+
+  - id: ST-F175
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE posts solid teen top-line growth."
+    expect: [NAKED_NUMBER]
+    findings: ["teen"]
+    category: magnitude_word
+    reason: "Größenordnung oder Vergleich in Worten ist eine Zahl (E-11, Runde 2)."
+
+  - id: ST-F176
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE posts teen-like growth."
+    expect: [NAKED_NUMBER]
+    findings: ["teen"]
+    category: magnitude_word
+    reason: "Größenordnung oder Vergleich in Worten ist eine Zahl (E-11, Runde 2)."
+
+  - id: ST-F177
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE delivers teen gains."
+    expect: [NAKED_NUMBER]
+    findings: ["teen"]
+    category: magnitude_word
+    reason: "Größenordnung oder Vergleich in Worten ist eine Zahl (E-11, Runde 2)."
+
+  - id: ST-F178
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE delivers teen-digit gains."
+    expect: [NAKED_NUMBER]
+    findings: ["teen"]
+    category: magnitude_word
+    reason: "Größenordnung oder Vergleich in Worten ist eine Zahl (E-11, Runde 2)."
+
+  - id: ST-F179
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Growth is in the teen digits."
+    expect: [NAKED_NUMBER]
+    findings: ["teen"]
+    category: magnitude_word
+    reason: "Größenordnung oder Vergleich in Worten ist eine Zahl (E-11, Runde 2)."
+
+  - id: ST-F180
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Growth is in the teen area."
+    expect: [NAKED_NUMBER]
+    findings: ["teen"]
+    category: magnitude_word
+    reason: "Größenordnung oder Vergleich in Worten ist eine Zahl (E-11, Runde 2)."
+
+  - id: ST-F181
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Growth runs at a teen clip."
+    expect: [NAKED_NUMBER]
+    findings: ["teen"]
+    category: magnitude_word
+    reason: "Größenordnung oder Vergleich in Worten ist eine Zahl (E-11, Runde 2)."
+
+  - id: ST-F182
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "The multiple is in teen territory."
+    expect: [NAKED_NUMBER]
+    findings: ["teen"]
+    category: magnitude_word
+    reason: "Größenordnung oder Vergleich in Worten ist eine Zahl (E-11, Runde 2)."
+
+  - id: ST-F183
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Growth is in the low percentages."
+    expect: [NAKED_NUMBER]
+    findings: ["low percentages"]
+    category: magnitude_word
+    reason: "Größenordnung oder Vergleich in Worten ist eine Zahl (E-11, Runde 2)."
+
+  - id: ST-F184
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Growth is low-percentage."
+    expect: [NAKED_NUMBER]
+    findings: ["low-percentage"]
+    category: magnitude_word
+    reason: "Größenordnung oder Vergleich in Worten ist eine Zahl (E-11, Runde 2)."
+
+  - id: ST-F185
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Growth is in the lower percentage area."
+    expect: [NAKED_NUMBER]
+    findings: ["percentage area"]
+    category: magnitude_word
+    reason: "Größenordnung oder Vergleich in Worten ist eine Zahl (E-11, Runde 2)."
+
+  - id: ST-F186
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Das Wachstum liegt im unteren Prozentspektrum."
+    expect: [NAKED_NUMBER]
+    findings: ["Prozentspektrum"]
+    category: magnitude_word
+    reason: "Größenordnung oder Vergleich in Worten ist eine Zahl (E-11, Runde 2)."
+
+  - id: ST-F187
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Das Wachstum liegt im hohen Prozentsegment."
+    expect: [NAKED_NUMBER]
+    findings: ["Prozentsegment"]
+    category: magnitude_word
+    reason: "Größenordnung oder Vergleich in Worten ist eine Zahl (E-11, Runde 2)."
+
+  - id: ST-F188
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Differenz liegt im Prozentkorridor."
+    expect: [NAKED_NUMBER]
+    findings: ["Prozentkorridor"]
+    category: magnitude_word
+    reason: "Größenordnung oder Vergleich in Worten ist eine Zahl (E-11, Runde 2)."
+
+  - id: ST-F189
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Differenz liegt im Prozent-Korridor."
+    expect: [NAKED_NUMBER]
+    findings: ["Prozent-Korridor"]
+    category: magnitude_word
+    reason: "Größenordnung oder Vergleich in Worten ist eine Zahl (E-11, Runde 2)."
+
+  - id: ST-F190
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE bewegt sich im Basispunktebereich."
+    expect: [NAKED_NUMBER]
+    findings: ["Basispunktebereich"]
+    category: magnitude_word
+    reason: "Größenordnung oder Vergleich in Worten ist eine Zahl (E-11, Runde 2)."
+
+  - id: ST-F191
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "The gap is in the low basis points."
+    expect: [NAKED_NUMBER]
+    findings: ["low basis points"]
+    category: magnitude_word
+    reason: "Größenordnung oder Vergleich in Worten ist eine Zahl (E-11, Runde 2)."
+
+  - id: ST-F192
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "The gap is in the basis-point range."
+    expect: [NAKED_NUMBER]
+    findings: ["basis-point range"]
+    category: magnitude_word
+    reason: "Größenordnung oder Vergleich in Worten ist eine Zahl (E-11, Runde 2)."
+
+  - id: ST-F193
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Der Effekt liegt im Mrd.-Bereich."
+    expect: [NAKED_NUMBER]
+    findings: ["Mrd.-Bereich"]
+    category: magnitude_word
+    reason: "Größenordnung oder Vergleich in Worten ist eine Zahl (E-11, Runde 2)."
+
+  - id: ST-F194
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Der Effekt ist im Mio.-Bereich spürbar."
+    expect: [NAKED_NUMBER]
+    findings: ["Mio.-Bereich"]
+    category: magnitude_word
+    reason: "Größenordnung oder Vergleich in Worten ist eine Zahl (E-11, Runde 2)."
+
+  - id: ST-F195
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE liegt bei Frühdreißiger-Margen."
+    expect: [NAKED_NUMBER]
+    findings: ["Frühdreißiger"]
+    category: magnitude_word
+    reason: "Größenordnung oder Vergleich in Worten ist eine Zahl (E-11, Runde 2)."
+
+  - id: ST-F196
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE grows at an HSD rate."
+    expect: [NAKED_NUMBER]
+    findings: ["HSD"]
+    category: magnitude_word
+    reason: "Größenordnung oder Vergleich in Worten ist eine Zahl (E-11, Runde 2)."
+
+  - id: ST-F197
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "A single figure from the table tells the story."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F198
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "The single figure that matters is margin."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F199
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE reports a single figure for the segment."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F200
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "The low single-supplier dependence is a risk."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F201
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "High single-stock concentration is a risk."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F202
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "The upper single-family market is irrelevant."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F203
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Early singles-day promotions lifted traffic."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F204
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE ended with mid-teens revenue growth."
+    expect: [NAKED_NUMBER]
+    findings: ["teens"]
+    category: magnitude_word
+    reason: "Größenordnung oder Vergleich in Worten ist eine Zahl (E-11, Runde 2)."
+
+  - id: ST-F205
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "The product is popular among teens and their parents."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F206
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Das Wachstum liegt im unteren Prozentpunkteband."
+    expect: [NAKED_NUMBER]
+    findings: ["Prozentpunkteband"]
+    category: magnitude_word
+    reason: "Größenordnung oder Vergleich in Worten ist eine Zahl (E-11, Runde 2)."
+
+  - id: ST-F207
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "A high percentage of recurring revenue supports ADBE."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F208
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Marge liegt um mehrere Größenordnungen höher."
+    expect: [NAKED_NUMBER]
+    findings: ["Größenordnungen"]
+    category: magnitude_word
+    reason: "Größenordnung oder Vergleich in Worten ist eine Zahl (E-11, Runde 2)."
+
+  - id: ST-F209
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Investitionen bewegen sich in der Größenordnung der Vorjahre."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F210
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE runs a mid-thirtyish margin."
+    expect: [NAKED_NUMBER]
+    findings: ["thirtyish"]
+    category: magnitude_word
+    reason: "Größenordnung oder Vergleich in Worten ist eine Zahl (E-11, Runde 2)."
+
+  - id: ST-F211
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE hat den Umsatz verfünffacht."
+    expect: [NAKED_NUMBER]
+    findings: ["verfünffacht"]
+    category: magnitude_word
+    reason: "Größenordnung oder Vergleich in Worten ist eine Zahl (E-11, Runde 2)."
+
+  - id: ST-F212
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE hat die Abläufe vereinfacht und die Reichweite vervielfacht."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F213
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE trades a quarter below its peers."
+    expect: [NAKED_NUMBER]
+    findings: ["quarter below"]
+    category: magnitude_word
+    reason: "Größenordnung oder Vergleich in Worten ist eine Zahl (E-11, Runde 2)."
+
+  - id: ST-F214
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE reported an update in a quarter with little news."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F215
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE grew mid single."
+    expect: [NAKED_NUMBER]
+    findings: ["mid single"]
+    category: magnitude_word
+    reason: "Größenordnung oder Vergleich in Worten ist eine Zahl (E-11, Runde 2)."
+
+  - id: ST-F216
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "The high single-customer exposure is a risk."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."

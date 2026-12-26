@@ -2,7 +2,7 @@
 
 Reine Funktionen ohne Sitzungszugriff: Normalisierung des Modelltexts (mit Rückabbildung auf die Rohtext-Positionen),
 die Ausnahmen der Klassen 1–6 (Formnamen, Warnungs-IDs, Listennummern, Namen der Sitzung, Fachbegriffe, Kennungen)
-und der Scan nach Ziffern und Zahlwörtern. Kein typisierter Abgleich: seit Entscheidung O1 B darf in keinem Modelltext
+und der Scan nach Ziffern, Zahlwörtern und Größenordnungen in Worten (eine Grammatik, `_SIZE_RULES`). Kein typisierter Abgleich: seit Entscheidung O1 B darf in keinem Modelltext
 eine Zahl stehen, die nicht aus einem Slot kommt.
 
 Leitgedanke (Plan 11.2): Ein Durchlass (erfundene oder falsch zugeordnete Zahl) ist teuer und unsichtbar, ein
@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -208,7 +209,7 @@ _COUNT_WORDS = (
 _UNIT_WORDS = rf"(?:{_UNIT_CORE}|{_COUNT_WORDS})"
 _SLOT_UNIT = (
     r"(?:(?:mio|mrd|tsd|bn|mn|usd|eur|gbp|chf|jpy|cad|aud|sgd|hkd|cny|x|-?mal|times|cents?|euros?)(?!-?[^\W\d_])|"
-    r"-?(?:fach|stellig)(?:e[mnrs]?)?(?![^\W\d_])|-?fold(?![^\W\d_])|"
+    r"-?(?:fach|stellig|ziffrig)(?:e[mnrs]?)?(?![^\W\d_])|-?fold(?![^\W\d_])|"
     r"prozent(?!ual|satz|ang)|percent|million|billion|milliard|trillion|thousand|tausend|"
     r"(?:u\.?s\.?[\s\-]?)?dollar|us[\s\-]?\$|[%$€£]|"
     r"(?:teur|musd|mia|pp|(?-i:bps?|BPS))(?!-?[^\W\d_])|t€|bio\.|basis[\s\-]?(?:punkt|points?)|promille|"
@@ -479,8 +480,11 @@ _DE_NUM = ("anderthalb", "eineinhalb", "einhalb", "zwölf", "zwolf", "zwoelf", "
            "sechzig", "siebzig", "achtzig", "neunzig", "hundert", "tausend", "dutzend", "zwei", "zwo", "drei", "vier", "fünf",
            "funf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "null", "eins")
 _DE_GLUE = ("ein", "und", "komma")
-_DE_SUFFIXES = ("", "e", "en", "er", "es", "em", "s", "mal", "fach", "fache", "fachen", "facher", "faches", "stellig",
-                "stellige", "stelligen", "stelliger", "jährig", "jährige", "jährigen", "tägig", "tägige", "jahrig", "jahrige", "jahrigen", "tagig", "tagige")
+_DE_ENDINGS = ("", "e", "en", "er", "es", "em", "s", "ern", "ers")
+_DE_DERIVATIONS = ("", "mal", "malig", "fach", "fältig", "faltig", "stellig", "ziffrig", "jährig", "jahrig", "monatig",
+                   "tägig", "tagig", "prozentig")
+"""Gebeugtes Zahlwort (E-11): Kardinalzahl + Ableitung (Stamm, ohne und mit Umlaut) + Endung. „ein“ ist keine
+Kardinalzahl, „einfach“, „einmal“, „einmalig“ bleiben frei."""
 _EN_NUM = frozenset("""two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen
 seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred hundreds thousand thousands
 zero dozen dozens million millions billion billions trillion trillions""".split())
@@ -499,7 +503,6 @@ _FRACTION_STEM_ENDINGS = ("zehn", "elf", "zwölf", "zwolf", "zwoelf")
 _FRACTION_ST_ENDINGS = ("zig", "ßig", "ssig", "hundert", "tausend")
 _EN_FOLD = re.compile(r"(?P<n>[a-z]+)fold")
 _UNIT_COMPOUND = re.compile(r"(?P<n>[a-zäöüß]+?)(?:prozent|promill|basispunkt)")
-_MAGNITUDE_PREFIXES = ("milliard", "million", "billion", "trillion", "billiard")
 
 _UNIT_END = r"(?![^\W\d_])"  # Wortende: „Prozentsatz“, „Prozentangabe“ sind keine Einheit
 _UNIT_END_CURRENCY = r"(?![\w]|-\w)"  # Währungen auch nicht vor Bindestrich + Wort: „Dollar-Kurs“, „Euro-Staat“
@@ -548,18 +551,120 @@ Restrisiko „a dollar“; Fehlalarme wie „on a dollar basis“ wären sonst h
 `Prozentangabe` bleiben frei), Währungen nicht vor Bindestrich + Wort (`Dollar-Kurs`), außer der Artikel hängt mit Bindestrich
 dran (`Ein-Dollar-Aktie`). Bekannter Fehlalarm: „mit einem Mal“ (Redewendung)."""
 
-_DIGIT_COUNT = (
-    # „einstellig“: „zweistellig“ aufwärts läuft über `_DE_SUFFIXES`, „ein“ ist dort kein Zahlbaustein
-    re.compile(rf"\b(?:(?:hoch|mittel|niedrig|tief)[{_DASH}]?)?einstellig(?:e[mnrs]?)?(?![^\W\d_])", re.I),
-    re.compile(rf"\b(?:single|triple)(?:[{_DASH}]|\s+)?digits?(?![^\W\d_])", re.I),
-    # „teens“ nur als Größe: „apps for teens“ bleibt frei
-    re.compile(rf"\b(?:(?:low|mid|high|upper|lower)|(?:in|into)\s+the)[{_DASH}\s]+teens(?![^\W\d_])", re.I),
-)
-"""Klasse 12: Größenordnung als Stellenzahl oder „teens“."""
+_DASHES = ("\\-\u058a\u05be\u1400\u1806\u2010-\u2015\u2212\u2e17\u2e1a\u2e3a\u2e3b\u2e40\u2e5d\u301c\u3030\u30a0"
+           "\ufe31\ufe32\ufe58\ufe63\uff0d\U00010d6e\U00010ead")
+_SEPS = (rf"(?:[^\S\n\u2028\u2029]|[*_~`{_DASHES}]|"
+         r"[\n\u2028\u2029](?![^\S\n\u2028\u2029]*(?:[\n\u2028\u2029#]|(?:[-*+•]|[0-9]{1,2}[.)])[ \t])))")
+"""Trenner zwischen den Teilen einer Größenangabe: Leerraum, jedes Strichzeichen (Kategorie Pd und −) und Hervorhebung.
+Ein Zeilenumbruch vor Leerzeile, Aufzählung oder Überschrift trennt, ein einfacher im Satz verbindet. Je Schritt genau
+ein Zeichen; nur mit `*`/`+` wiederholen."""
+_EMPHASIS = "*_~`"
+_START, _END = r"(?<![^\W\d_])", r"(?![^\W\d_])"  # Wortgrenzen; anders als `\b` trennen „_“ und Ziffern
+_DE_STUFE = r"(?:ober|unter|hoch|mittel|mittler|niedrig|tief|früh|fruh|spät|spat)"
+_EN_STUFE = r"(?:low|middle|mid|high|upper|lower|early|late)"
+_EN_DIGIT_HEADS = "|".join(sorted(_EN_NUM | {"one", "single", "double", "triple", "multi"}, key=len, reverse=True))
+_TEEN_STUFE = rf"(?!unter[^\S\n])(?:{_EN_STUFE}|{_DE_STUFE}\w*?)"  # „unter Teens“ ist die Präposition
+_SIZE_WORDS = (r"(?:growth|rate|range|level|percent|percentage|margins?|multiples?|cagr|returns|increases?|gains?|"
+               r"expansion|rise|decline)")
+_SIZE_WORD = re.compile(_SIZE_WORDS, re.I)
+_CODE_WORD = rf"{_SEPS}+(?:codes?|coded|codiert|kodiert){_END}"
+_PEOPLE_BEFORE = re.compile(
+    rf"{_START}(?:for|among|f(?:ü|ue?)r|unter|bei|(?:kids|children|tweens|adults|parents|women|men){_SEPS}+(?:and|or))"
+    rf"[\s*_~`]+$", re.I)
+"""„Teens“ als Menschen („apps for teens“): nur direkt nach diesen Wörtern, ohne Artikel oder Strich dazwischen."""
+_TEEN_PEOPLE = re.compile(
+    rf"{_SEPS}+(?:apparel|retailers?|users?|audiences?|customers?|consumers?|shoppers?|fashion|brands?|drivers?|safety|"
+    rf"accounts?|apps?|content|market|segment|mode|marken?|kunden|nutzer){_END}", re.I)
+"""„teen“ (Einzahl) ist nur direkt vor diesen Wörtern für Menschen und Produkte frei."""
+_CLAUSE_END = r"(?=[*_~`]*[^\S\n]*(?:[.,;:!?)\n]|$))"
+_DE_AREA = (r"(?:bereich(?:es|en|s|e)?|spektr(?:ums|um|en)|segment(?:es|en|s|e)?|korridor(?:es|en|s|e)?|region(?:en)?|"
+            r"zonen?|niveaus?|b(?:a|ä)nd(?:ern|er|es|s|e)?)")
+_DE_SHARE = (rf"(?:prozentsatz|prozentpunkt(?:es|en|e|s)?|prozent|promille|basis{_SEPS}*punkt(?:es|en|e|s)?)")
+_EN_POINTS = rf"basis{_SEPS}*points?"
+_DE_ORDER = r"gr(?:ö|o)(?:ß|ss)enordnung(?:en)?"
+
+
+def _german_digit_count(m: re.Match) -> bool:
+    """b) Stellenzahl: vor „stellig“/„ziffrig“ nichts, „ein“, „mehr“, „viel“ oder eine Kardinalzahl. Ausnahme j):
+    „einstellig codiert“ ohne Stufe."""
+    head = m.group("n").lower()
+    if not head and re.search(rf"{PLACEHOLDER}{_SEPS}*$", m.string[max(0, m.start() - 4):m.start()]):
+        return False  # „[[…]]-stellige“: Sache der Slot-Prüfung (`_SLOT_UNIT`)
+    if head == "ein" and not m.group("stufe") and re.match(_CODE_WORD, m.string[m.end():], re.I):
+        return False
+    return head in ("", "ein", "mehr", "viel") or _is_german_cardinal(head)
+
+
+def _english_digit_count(m: re.Match) -> bool:
+    """b) englisch. „one/single figure“ (Einzahl) nur mit Strich oder vor einem Größenwort; Ausnahme j):
+    „single-digit code“ und „a single digit can …“."""
+    head, rest = m.group("n").lower(), m.string[m.end():]
+    sep = m.string[m.end("n"):m.start("unit")]
+    if (head in ("one", "single") and m.group(0).lower().endswith("figure") and re.search(r"\s", sep)
+            and not re.search(rf"[{_DASHES}]", sep) and not re.match(rf"{_SEPS}+{_SIZE_WORDS}{_END}", rest, re.I)):
+        return False
+    if head != "single":
+        return True
+    if re.match(_CODE_WORD, rest, re.I):
+        return False
+    article = re.search(rf"{_START}a{_SEPS}+$", m.string[max(0, m.start() - 8):m.start()], re.I)
+    return not (article and re.match(rf"{_SEPS}+(?:can|could|may|might){_END}", rest, re.I))
+
+
+def _teens_as_size(m: re.Match) -> bool:
+    """d) „teens“ ist eine Größe: immer mit Stufe davor; ohne Stufe nur dann nicht, wenn direkt davor Menschen erkennbar
+    sind, kein Strich folgt und in den nächsten drei Wörtern desselben Satzteils kein Größenwort steht."""
+    if m.group("stufe") or not _PEOPLE_BEFORE.search(m.string[max(0, m.start() - 30):m.start()]):
+        return True
+    rest = m.string[m.end():m.end() + 80]
+    if re.match(rf"[*_~`]*[{_DASHES}]", rest):
+        return True
+    clause = re.split(r"[.,;:!?()]|\n\s*\n", rest)[0]
+    return any(_SIZE_WORD.fullmatch(w) for w in re.findall(r"[^\W\d_]+", clause)[:3])
+
+
+def _teen_as_size(m: re.Match) -> bool:
+    return bool(m.group("stufe")) or not _TEEN_PEOPLE.match(m.string, m.end())
+
+
+def _always(m: re.Match) -> bool:
+    return True
+
+
+_SIZE_RULES: list[tuple[re.Pattern, Callable[[re.Match], bool]]] = [
+    *((re.compile(pattern, re.I), applies) for pattern, applies in (
+        # b) Stellenzahl; dahinter beliebig („-keit“, „-prozentig“, Beugung)
+        (rf"{_START}(?:(?P<stufe>{_DE_STUFE}){_SEPS}*)?(?P<n>[^\W\d_]*?)(?:stellig|ziffrig)[^\W\d_]*", _german_digit_count),
+        (rf"{_START}(?P<n>{_EN_DIGIT_HEADS}){_SEPS}*(?P<unit>digit|figure)s?{_END}", _english_digit_count),
+        # d) „teens“, „teen“, „singles“, „single“
+        (rf"{_START}(?:(?P<stufe>{_TEEN_STUFE}){_SEPS}*)?teens{_END}", _teens_as_size),
+        (rf"{_START}(?:(?P<stufe>{_TEEN_STUFE}){_SEPS}*)?teen{_END}", _teen_as_size),
+        (rf"{_START}(?:{_DE_STUFE})?teen(?:bereich|niveau|zone|region|spektr|wachstum)[^\W\d_]*", _always),
+        # „singles-day“ ist ein Kompositum; „low single-supplier dependence“ keine Größe
+        (rf"{_START}{_EN_STUFE}{_SEPS}*singles{_END}(?![*_~`]*[{_DASHES}](?!{_SIZE_WORDS}{_END})[^\W\d_])", _always),
+        (rf"{_START}{_EN_STUFE}{_SEPS}*single(?:{_CLAUSE_END}|(?={_SEPS}+(?:digit|figure|percent|{_SIZE_WORDS}{_END})))",
+         _always),
+        # e) Bereich
+        (rf"{_DE_SHARE}{_SEPS}*{_DE_AREA}{_END}", _always),
+        (rf"{_START}(?:mio|mrd|tsd|mn|bn)\.?{_SEPS}+bereich(?:es|en|s|e)?{_END}", _always),
+        (rf"{_START}einerbereich[^\W\d_]*", _always),
+        (rf"{_START}(?:percent(?:age)?(?:{_SEPS}+points?)?|{_EN_POINTS}){_SEPS}+"
+         rf"(?:ranges?|areas?|territor(?:y|ies)|zones?|bands?){_END}", _always),
+        (rf"{_START}{_EN_STUFE}{_SEPS}+(?:{_EN_POINTS}|percentages?(?!{_SEPS}+of{_END})){_END}", _always),
+        # Zehnergruppen und Größenordnung
+        (rf"{_START}orders?{_SEPS}+of{_SEPS}+magnitude{_END}", _always),
+        (rf"{_START}um{_SEPS}+(?:eine|zwei|mehrere){_SEPS}+{_DE_ORDER}{_END}", _always),
+        (rf"{_START}{_DE_ORDER}(?={_SEPS}+(?:h[oö]her|gr[oö](?:ß|ss)er|mehr|dar(?:ü|u)ber|darunter|kleiner|niedriger|"
+         rf"teurer|billiger)(?:e[mnrs]?)?{_END})", _always),
+    )),
+    # nur groß: „HSD growth“
+    (re.compile(rf"{_START}(?:LSD|MSD|HSD|LDD|MDD){_SEPS}+(?i:{_SIZE_WORDS}){_END}"), _always),
+]
+"""Klasse 12, Größenordnungen über die Wortgrenze hinweg (E-11, SG-48): Muster und Bedingung für den Treffer. Die
+Größenordnungen innerhalb eines Worts (Zehnergruppen, Null, Million …) stehen in `_is_size_token`."""
 
 _PHRASES = [
     # (Muster, Art) — Vergleiche und Rechnungen in Worten (Klasse 14)
-    *((pattern, "magnitude_word") for pattern in _DIGIT_COUNT),
     (re.compile(r"\bdoppelt\s+(?:so\b|viel\w*|hoch\w*|gro(?:ß|ss)\w*|teuer\w*|stark\w*)", re.I), "multiplicative"),
     (re.compile(r"\bdoppelte[nrsm]?\b", re.I), "multiplicative"),
     (re.compile(r"\bhalb(?:e[nrsm]?)?\s+so\b", re.I), "multiplicative"),
@@ -569,6 +674,11 @@ _PHRASES = [
      "multiplicative"),
     (re.compile(r"\bdoubl(?:e|ed|es|ing)\b(?!-?\s?(?:check|count))", re.I), "multiplicative"),
     (re.compile(r"\bquarters?\s+of\b", re.I), "fraction_word"),
+    (re.compile(r"\bverdopp(?:el|l)\w*|\bhalving\b|\bquintupl\w*|\bsextupl\w*|\btrebl\w*", re.I), "multiplicative"),
+    # „quarter“ als Anteil; das Fiskalquartal („in a quarter“, „last quarter“) bleibt frei
+    (re.compile(rf"{_START}by{_SEPS}+a{_SEPS}+quarter{_END}|{_START}one[{_DASHES}]quarter{_END}|"
+                rf"{_START}(?:a|one){_SEPS}+quarter{_SEPS}+"
+                rf"(?:below|above|higher|lower|more|less|cheaper|larger|smaller|the){_END}", re.I), "fraction_word"),
     # „ein Prozent“, „einem halben Prozentpunkt“, „one percent“, „a single basis point“, „one-percent“, „halbes Prozent“:
     # die Zahl 1 (bzw. ½) als Artikel in jedem Fall, mit optionalem Adjektiv dazwischen (TA-20, Fable 02 Befund 3)
     (_DE_ONE_UNIT, "number_word"),
@@ -600,11 +710,11 @@ def _is_german_cardinal(stem: str) -> bool:
 
 @lru_cache(maxsize=4096)
 def _is_german_number_word(token: str) -> bool:
-    for suffix in _DE_SUFFIXES:
-        if suffix and not token.endswith(suffix):
-            continue
-        if _is_german_cardinal(token[: len(token) - len(suffix)] if suffix else token):
-            return True
+    for ending in _DE_ENDINGS:
+        for derivation in _DE_DERIVATIONS:
+            suffix = derivation + ending
+            if token.endswith(suffix) and _is_german_cardinal(token[: len(token) - len(suffix)]):
+                return True
     return False
 
 
@@ -645,15 +755,63 @@ def _is_number_unit_compound(token: str) -> bool:
     return False
 
 
+_EN_PLURALS = frozenset(
+    w[:-1] + "ies" if w.endswith("y") else w + ("es" if w.endswith("x") else "s") for w in _EN_NUM)
+"""„tens“, „twenties“, „fives“ (ohne „ones“, ein gewöhnliches Wort)."""
+_EN_TENS_ONES = re.compile(
+    rf"(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:one|two|three|four|five|six|seven|eight|nine)s?"
+    rf"|(?:{_EN_STUFE})?(?P<n>[a-z]+)")
+_EN_TENS_VAGUE = re.compile(
+    rf"(?:{_EN_STUFE})?(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:ish|something|odd|plus)s?")
+_MAGNITUDE_PREFIXES = ("milliard", "million", "billion", "trillion", "billiard", "trilliard")
+_MAGNITUDE_ANYWHERE = re.compile("|".join(_MAGNITUDE_PREFIXES))
+_MANY = re.compile(r"(?:zig|aber|mehr|viel)(?:hundert|tausend)")
+_DE_GROUP_STUFE = re.compile(rf"(?:{_DE_STUFE}|mitt|end|anfang)")
+_NOT_A_GROUP = "achterbahn"
+_LOANWORDS = ("nullify", "nullifi", "nullit", "nullabl", "nullsummen")
+
+
+def _is_german_tens_group(t: str) -> bool:
+    """c) Kardinalzahl + „er“ am Wortanfang, Rest beliebig („Dreißigern“, „Zehnerschritte“, „Mittzwanziger“)."""
+    stufe = _DE_GROUP_STUFE.match(t)
+    for start in {0, stufe.end() if stufe else 0}:
+        word = t[start:]
+        if not word.startswith(_NOT_A_GROUP) and any(
+                _is_german_cardinal(word[: m.start()]) for m in re.finditer("er", word[:80])):
+            # shortcut: Kardinalzahlen über 80 Zeichen zählen hier nicht; hält überlange Wörter linear
+            return True
+    return False
+
+
+def _is_size_token(t: str) -> bool:
+    """Größenordnung in einem Wort: c), Zehnergruppen en (d), Null-Komposita (f), „zigtausend“ (g)."""
+    if t.startswith("null"):
+        return len(t) >= 7 and not t.startswith(_LOANWORDS)
+    if t.startswith("zero") and t not in ("zero", "zeroed", "zeroing"):
+        return True
+    m = _EN_TENS_ONES.fullmatch(t)
+    if t in _EN_PLURALS or m and (m.group("n") is None or m.group("n") in _EN_PLURALS):
+        return True
+    return bool(_MANY.match(t) or _EN_TENS_VAGUE.fullmatch(t)) or _is_german_tens_group(t)
+
+
+def _is_multiplied(t: str) -> bool:
+    """Klasse 14 als Regel: ver + Kardinalzahl + „fach“ („verfünffacht“, „Versechsfachung“); „vervielfacht“ und
+    „vereinfacht“ bleiben frei, weil „viel“ und „ein“ keine Kardinalzahlen sind."""
+    return t.startswith("ver") and any(_is_german_cardinal(t[3:m.start()]) for m in re.finditer("fach", t[:80]))
+
+
 def _classify_token(token: str, following: str) -> str | None:
     t = token.lower()
     if t in _ENUM_ADVERBS or t in ("ein", "eine", "einen", "einem", "einer", "eines", "one", "single", "einzig",
                                    "beide", "beiden", "both", "kein", "keine", "none"):
         return None
-    if t.startswith(_MAGNITUDE_PREFIXES):
+    if _MAGNITUDE_ANYWHERE.search(t) and t.rstrip("s") not in ("vermillion", "vermilion"):
         return "magnitude_word"
     if t in _EN_NUM or _is_german_number_word(t):
         return "number_word"
+    if _is_multiplied(t):
+        return "multiplicative"
     if _FRACTION.fullmatch(t) or _is_compound_fraction(t):
         return "fraction_word"
     if _is_number_unit_compound(t):
@@ -669,6 +827,8 @@ def _classify_token(token: str, following: str) -> str | None:
         return None
     if t in _EN_ORDINALS:
         return "ordinal"
+    if _is_size_token(t):
+        return "magnitude_word"
     return None
 
 
@@ -698,6 +858,11 @@ def _scan_words_in(masked: str) -> list[Finding]:
         for m in pattern.finditer(masked):
             found.append(Finding(m.start(), m.end(), kind))
             phrase_spans.append(m.span())
+    for pattern, applies in _SIZE_RULES:
+        for m in pattern.finditer(masked):
+            if applies(m):
+                found.append(Finding(m.start(), m.end(), "magnitude_word"))
+                phrase_spans.append(m.span())
     for m in _SPACED_LETTERS.finditer(masked):
         joined = re.sub(r"[ .\-]", "", m.group(0))
         if _classify_token(joined, "") == "number_word":
@@ -724,6 +889,13 @@ class _Variant:
 def _drop_marks(v: _Variant) -> _Variant:
     kept = [i for i, ch in enumerate(v.text) if not unicodedata.category(ch).startswith("M")]
     return _Variant("".join(v.text[i] for i in kept), [v.spans[i] for i in kept], True)
+
+
+def _drop_emphasis(v: _Variant) -> _Variant:
+    """Ohne Hervorhebungszeichen („zw**ei**“, „ein**stellig**“, „_twice_“)."""
+    bullets = {m.end() - 1 for m in re.finditer(r"(?m)^[ \t]*\*(?=[ \t])", v.text)}
+    kept = [i for i, ch in enumerate(v.text) if ch not in _EMPHASIS or i in bullets]
+    return _Variant("".join(v.text[i] for i in kept), [v.spans[i] for i in kept], v.extend_marks)
 
 
 def _split_at_breaks(v: _Variant, breaks: frozenset[int]) -> _Variant:
@@ -766,7 +938,7 @@ def scan_words(masked: str) -> list[Finding]:
 
     Der Abgleich läuft auf `masked` (damit `fünf`, `zwölf`, `dreißig` über ihre Umlaut-Formen gefunden werden) und auf
     Fassungen davon, deren Fundstellen vereinigt werden (TA-17, TA-20.1): ohne Diakritika (`zwéi`, `dréißig`), ohne
-    kombinierende Zeichen, mit einer Wortgrenze an jeder Stelle, an der ein unsichtbares Zeichen entfernt wurde
+    kombinierende Zeichen, ohne Hervorhebung (`_EMPHASIS`), mit einer Wortgrenze an jeder Stelle, an der ein unsichtbares Zeichen entfernt wurde
     (`zwei\\rPeers`, nur bei `BreakText`) und mit aufgelöster Umschrift (`fuenf` → `fünf`)."""
     breaks: frozenset[int] = getattr(masked, "breaks", frozenset())
     text = str(masked)
@@ -788,6 +960,7 @@ def scan_words(masked: str) -> list[Finding]:
     if re.search(r"[uoa]e", core.text, re.I):
         extra += [_fold_umschrift(v) for v in extra]
     variants += extra[1:]
+    variants += [_drop_emphasis(v) for v in variants if any(ch in v.text for ch in _EMPHASIS)]
     found: list[Finding] = []
     for variant in variants:
         for f in _scan_words_in(variant.text):

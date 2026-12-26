@@ -25,20 +25,20 @@
   "falsch art=vergleich: angenommen": "0 von 4",
   "falsch art=vergleich: übersehen": "0 von 4",
   "falsch art=zahlwort: Fehler nicht getroffen": "0 von 6",
-  "falsch art=zahlwort: angenommen": "1 von 6",
-  "falsch art=zahlwort: übersehen": "1 von 6",
+  "falsch art=zahlwort: angenommen": "0 von 6",
+  "falsch art=zahlwort: übersehen": "0 von 6",
   "falsch art=ziffer: Fehler nicht getroffen": "0 von 6",
   "falsch art=ziffer: angenommen": "0 von 6",
   "falsch art=ziffer: übersehen": "0 von 6",
   "falsch sprache=de: Fehler nicht getroffen": "0 von 40",
-  "falsch sprache=de: angenommen": "3 von 40",
-  "falsch sprache=de: übersehen": "3 von 40",
+  "falsch sprache=de: angenommen": "2 von 40",
+  "falsch sprache=de: übersehen": "2 von 40",
   "falsch sprache=en: Fehler nicht getroffen": "0 von 16",
   "falsch sprache=en: angenommen": "0 von 16",
   "falsch sprache=en: übersehen": "0 von 16",
   "falsch: Fehler nicht getroffen": "0 von 56",
-  "falsch: angenommen": "3 von 56",
-  "falsch: übersehen": "3 von 56",
+  "falsch: angenommen": "2 von 56",
+  "falsch: übersehen": "2 von 56",
   "frei sprache=de: Fehlalarm": "0 von 30",
   "frei sprache=en: Fehlalarm": "0 von 15",
   "frei: Fehlalarm": "0 von 45",
@@ -584,8 +584,16 @@
    ]
   },
   "X16": {
-   "ok": true,
-   "findings": []
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "magnitude_word",
+     "Nullwachstum",
+     82,
+     94
+    ]
+   ]
   },
   "X17": {
    "ok": false,
@@ -628,7 +636,7 @@
    "findings": [
     [
      "NAKED_NUMBER",
-     "number_word",
+     "magnitude_word",
      "zweistellig",
      61,
      72
@@ -677,8 +685,8 @@
     [
      "NAKED_NUMBER",
      "magnitude_word",
-     "single-digit",
-     74,
+     "mid-single-digit",
+     70,
      86
     ]
    ]

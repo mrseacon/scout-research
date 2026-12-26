@@ -165,7 +165,7 @@ _HARMLESS_STEMS = [
     "Zwiebel", "Zwist", "Zwischen", "Dreck", "dreist", "Dreistigkeit", "Hundertschaft", "Tausendsassa", "einst", "einstig",
     "Einzelfall", "einzeln", "Einheit", "Einkommen", "Einsatz", "Einstieg", "erst", "Erstens", "Gesundheit", "Kundenstamm",
     "Zweig", "Zweifel", "Zweck", "Zahlungsziel", "Hundertwasser", "Tausendfüßler", "Tenant", "Tenor", "Tensor", "thirsty",
-    "Attention", "Weight", "Sixt", "Zehnerpotenz", "Jahrzehnt", "Jahrzehnte", "Jahrzehnten",
+    "Attention", "Weight", "Sixt", "Jahrzehnt", "Jahrzehnte", "Jahrzehnten",
 ]
 
 
@@ -572,3 +572,170 @@ def test_the_two_word_window_skips_prepositions_and_articles(text: str) -> None:
     """Neue Fehlalarme des Zweiwortfensters (N-4) wären „eine Frage der Prozent“ u. Ä.; Präpositionen und Artikel zählen dort nicht."""
     for profile in _PROFILES:
         assert check_text(_names_session("Adobe Inc."), text, profile).ok, (text, profile)
+
+
+# --- Paket 5 (E-11): Größenordnungen in Worten als Grammatik (Plan 11.2, Klassen 11/12) ----------------------------------
+
+_STUFEN_DE = ["hoch", "mittel", "niedrig", "tief", "ober", "unter"]
+_STUFEN_EN = ["low", "mid", "middle", "high", "upper", "lower", "early", "late"]
+_TRENNER = ["", " ", "-", "‒", "–", "—", "−", "**-", "_"]
+_ENDUNGEN = ["", "e", "en", "er", "es", "em", "s"]
+_DE_STELLEN = ["ein", "zwei", "drei", "vier", "mehr", "viel", "einundzwanzig"]
+
+SIZE_FORMS = {
+    "de_stellig": [f"{n}{s}{e}" for n in _DE_STELLEN for s in ("stellig", "ziffrig") for e in _ENDUNGEN],
+    "de_stellig_stufe": [f"{a}{t}{n}stellig{e}" for a in _STUFEN_DE for t in _TRENNER for n in ("ein", "zwei")
+                         for e in ("", "en")],
+    "de_stellig_rest": [f"{n}stellig{r}" for n in ("ein", "zwei") for r in ("keit", "prozentig", "keiten")],
+    "de_stellig_marke": ["ein**stellig**", "zwei*stelliges*", "_einstelligen_", "zw**ei**stellig", "`dreistellig`"],
+    "de_zehner": [f"{de_cardinal(n)}er{r}" for n in range(10, 100, 10)
+                  for r in ("", "n", "s", "bereich", "-Bereich", "prozentbereich", "schritte")]
+    + ["Zehnerpotenz", "Zehnerpotenzen", "Einerbereich"],
+    "de_zehner_stufe": [f"{a}{de_cardinal(n)}ern" for a in (*_STUFEN_DE, "Mitt", "End", "Anfang") for n in (20, 30)],
+    "de_teens": [f"{a} Teens" for a in ("mittleren", "hohen", "den", "die")] + ["Teens-Wachstum", "Teens-Bereich"],
+    "de_bereich": [f"{u}{t}Bereich{e}" for u in ("Prozent", "Promille", "Basispunkt") for t in ("", "-")
+                   for e in ("", "s", "es", "e", "en")],
+    "de_null": [f"Null{w}" for w in ("wachstum", "marge", "runde", "zins", "linie")],
+    "de_groesse": [f"{a}{w}" for a in ("Umsatz", "Multi", "Zig") for w in ("million", "milliarde", "billiarde", "trilliarde")]
+    + [f"{a}{b}{e}" for a in ("zig", "Aber", "mehr", "viel") for b in ("hundert", "tausend") for e in ("", "e")],
+    "de_beugung": [f"{de_cardinal(n)}{a}{e}" for n in (2, 3, 20)
+                   for a in ("mal", "malig", "fach", "fältig", "jährig", "monatig", "tägig", "prozentig") for e in _ENDUNGEN],
+}
+SIZE_FORMS_EN = {
+    "en_digit": [f"{n}{t}{c}" for n in ("one", "single", "double", "triple", "multi", "two", "six", "twenty")
+                 for t in _TRENNER for c in ("digit", "digits", "figures")]
+    + [f"{n}{t}figure" for n in ("one", "single") for t in ("-", "‒", "–", "—", "−", "**-")]
+    + ["single figure growth", "one figure margins", "a single figure increase"],
+    "en_teens": [f"{a}{t}teens" for a in _STUFEN_EN for t in _TRENNER] + ["the teens", "solid teens", "teens-level"],
+    "en_teen": [f"{a}{t}teen" for a in _STUFEN_EN for t in _TRENNER]
+    + [f"teen {w}" for w in ("growth", "rate", "range", "level", "percent", "percentage", "margin", "margins", "multiples")],
+    "en_singles": [f"{a}{t}{s}" for a in _STUFEN_EN for t in _TRENNER
+                   for s in ("singles", "single growth", "single percentage", "single digit")],
+    "en_tens": [f"{a}{t}{w}" for a in ("low", "mid", "high") for t in _TRENNER
+                for w in ("tens", "twenties", "thirties", "forties", "fifties", "nineties")]
+    + ["twos", "fives", "twentyfive", "twentyfives"],
+    "en_range": [f"{a}{t}{p} range" for a in _STUFEN_EN for t in _TRENNER[1:] for p in ("percent", "percentage")],
+    "en_compound": [f"{a}{w}" for a in ("zero",) for w in ("growth", "margin")]
+    + ["multimillion", "multibillion", "multitrillion"],
+}
+
+
+@pytest.mark.parametrize("group", [*SIZE_FORMS, *SIZE_FORMS_EN])
+def test_every_generated_size_word_is_a_naked_number(group: str) -> None:
+    forms, carrier = ((SIZE_FORMS[group], DE_CARRIER) if group in SIZE_FORMS else (SIZE_FORMS_EN[group], EN_CARRIER))
+    missed = _misses(forms, carrier)
+    assert not missed, f"{len(missed)} von {len(forms)} Formen ohne Fundstelle: {missed[:30]}"
+
+
+@pytest.mark.parametrize("word", [
+    "Stellung", "vorstellig", "Stellenanzeige", "Achterbahn", "Achterbahnfahrt", "annullieren", "nullifizieren",
+    "nullify", "nullified", "nullification", "nullity", "nullable", "Nullsummenspiel", "zeroed", "zeroing", "vermilion",
+    "vermillion", "Jahrhundert", "Jahrtausend", "Jahrzehnt", "einfach", "einmal", "einmalig", "einheitlich", "Teenager",
+    "teenage", "teen apparel", "singles", "Singlebörse", "key figures", "figures", "digits", "digit-by-digit",
+    "apps for teens", "games among teens", "kids and teens", "parents or teens", "Angebote für Teens",
+    "Beliebtheit bei Teens", "Trend unter Teens", "apps for **teens**", "single product", "percentage comparison",
+    "Prozentsatz", "Bereich Software", "a single-digit code", "a single digit can change", "einstellig codiert",
+])
+def test_ordinary_words_near_the_size_grammar_stay_accepted(word: str) -> None:
+    session = _names_session("Adobe Inc.")
+    for profile in _PROFILES:
+        result = check_text(session, f"Note: {word}.", profile)
+        assert result.ok, (word, profile, [p.match for p in result.problems])
+
+
+@pytest.mark.parametrize("text", [
+    "apps for the teens", "apps for teens growth", "apps for teens-level", "für die Teens", "a single-digit codex",
+    "a mid single-digit code", "the single digit can", "zweistellig codiert", "hoch einstellig codiert", "hoch-einstellig codiert",
+])
+def test_the_exceptions_of_the_size_grammar_are_narrow(text: str) -> None:
+    session = _names_session("Adobe Inc.")
+    for profile in _PROFILES:
+        assert not check_text(session, f"Note: {text}.", profile).ok, (text, profile)
+
+
+def test_every_unicode_dash_separates_the_parts_of_a_size_word() -> None:
+    import sys
+    import unicodedata
+
+    dashes = ["−", *(c for c in map(chr, range(sys.maxunicode + 1)) if unicodedata.category(c) == "Pd")]
+    assert not _misses([f"single{d}digit" for d in dashes], EN_CARRIER)
+
+
+# --- Runde 2: „teen(s)“ ist Standard-Abweisung, Bereich als Klasse, Klasse 14 -------------------------------------------
+
+_PREPOSITIONS = ["with", "for", "among", "by", "at", "bei", "für", "mit"]
+
+
+@pytest.mark.parametrize("word", ["teens", "teen", "twenties", "single digits"])
+def test_a_preposition_never_frees_a_size_word_with_a_level_before_it(word: str) -> None:
+    forms = [f"{p} {a}{t}{word}" for p in _PREPOSITIONS for a in _STUFEN_EN for t in _TRENNER[1:]]
+    for after in ("revenue growth", "EBITDA margins"):
+        assert not _misses(forms, "This is {} " + after + ".")
+
+
+ROUND_TWO = {
+    "teens_prep": [f"{p} teens {w}" for p in ("for", "among", "bei", "für", "unter")
+                   for w in ("revenue growth", "EBITDA margins", "CAGR", "returns", "increases", "gains", "expansion",
+                             "a rise", "a decline")] + ["with teens", "stores with teens", "bei hoch-Teens"],
+    "teen": ["a teen clip", "teen revenue growth", "teen-like", "teen area", "mid-teen users", "Teenbereich", "Teen-Niveau",
+             "Teenzone", "Teenregion", "Teenspektrum", "Teenwachstum", "hochteenbereich"],
+    "bereich": [f"{u}{t}{w}" for u in ("Prozent", "Promille", "Prozentpunkt", "Prozentpunkte", "Basispunkt", "Basispunkte",
+                                        "Prozentsatz")
+                for t in ("", "-") for w in ("bereich", "bereichs", "spektrum", "segment", "korridor", "region", "zone",
+                                             "niveau", "band", "bänder")]
+    + [f"{u}-Bereich" for u in ("Mio.", "Mrd.", "Tsd.", "MN", "bn")],
+    "range": [f"{u} {w}" for u in ("percent", "percentage", "percentage point", "percentage-points", "basis points",
+                                   "basis-point") for w in ("range", "area", "territory", "zone", "band")]
+    + [f"{a} {w}" for a in _STUFEN_EN for w in ("basis points", "percentages", "percentage")],
+    "sd": [f"{a} {w}" for a in ("LSD", "MSD", "HSD", "LDD", "MDD") for w in ("growth", "rate", "margins")],
+    "tens": [f"{a}{t}{n}ern" for a in ("früh", "spät", "Früh", "Spät") for t in ("", "-") for n in ("zwanzig", "Dreißig")]
+    + [f"{a}{n}{s}" for a in ("", "mid-", "middle") for n in ("twenty", "thirty", "ninety")
+       for s in ("ish", "something", "odd", "plus")] + ["middletwenties", "middleteens"],
+    "order": ["an order of magnitude", "orders of magnitude", "um eine Größenordnung", "um zwei Größenordnungen",
+              "um mehrere Größenordnungen"]
+    + [f"Größenordnungen {w}" for w in ("höher", "größer", "mehr", "darüber", "darunter", "kleiner", "niedriger",
+                                        "teurer", "billiger")],
+    "klasse14": ["Verdopplung", "verdoppeln", "verfünffacht", "Versechsfachung", "verzehnfacht", "halving", "quintupled",
+                 "sextupled", "trebled", "by a quarter", "one-quarter", "one–quarter"]
+    + [f"{a} quarter {w}" for a in ("a", "one") for w in ("below", "above", "higher", "lower", "more", "less", "cheaper",
+                                                          "larger", "smaller", "the")],
+    "single": ["mid-single growth", "a high single.", "low singles", "mid-single percent", "low single figure"],
+}
+
+
+@pytest.mark.parametrize("group", ROUND_TWO)
+def test_every_round_two_form_is_a_naked_number(group: str) -> None:
+    missed = _misses(ROUND_TWO[group], "Das ist {}")
+    assert not missed, f"{len(missed)} ohne Fundstelle: {missed[:30]}"
+
+
+@pytest.mark.parametrize("text", [
+    "kids and teens use it", "apps for teens in this market", "for teens, growth is strong", "bei Teens. Das Wachstum",
+    "a teen apparel retailer", "teen users and teen accounts", "teen drivers", "Teen-Mode und Teen-Marken", "Teenager",
+    "a high percentage of recurring revenue", "low percentage of churn", "HDD growth", "the msd growth", "vervielfacht",
+    "vereinfacht", "in a quarter", "last quarter", "every quarter", "a single figure from the table",
+    "the single figure that matters", "one figure for the segment", "the low single-supplier dependence",
+    "high single-stock concentration", "upper single-family market", "early singles-day promotions",
+    "in der Größenordnung der Vorjahre", "die Größenordnung des Problems", "thirsty",
+])
+def test_round_two_ordinary_phrases_stay_accepted(text: str) -> None:
+    session = _names_session("Adobe Inc.")
+    for profile in _PROFILES:
+        result = check_text(session, f"Note: {text}.", profile)
+        assert result.ok, (text, profile, [p.match for p in result.problems])
+
+
+@pytest.mark.parametrize("break_", ["\n\n", "\n- ", "\n* ", "\n1. ", "\n## ", "\n \n"])
+def test_a_paragraph_list_or_heading_break_separates_but_a_plain_line_break_joins(break_: str) -> None:
+    session = _names_session("Adobe Inc.")
+    result = check_text(session, f"The share of percent{break_}range of products", "slot_text")
+    assert not [p for p in result.problems if p.kind != "digits"], break_  # „1.“ mitten im Text ist eine Ziffer
+    assert not check_text(session, "The share of percent\nrange of products", "slot_text").ok
+
+
+def test_ziffrig_counts_as_a_unit_behind_a_slot_like_stellig() -> None:
+    from scout_research.tools.numbercheck import unit_beside
+
+    for unit in ("-stellig", "-ziffrig", " ziffrige"):
+        text = f"X{unit}"
+        assert unit_beside(text, 0, 1), unit
