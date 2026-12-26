@@ -208,7 +208,7 @@ _COUNT_WORDS = (
 _UNIT_WORDS = rf"(?:{_UNIT_CORE}|{_COUNT_WORDS})"
 _SLOT_UNIT = (
     r"(?:(?:mio|mrd|tsd|bn|mn|usd|eur|gbp|chf|jpy|cad|aud|sgd|hkd|cny|x|-?mal|times|cents?|euros?)(?!-?[^\W\d_])|"
-    r"-?(?:fach|stellig)(?:e[mnrs]?)?(?![^\W\d_])|"
+    r"-?(?:fach|stellig)(?:e[mnrs]?)?(?![^\W\d_])|-?fold(?![^\W\d_])|"
     r"prozent(?!ual|satz|ang)|percent|million|billion|milliard|trillion|thousand|tausend|"
     r"(?:u\.?s\.?[\s\-]?)?dollar|us[\s\-]?\$|[%$€£]|"
     r"(?:teur|musd|mia|pp|(?-i:bps?|BPS))(?!-?[^\W\d_])|t€|bio\.|basis[\s\-]?(?:punkt|points?)|promille|"
@@ -227,6 +227,11 @@ _SLOT_UNIT_AFTER = re.compile(
 """Hinter einem Wert zählt das Kürzel auch vor einem Bindestrich („5 Mio-USD-Deal“); „CAD-Anbieter“ bleibt. Nicht für
 Namen: „3M (USD-Basis)“."""
 _CURRENCY_BEFORE = re.compile(rf"(?<![A-Za-z])(?:{_CURRENCY_CODES}|us-?\$|us-?dollars?|dollars?|euros?)$", re.IGNORECASE)
+_CURRENCY_ANY = re.compile(
+    rf"(?<![^\W\d_])(?:(?:{_CURRENCY_CODES})(?=(?:bn|mn|m|k|b)?(?![^\W\d_]))|euros?(?![^\W\d_])|"
+    rf"(?:u\.?s\.?[\s\-]?)?dollars?(?![^\W\d_]))|(?:u\.?s\.?[\s\-]?)?\$|(?<![tT])€|£", re.IGNORECASE)
+"""Währungen, die hinter einem Kurs stehen dürfen; „T€“ bleibt, es ist eine Skala."""
+_MINUS_WORD = re.compile(r"(?<![^\W\d_])minus$", re.IGNORECASE)
 _SIGNS_BEFORE = "+−±≈~≥≤<>="
 _WRAP = "*_`\"'“”„‚‘’«»‹›([{"
 """Formatierung, Anführungszeichen und öffnende Klammern: verdecken weder Vorzeichen noch Währung."""
@@ -285,9 +290,19 @@ def _reads_as_quantity(norm: str, a: int, b: int) -> bool:
             or any(_currency_before(head) or _signed(head) for head in _readings(before)))
 
 
-def unit_beside(norm: str, a: int, b: int, dated: bool = False) -> bool:
-    """Ob neben `[a, b)`, einem Wert ohne eigene Einheit, eine Einheit dahinter oder eine Währung davor steht."""
+def minus_before(norm: str, a: int) -> bool:
+    """„minus“ vor `a`, nur durch Leerraum, Formatierung, Anführungszeichen oder öffnende Klammer getrennt."""
+    while a and (norm[a - 1].isspace() or norm[a - 1] in _WRAP or hides(norm[a - 1])):
+        a -= 1
+    return any(_MINUS_WORD.search(rest) for rest in _readings(norm[max(0, a - 12):a]))
+
+
+def unit_beside(norm: str, a: int, b: int, dated: bool = False, priced: bool = False) -> bool:
+    """Ob neben `[a, b)`, einem Wert ohne eigene Einheit, eine Einheit dahinter oder eine Währung davor steht. Bei einem
+    Kurs (`priced`, „USD 350.00“) zählt nur, was dahinter steht und keine Währung ist: Skala, Faktor, Prozent."""
     before, after = _window(norm, a, -1), _window(norm, b, 1)
+    if priced:
+        return after is None or any(_SLOT_UNIT_AFTER.match(_CURRENCY_ANY.sub(" ", rest)) for rest in _readings(after))
     return (before is None or after is None
             or any(_SLOT_UNIT_AFTER.match(rest) for rest in _readings(after))
             or any(_currency_directly(head, dated) for head in _readings(before)))

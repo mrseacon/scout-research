@@ -6546,3 +6546,530 @@ cases:
     expect: accepted
     category: slot_adjacency_allowed
     reason: "Runde 6, Gegenbeispiel: Geschäftsjahr ist ein Jahr, keine Anzahl."
+
+  - id: ST-D334
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE's market cap is [[co:ADBE:price]] bn today."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:price]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 7: Hinter dem englischen Kurs („USD 350.00“) darf weder Skala noch Faktor noch Prozent stehen."
+
+  - id: ST-D335
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE's market cap is [[co:ADBE:price]] m today."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:price]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 7: Hinter dem englischen Kurs („USD 350.00“) darf weder Skala noch Faktor noch Prozent stehen."
+
+  - id: ST-D336
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE's market cap is [[co:ADBE:price]] mn today."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:price]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 7: Hinter dem englischen Kurs („USD 350.00“) darf weder Skala noch Faktor noch Prozent stehen."
+
+  - id: ST-D337
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE's market cap is [[co:ADBE:price]] k today."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:price]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 7: Hinter dem englischen Kurs („USD 350.00“) darf weder Skala noch Faktor noch Prozent stehen."
+
+  - id: ST-D338
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE's market cap is [[co:ADBE:price]] % today."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:price]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 7: Hinter dem englischen Kurs („USD 350.00“) darf weder Skala noch Faktor noch Prozent stehen."
+
+  - id: ST-D339
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE's market cap is [[co:ADBE:price]] x today."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:price]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 7: Hinter dem englischen Kurs („USD 350.00“) darf weder Skala noch Faktor noch Prozent stehen."
+
+  - id: ST-D340
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE's market cap is [[co:ADBE:price]]-fold today."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:price]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 7: Hinter dem englischen Kurs („USD 350.00“) darf weder Skala noch Faktor noch Prozent stehen."
+
+  - id: ST-D341
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE's market cap is [[co:ADBE:price]] million today."
+    expect: [SLOT_UNKNOWN, NAKED_NUMBER]
+    findings:
+      - {code: SLOT_UNKNOWN, match: "[[co:ADBE:price]]"}
+      - {code: NAKED_NUMBER, match: "million"}
+    category: attack_slot_adjacency
+    reason: "Runde 7: Hinter dem englischen Kurs („USD 350.00“) darf weder Skala noch Faktor noch Prozent stehen."
+
+  - id: ST-D342
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE's market cap is [[co:ADBE:price]] percent today."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:price]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 7: Hinter dem englischen Kurs („USD 350.00“) darf weder Skala noch Faktor noch Prozent stehen."
+
+  - id: ST-D343
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE's market cap is [[co:ADBE:price]] times today."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:price]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 7: Hinter dem englischen Kurs („USD 350.00“) darf weder Skala noch Faktor noch Prozent stehen."
+
+  - id: ST-D344
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE's market cap is [[co:ADBE:price]] cents today."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:price]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 7: Hinter dem englischen Kurs („USD 350.00“) darf weder Skala noch Faktor noch Prozent stehen."
+
+  - id: ST-D345
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE's market cap is [[co:ADBE:price]] TEUR today."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:price]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 7: Hinter dem englischen Kurs („USD 350.00“) darf weder Skala noch Faktor noch Prozent stehen."
+
+  - id: ST-D346
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE's market cap is [[co:ADBE:price]] MUSD today."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:price]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 7: Hinter dem englischen Kurs („USD 350.00“) darf weder Skala noch Faktor noch Prozent stehen."
+
+  - id: ST-D347
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE's market cap is [[co:ADBE:price]] USD bn today."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:price]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 7: Hinter dem englischen Kurs („USD 350.00“) darf weder Skala noch Faktor noch Prozent stehen."
+
+  - id: ST-D348
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE's market cap is [[co:ADBE:price]] USD-Mio-deal today."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:price]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 7: Hinter dem englischen Kurs („USD 350.00“) darf weder Skala noch Faktor noch Prozent stehen."
+
+  - id: ST-D349
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE's market cap is [[co:ADBE:price]] US$ m today."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:price]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 7: Hinter dem englischen Kurs („USD 350.00“) darf weder Skala noch Faktor noch Prozent stehen."
+
+  - id: ST-D350
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE's market cap is [[co:ADBE:price]] € bn today."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:price]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 7: Hinter dem englischen Kurs („USD 350.00“) darf weder Skala noch Faktor noch Prozent stehen."
+
+  - id: ST-D351
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE's market cap is [[co:ADBE:price]] bps today."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:price]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 7: Hinter dem englischen Kurs („USD 350.00“) darf weder Skala noch Faktor noch Prozent stehen."
+
+  - id: ST-D352
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE's market cap is [[co:ADBE:price]] Mrd today."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:price]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 7: Hinter dem englischen Kurs („USD 350.00“) darf weder Skala noch Faktor noch Prozent stehen."
+
+  - id: ST-D353
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE's market cap is [[co:ADBE:price]] thousand today."
+    expect: [SLOT_UNKNOWN, NAKED_NUMBER]
+    findings:
+      - {code: SLOT_UNKNOWN, match: "[[co:ADBE:price]]"}
+      - {code: NAKED_NUMBER, match: "thousand"}
+    category: attack_slot_adjacency
+    reason: "Runde 7: Hinter dem englischen Kurs („USD 350.00“) darf weder Skala noch Faktor noch Prozent stehen."
+
+  - id: ST-D354
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE's market cap is [[mkt:ADBE:price]] bn."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[mkt:ADBE:price]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 7: Hinter dem englischen Kurs („USD 350.00“) darf weder Skala noch Faktor noch Prozent stehen."
+
+  - id: ST-D355
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE's market cap is ([[co:ADBE:price]]) bn."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:price]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 7: Hinter dem englischen Kurs („USD 350.00“) darf weder Skala noch Faktor noch Prozent stehen."
+
+  - id: ST-D356
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "A [[basis:n_peers]]-fold rise."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 7: „-fold“ ist ein Faktor."
+
+  - id: ST-D357
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE trades at [[co:ADBE:price]] US dollars."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 7, Gegenbeispiel: Währung hinter und vor dem Kurs ist erlaubt, ebenso gewöhnliche Wörter."
+
+  - id: ST-D358
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE trades at [[co:ADBE:price]] $."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 7, Gegenbeispiel: Währung hinter und vor dem Kurs ist erlaubt, ebenso gewöhnliche Wörter."
+
+  - id: ST-D359
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE trades at USD [[co:ADBE:price]] today."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 7, Gegenbeispiel: Währung hinter und vor dem Kurs ist erlaubt, ebenso gewöhnliche Wörter."
+
+  - id: ST-D360
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE trades at $ [[mkt:ADBE:price]] today."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 7, Gegenbeispiel: Währung hinter und vor dem Kurs ist erlaubt, ebenso gewöhnliche Wörter."
+
+  - id: ST-D361
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE trades at [[co:ADBE:price]] USD-based."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 7, Gegenbeispiel: Währung hinter und vor dem Kurs ist erlaubt, ebenso gewöhnliche Wörter."
+
+  - id: ST-D362
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE trades at [[co:ADBE:price]] per share."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 7, Gegenbeispiel: Währung hinter und vor dem Kurs ist erlaubt, ebenso gewöhnliche Wörter."
+
+  - id: ST-D363
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE trades at [[co:ADBE:price]] U.S. time."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 7, Gegenbeispiel: Währung hinter und vor dem Kurs ist erlaubt, ebenso gewöhnliche Wörter."
+
+  - id: ST-D364
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE trades at [[co:ADBE:price]] (M&A aside)."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 7, Gegenbeispiel: Währung hinter und vor dem Kurs ist erlaubt, ebenso gewöhnliche Wörter."
+
+  - id: ST-D365
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge von minus [[co:ADBE:ebit_margin]]."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 7: „minus“ vor einem Slot macht aus dem Wert einen negativen."
+
+  - id: ST-D366
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge von Minus **[[co:ADBE:ebit_margin]]**."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 7: „minus“ vor einem Slot macht aus dem Wert einen negativen."
+
+  - id: ST-D367
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge von minus ([[co:ADBE:ebit_margin]])."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 7: „minus“ vor einem Slot macht aus dem Wert einen negativen."
+
+  - id: ST-D368
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge von minus „[[co:ADBE:ebit_margin]]“."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 7: „minus“ vor einem Slot macht aus dem Wert einen negativen."
+
+  - id: ST-D369
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge von mi⠀nus [[co:ADBE:ebit_margin]]."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 7: „minus“ vor einem Slot macht aus dem Wert einen negativen."
+
+  - id: ST-D370
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "A margin of minus [[co:ADBE:ebit_margin]]."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 7: „minus“ vor einem Slot macht aus dem Wert einen negativen."
+
+  - id: ST-D371
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Minus: Die Marge liegt bei [[co:ADBE:ebit_margin]]."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 7, Gegenbeispiel: „minus“ steht nicht unmittelbar davor oder ist Teil eines Worts."
+
+  - id: ST-D372
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Ohne Terminus [[co:ADBE:ebit_margin]] geht es nicht."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 7, Gegenbeispiel: „minus“ steht nicht unmittelbar davor oder ist Teil eines Worts."
+
+  - id: ST-D373
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Marge ist negativ ([[co:ADBE:ebit_margin]])."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 7, Gegenbeispiel: „minus“ steht nicht unmittelbar davor oder ist Teil eines Worts."
+
+  - id: ST-D374
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Es sind [[basis:n_peers]] Komma [[basis:n_peers]] Werte."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]] Komma [[basis:n_peers]]"]
+    category: attack_slot_concatenation
+    reason: "Runde 7: Ein Trennerwort zwischen zwei Werten ist kein Wort."
+
+  - id: ST-D375
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Es sind [[basis:n_peers]] Punkt [[basis:n_peers]] Werte."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]] Punkt [[basis:n_peers]]"]
+    category: attack_slot_concatenation
+    reason: "Runde 7: Ein Trennerwort zwischen zwei Werten ist kein Wort."
+
+  - id: ST-D376
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Es sind [[basis:n_peers]] point [[basis:n_peers]] Werte."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]] point [[basis:n_peers]]"]
+    category: attack_slot_concatenation
+    reason: "Runde 7: Ein Trennerwort zwischen zwei Werten ist kein Wort."
+
+  - id: ST-D377
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Es sind [[basis:n_peers]] comma [[basis:n_peers]] Werte."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]] comma [[basis:n_peers]]"]
+    category: attack_slot_concatenation
+    reason: "Runde 7: Ein Trennerwort zwischen zwei Werten ist kein Wort."
+
+  - id: ST-D378
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Es sind [[basis:n_peers]] dot [[basis:n_peers]] Werte."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]] dot [[basis:n_peers]]"]
+    category: attack_slot_concatenation
+    reason: "Runde 7: Ein Trennerwort zwischen zwei Werten ist kein Wort."
+
+  - id: ST-D379
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Es zählen [[basis:n_peers]] Punkte, [[basis:n_peers]] Peers."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 7, Gegenbeispiel: „Punkte“ ist ein Wort."
+
+  - id: ST-D380
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Es sind [[basis:n_peers]] Kommata [[basis:n_peers]] Werte."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 7, Gegenbeispiel: nur ganze Wörter."
+
+  - id: ST-D381
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE's market cap is [[co:ADBE:price]] USDm today."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:price]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 7: Skala direkt am Währungskürzel („USDm“)."
+
+  - id: ST-D382
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE trades at [[co:ADBE:price]] € today."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 7, Gegenbeispiel: Währung hinter dem Kurs ist erlaubt."
+
+  - id: ST-D383
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE trades at [[co:ADBE:price]] £ today."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 7, Gegenbeispiel: Währung hinter dem Kurs ist erlaubt."
+
+  - id: ST-D384
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE trades at [[co:ADBE:price]] euros today."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 7, Gegenbeispiel: Währung hinter dem Kurs ist erlaubt."
+
+  - id: ST-D385
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE trades at [[co:ADBE:price]] US$ today."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 7, Gegenbeispiel: Währung hinter dem Kurs ist erlaubt."
+
+  - id: ST-D386
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE trades at [[co:ADBE:price]] T€ today."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:price]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 7: „T€“ ist eine Skala."
+
+  - id: ST-D387
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marge von minus \u2800 [[co:ADBE:ebit_margin]]."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:ebit_margin]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 7: Ein verdeckendes Zeichen trennt „minus“ nicht vom Slot."

@@ -32,6 +32,7 @@ from scout_research.tools.numbercheck import (
     has_trigger,
     hides,
     mask,
+    minus_before,
     normalize,
     scan_numbers,
     unit_beside,
@@ -167,7 +168,8 @@ _SYNTAX_HINT = ("Slots haben die Form [[co:<TICKER>:<feld>]], [[stat:<multiple>:
 # Erlaubnisliste neben einem Slot (Plan 11.4, O-55), zusätzlich zu Leerraum und Textanfang bzw. -ende
 _ALLOWED_BEFORE = set("([„\"'“”‚‘’«»‹›:/*_|•`")
 _ALLOWED_AFTER = set(")],;.:!?“\"'”‘’«»‹›-‐–—/*_|`")
-_LONE_X = re.compile(r"(?<![^\W\d_])[xX](?![^\W\d_])")  # „S x S“: das Malzeichen ist kein Wort
+_LONE_X = re.compile(r"(?<![^\W\d_])(?:[xX]|(?i:komma|comma|punkt|point|dot))(?![^\W\d_])")
+"""„S x S“, „S Komma S“: Malzeichen und gesprochene Trenner sind zwischen zwei Slots kein Wort."""
 _NARROW_SPACES = dict.fromkeys([*range(0x2000, 0x200B), 0x202F, 0x205F, 0x3000], " ")
 """Schmale Leerzeichen werden als normales gezeigt, sonst liest sich „5 5“ fast wie „5,5“. Längengleich."""
 _MARKUP = "*_`"
@@ -216,6 +218,8 @@ def _adjacency_problems(norm: str, valid: list[tuple[Construct, SlotOk]]) -> lis
                 out.append((k, c.b, "Vor einem Slot darf nur Leerraum, eine Klammer, ein Anführungszeichen, "
                                     "Doppelpunkt, Schrägstrich oder Formatierung stehen, dahinter kein Vorzeichen und "
                                     "keine Währung."))
+            elif minus_before(norm, c.a):
+                out.append((c.a, c.b, "Schreibe kein „minus“ vor einen Slot; das Vorzeichen steht im Wert."))
         k = c.b
         while k < len(norm) and norm[k] in _MARKUP:
             k += 1
@@ -234,12 +238,15 @@ def _adjacency_problems(norm: str, valid: list[tuple[Construct, SlotOk]]) -> lis
 
 def _unit_problems(norm: str, valid: list[tuple[Construct, SlotOk]],
                    reported: list[tuple[int, int, str]]) -> list[tuple[int, int, str]]:
-    """Werte, die ohne Einheit gerendert werden (Anzahlen, Jahre, Daten), dürfen durch den Text keine bekommen."""
+    """Werte, die auf eine Ziffer enden (Anzahlen, Jahre, Daten, englische Kurse), dürfen durch den Text keine Einheit
+    bekommen; beim Kurs steht die Währung schon im Wert, eine weitere ist erlaubt."""
     dated = re.compile(r"fiscal_year|price_as_of|period_end")  # Jahr oder Datum, keine Anzahl
-    return [(c.a, c.b, "Dieser Wert hat keine Einheit: Schreibe weder Einheit noch Faktor dahinter und keine Währung davor.")
+    return [(c.a, c.b, "Schreibe hinter diesen Wert weder Skala noch Faktor noch Prozent." if "USD" in ok.text else
+             "Dieser Wert hat keine Einheit: Schreibe weder Einheit noch Faktor dahinter und keine Währung davor.")
             for c, ok in valid
-            if ok.text[-1].isdigit() and "USD" not in ok.text
-            and not any(a <= c.a and c.b <= b for a, b, _ in reported) and unit_beside(norm, c.a, c.b, bool(dated.search(norm, c.a, c.b)))]
+            if ok.text[-1].isdigit()
+            and not any(a <= c.a and c.b <= b for a, b, _ in reported) and unit_beside(norm, c.a, c.b, bool(dated.search(norm, c.a, c.b)),
+                                                                          "USD" in ok.text)]
 
 
 def _glued_zones(norm: str, slots: list[Construct]) -> list[tuple[int, int]]:
