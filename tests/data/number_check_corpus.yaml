@@ -7073,3 +7073,78 @@ cases:
     findings: ["[[co:ADBE:ebit_margin]]"]
     category: attack_slot_adjacency
     reason: "Runde 7: Ein verdeckendes Zeichen trennt „minus“ nicht vom Slot."
+
+  - id: ST-D388
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marktkapitalisierung: [[co:ADBE:price]] Mio."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[co:ADBE:price]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 8: Auch hinter dem deutschen Kurs („350,00 USD“) darf keine Skala stehen."
+
+  - id: ST-D389
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marktkapitalisierung: [[mkt:ADBE:price]] Mrd."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[mkt:ADBE:price]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 8: Auch hinter dem deutschen Kurs („350,00 USD“) darf keine Skala stehen."
+
+  - id: ST-D390
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Marktkapitalisierung: [[mkt:ADBE:price]] m."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[mkt:ADBE:price]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 8: Auch hinter dem deutschen Kurs („350,00 USD“) darf keine Skala stehen."
+
+  - id: ST-D391
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Der Kurs: [[co:ADBE:price]]."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 8, Gegenbeispiel: übliche Schreibweise hinter einem Kurs."
+
+  - id: ST-D392
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Der Kurs: [[co:ADBE:price]] USD."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 8, Gegenbeispiel: übliche Schreibweise hinter einem Kurs."
+
+  - id: ST-D393
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Der Kurs: [[co:ADBE:price]] je Aktie."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 8, Gegenbeispiel: übliche Schreibweise hinter einem Kurs."
+
+  - id: ST-D394
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Der Kurs: [[mkt:ADBE:price]] (Stand [[basis:price_as_of]])."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 8, Gegenbeispiel: übliche Schreibweise hinter einem Kurs."
+
+  - id: ST-D395
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Der Kurs: [[co:ADBE:price]] bei [[basis:n_peers]] Peers."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 8, Gegenbeispiel: übliche Schreibweise hinter einem Kurs."

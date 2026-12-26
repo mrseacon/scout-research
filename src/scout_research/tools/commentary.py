@@ -238,13 +238,13 @@ def _adjacency_problems(norm: str, valid: list[tuple[Construct, SlotOk]]) -> lis
 
 def _unit_problems(norm: str, valid: list[tuple[Construct, SlotOk]],
                    reported: list[tuple[int, int, str]]) -> list[tuple[int, int, str]]:
-    """Werte, die auf eine Ziffer enden (Anzahlen, Jahre, Daten, englische Kurse), dürfen durch den Text keine Einheit
-    bekommen; beim Kurs steht die Währung schon im Wert, eine weitere ist erlaubt."""
+    """Werte, die auf eine Ziffer enden (Anzahlen, Jahre, Daten), und Kurse jeder Sprache („350,00 USD“) dürfen durch den
+    Text keine Einheit bekommen; beim Kurs steht die Währung schon im Wert, eine weitere ist erlaubt."""
     dated = re.compile(r"fiscal_year|price_as_of|period_end")  # Jahr oder Datum, keine Anzahl
     return [(c.a, c.b, "Schreibe hinter diesen Wert weder Skala noch Faktor noch Prozent." if "USD" in ok.text else
              "Dieser Wert hat keine Einheit: Schreibe weder Einheit noch Faktor dahinter und keine Währung davor.")
             for c, ok in valid
-            if ok.text[-1].isdigit()
+            if (ok.text[-1].isdigit() or ok.path.endswith(".price"))
             and not any(a <= c.a and c.b <= b for a, b, _ in reported) and unit_beside(norm, c.a, c.b, bool(dated.search(norm, c.a, c.b)),
                                                                           "USD" in ok.text)]
 
