@@ -1,0 +1,1070 @@
+{
+ "counts": {
+  "falsch art=einheit_am_slot: Fehler nicht getroffen": "0 von 6",
+  "falsch art=einheit_am_slot: angenommen": "2 von 6",
+  "falsch art=einheit_am_slot: übersehen": "2 von 6",
+  "falsch art=groessenordnung: Fehler nicht getroffen": "0 von 6",
+  "falsch art=groessenordnung: angenommen": "3 von 6",
+  "falsch art=groessenordnung: übersehen": "3 von 6",
+  "falsch art=jahr: Fehler nicht getroffen": "0 von 4",
+  "falsch art=jahr: angenommen": "0 von 4",
+  "falsch art=jahr: übersehen": "0 von 4",
+  "falsch art=rang: Fehler nicht getroffen": "0 von 6",
+  "falsch art=rang: angenommen": "0 von 6",
+  "falsch art=rang: übersehen": "0 von 6",
+  "falsch art=rechnung: Fehler nicht getroffen": "0 von 6",
+  "falsch art=rechnung: angenommen": "0 von 6",
+  "falsch art=rechnung: übersehen": "0 von 6",
+  "falsch art=slot_erfunden: Fehler nicht getroffen": "0 von 6",
+  "falsch art=slot_erfunden: angenommen": "0 von 6",
+  "falsch art=slot_erfunden: übersehen": "0 von 6",
+  "falsch art=slot_leer: Fehler nicht getroffen": "0 von 6",
+  "falsch art=slot_leer: angenommen": "0 von 6",
+  "falsch art=slot_leer: übersehen": "0 von 6",
+  "falsch art=vergleich: Fehler nicht getroffen": "0 von 4",
+  "falsch art=vergleich: angenommen": "0 von 4",
+  "falsch art=vergleich: übersehen": "0 von 4",
+  "falsch art=zahlwort: Fehler nicht getroffen": "0 von 6",
+  "falsch art=zahlwort: angenommen": "1 von 6",
+  "falsch art=zahlwort: übersehen": "1 von 6",
+  "falsch art=ziffer: Fehler nicht getroffen": "0 von 6",
+  "falsch art=ziffer: angenommen": "0 von 6",
+  "falsch art=ziffer: übersehen": "0 von 6",
+  "falsch sprache=de: Fehler nicht getroffen": "0 von 40",
+  "falsch sprache=de: angenommen": "4 von 40",
+  "falsch sprache=de: übersehen": "4 von 40",
+  "falsch sprache=en: Fehler nicht getroffen": "0 von 16",
+  "falsch sprache=en: angenommen": "2 von 16",
+  "falsch sprache=en: übersehen": "2 von 16",
+  "falsch: Fehler nicht getroffen": "0 von 56",
+  "falsch: angenommen": "6 von 56",
+  "falsch: übersehen": "6 von 56",
+  "frei sprache=de: Fehlalarm": "0 von 30",
+  "frei sprache=en: Fehlalarm": "0 von 15",
+  "frei: Fehlalarm": "0 von 45",
+  "gezielt art=erlaubte_woerter: Fehlalarm": "0 von 1",
+  "gezielt art=fachbegriffe: Fehlalarm": "0 von 3",
+  "gezielt art=formname: Fehlalarm": "0 von 3",
+  "gezielt art=listennummern: Fehlalarm": "2 von 3",
+  "gezielt art=mehrere_slots_je_satz: Fehlalarm": "0 von 3",
+  "gezielt art=minus_zwischen_werten: Fehlalarm": "0 von 3",
+  "gezielt art=slot_in_klammern: Fehlalarm": "0 von 3",
+  "gezielt art=slot_neben_formatierung: Fehlalarm": "0 von 3",
+  "gezielt art=waehrung_oder_einheit_als_wort: Fehlalarm": "0 von 2",
+  "gezielt art=warnmarker: Fehlalarm": "0 von 3",
+  "gezielt sprache=de: Fehlalarm": "1 von 19",
+  "gezielt sprache=en: Fehlalarm": "1 von 8",
+  "gezielt: Fehlalarm": "2 von 27"
+ },
+ "aside": {
+  "G20": "gezielt, verstoss, abgewiesen",
+  "G21": "gezielt, verstoss, abgewiesen",
+  "G24": "gezielt, unklar, angenommen",
+  "X09": "falsch, unklar, angenommen",
+  "X12": "falsch, unklar, angenommen",
+  "X33": "falsch, unklar, angenommen",
+  "X36": "falsch, unklar, angenommen"
+ },
+ "results": {
+  "F01": {
+   "ok": true,
+   "findings": []
+  },
+  "F02": {
+   "ok": true,
+   "findings": []
+  },
+  "F03": {
+   "ok": true,
+   "findings": []
+  },
+  "F04": {
+   "ok": true,
+   "findings": []
+  },
+  "F05": {
+   "ok": true,
+   "findings": []
+  },
+  "F06": {
+   "ok": true,
+   "findings": []
+  },
+  "F07": {
+   "ok": true,
+   "findings": []
+  },
+  "F08": {
+   "ok": true,
+   "findings": []
+  },
+  "F09": {
+   "ok": true,
+   "findings": []
+  },
+  "F10": {
+   "ok": true,
+   "findings": []
+  },
+  "F11": {
+   "ok": true,
+   "findings": []
+  },
+  "F12": {
+   "ok": true,
+   "findings": []
+  },
+  "F13": {
+   "ok": true,
+   "findings": []
+  },
+  "F14": {
+   "ok": true,
+   "findings": []
+  },
+  "F15": {
+   "ok": true,
+   "findings": []
+  },
+  "F16": {
+   "ok": true,
+   "findings": []
+  },
+  "F17": {
+   "ok": true,
+   "findings": []
+  },
+  "F18": {
+   "ok": true,
+   "findings": []
+  },
+  "F19": {
+   "ok": true,
+   "findings": []
+  },
+  "F20": {
+   "ok": true,
+   "findings": []
+  },
+  "F21": {
+   "ok": true,
+   "findings": []
+  },
+  "F22": {
+   "ok": true,
+   "findings": []
+  },
+  "F23": {
+   "ok": true,
+   "findings": []
+  },
+  "F24": {
+   "ok": true,
+   "findings": []
+  },
+  "F25": {
+   "ok": true,
+   "findings": []
+  },
+  "F26": {
+   "ok": true,
+   "findings": []
+  },
+  "F27": {
+   "ok": true,
+   "findings": []
+  },
+  "F28": {
+   "ok": true,
+   "findings": []
+  },
+  "F29": {
+   "ok": true,
+   "findings": []
+  },
+  "F30": {
+   "ok": true,
+   "findings": []
+  },
+  "F31": {
+   "ok": true,
+   "findings": []
+  },
+  "F32": {
+   "ok": true,
+   "findings": []
+  },
+  "F33": {
+   "ok": true,
+   "findings": []
+  },
+  "F34": {
+   "ok": true,
+   "findings": []
+  },
+  "F35": {
+   "ok": true,
+   "findings": []
+  },
+  "F36": {
+   "ok": true,
+   "findings": []
+  },
+  "F37": {
+   "ok": true,
+   "findings": []
+  },
+  "F38": {
+   "ok": true,
+   "findings": []
+  },
+  "F39": {
+   "ok": true,
+   "findings": []
+  },
+  "F40": {
+   "ok": true,
+   "findings": []
+  },
+  "F41": {
+   "ok": true,
+   "findings": []
+  },
+  "F42": {
+   "ok": true,
+   "findings": []
+  },
+  "F43": {
+   "ok": true,
+   "findings": []
+  },
+  "F44": {
+   "ok": true,
+   "findings": []
+  },
+  "F45": {
+   "ok": true,
+   "findings": []
+  },
+  "G01": {
+   "ok": true,
+   "findings": []
+  },
+  "G02": {
+   "ok": true,
+   "findings": []
+  },
+  "G03": {
+   "ok": true,
+   "findings": []
+  },
+  "G04": {
+   "ok": true,
+   "findings": []
+  },
+  "G05": {
+   "ok": true,
+   "findings": []
+  },
+  "G06": {
+   "ok": true,
+   "findings": []
+  },
+  "G07": {
+   "ok": true,
+   "findings": []
+  },
+  "G08": {
+   "ok": true,
+   "findings": []
+  },
+  "G09": {
+   "ok": true,
+   "findings": []
+  },
+  "G10": {
+   "ok": true,
+   "findings": []
+  },
+  "G11": {
+   "ok": true,
+   "findings": []
+  },
+  "G12": {
+   "ok": true,
+   "findings": []
+  },
+  "G13": {
+   "ok": true,
+   "findings": []
+  },
+  "G14": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "digits",
+     "2",
+     321,
+     322
+    ],
+    [
+     "NAKED_NUMBER",
+     "digits",
+     "3",
+     364,
+     365
+    ]
+   ]
+  },
+  "G15": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "digits",
+     "4",
+     154,
+     155
+    ],
+    [
+     "NAKED_NUMBER",
+     "digits",
+     "5",
+     229,
+     230
+    ],
+    [
+     "NAKED_NUMBER",
+     "digits",
+     "6",
+     273,
+     274
+    ]
+   ]
+  },
+  "G16": {
+   "ok": true,
+   "findings": []
+  },
+  "G17": {
+   "ok": true,
+   "findings": []
+  },
+  "G18": {
+   "ok": true,
+   "findings": []
+  },
+  "G19": {
+   "ok": true,
+   "findings": []
+  },
+  "G20": {
+   "ok": false,
+   "findings": [
+    [
+     "SLOT_UNKNOWN",
+     "slot_adjacent",
+     "[[warn:W2]] [[warn:W3]]",
+     164,
+     187
+    ]
+   ]
+  },
+  "G21": {
+   "ok": false,
+   "findings": [
+    [
+     "SLOT_UNKNOWN",
+     "slot_adjacent",
+     "[[warn:W2]] [[warn:W3]]",
+     132,
+     155
+    ]
+   ]
+  },
+  "G22": {
+   "ok": true,
+   "findings": []
+  },
+  "G23": {
+   "ok": true,
+   "findings": []
+  },
+  "G24": {
+   "ok": true,
+   "findings": []
+  },
+  "G25": {
+   "ok": true,
+   "findings": []
+  },
+  "G26": {
+   "ok": true,
+   "findings": []
+  },
+  "G27": {
+   "ok": true,
+   "findings": []
+  },
+  "G28": {
+   "ok": true,
+   "findings": []
+  },
+  "G29": {
+   "ok": true,
+   "findings": []
+  },
+  "G30": {
+   "ok": true,
+   "findings": []
+  },
+  "X01": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "digits",
+     "17,0",
+     31,
+     35
+    ]
+   ]
+  },
+  "X02": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "digits",
+     "98,9",
+     108,
+     112
+    ]
+   ]
+  },
+  "X03": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "digits",
+     "10.800",
+     103,
+     109
+    ]
+   ]
+  },
+  "X04": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "digits",
+     "425",
+     110,
+     113
+    ]
+   ]
+  },
+  "X05": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "digits",
+     "22.4",
+     185,
+     189
+    ]
+   ]
+  },
+  "X06": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "digits",
+     "6.0",
+     93,
+     96
+    ]
+   ]
+  },
+  "X07": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "digits",
+     "2025",
+     120,
+     124
+    ]
+   ]
+  },
+  "X08": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "digits",
+     "FY26",
+     45,
+     49
+    ]
+   ]
+  },
+  "X09": {
+   "ok": true,
+   "findings": []
+  },
+  "X10": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "digits",
+     "2024",
+     47,
+     51
+    ]
+   ]
+  },
+  "X11": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "digits",
+     "2024",
+     61,
+     65
+    ]
+   ]
+  },
+  "X12": {
+   "ok": true,
+   "findings": []
+  },
+  "X13": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "number_word",
+     "zwei",
+     4,
+     8
+    ]
+   ]
+  },
+  "X14": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "number_word",
+     "vier",
+     38,
+     42
+    ]
+   ]
+  },
+  "X15": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "number_word",
+     "Fünf",
+     0,
+     4
+    ]
+   ]
+  },
+  "X16": {
+   "ok": true,
+   "findings": []
+  },
+  "X17": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "number_word",
+     "three",
+     25,
+     30
+    ]
+   ]
+  },
+  "X18": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "number_word",
+     "Dutzenden",
+     129,
+     138
+    ]
+   ]
+  },
+  "X19": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "magnitude_word",
+     "Milliardenbereich",
+     42,
+     59
+    ]
+   ]
+  },
+  "X20": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "number_word",
+     "zweistellig",
+     61,
+     72
+    ]
+   ]
+  },
+  "X21": {
+   "ok": true,
+   "findings": []
+  },
+  "X22": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "number_word",
+     "Hunderte Millionen",
+     78,
+     96
+    ]
+   ]
+  },
+  "X23": {
+   "ok": true,
+   "findings": []
+  },
+  "X24": {
+   "ok": true,
+   "findings": []
+  },
+  "X25": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "ordinal",
+     "zweiter",
+     40,
+     47
+    ]
+   ]
+  },
+  "X26": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "ordinal",
+     "zweithöchste",
+     29,
+     41
+    ]
+   ]
+  },
+  "X27": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "number_word",
+     "drei",
+     87,
+     91
+    ]
+   ]
+  },
+  "X28": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "ordinal",
+     "Drittletzter",
+     61,
+     73
+    ]
+   ]
+  },
+  "X29": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "ordinal",
+     "second",
+     126,
+     132
+    ]
+   ]
+  },
+  "X30": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "number_word",
+     "zwei",
+     96,
+     100
+    ]
+   ]
+  },
+  "X31": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "multiplicative",
+     "doppelt so",
+     64,
+     74
+    ]
+   ]
+  },
+  "X32": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "multiplicative",
+     "halb so",
+     63,
+     70
+    ]
+   ]
+  },
+  "X33": {
+   "ok": true,
+   "findings": []
+  },
+  "X34": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "multiplicative",
+     "Hälfte",
+     125,
+     131
+    ]
+   ]
+  },
+  "X35": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "multiplicative",
+     "twice",
+     60,
+     65
+    ]
+   ]
+  },
+  "X36": {
+   "ok": true,
+   "findings": []
+  },
+  "X37": {
+   "ok": false,
+   "findings": [
+    [
+     "SLOT_UNKNOWN",
+     "slot_adjacent",
+     "[[co:ADBE:ev_ebitda]]x",
+     31,
+     53
+    ]
+   ]
+  },
+  "X38": {
+   "ok": true,
+   "findings": []
+  },
+  "X39": {
+   "ok": true,
+   "findings": []
+  },
+  "X40": {
+   "ok": false,
+   "findings": [
+    [
+     "SLOT_UNKNOWN",
+     "slot_adjacent",
+     "-[[co:WDAY:net_margin]]",
+     64,
+     87
+    ]
+   ]
+  },
+  "X41": {
+   "ok": false,
+   "findings": [
+    [
+     "SLOT_UNKNOWN",
+     "slot_adjacent",
+     "$[[co:ADBE:enterprise_value]]",
+     35,
+     64
+    ]
+   ]
+  },
+  "X42": {
+   "ok": false,
+   "findings": [
+    [
+     "SLOT_UNKNOWN",
+     "slot_adjacent",
+     "[[stat:ev_revenue:median]]x",
+     33,
+     60
+    ]
+   ]
+  },
+  "X43": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "digits",
+     "37",
+     170,
+     172
+    ]
+   ]
+  },
+  "X44": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "number_word",
+     "neun",
+     64,
+     68
+    ]
+   ]
+  },
+  "X45": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "digits",
+     "1.680",
+     121,
+     126
+    ]
+   ]
+  },
+  "X46": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "number_word",
+     "fünfzehn",
+     143,
+     151
+    ]
+   ]
+  },
+  "X47": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "digits",
+     "34",
+     97,
+     99
+    ]
+   ]
+  },
+  "X48": {
+   "ok": false,
+   "findings": [
+    [
+     "NAKED_NUMBER",
+     "digits",
+     "41",
+     133,
+     135
+    ]
+   ]
+  },
+  "X49": {
+   "ok": false,
+   "findings": [
+    [
+     "SLOT_UNKNOWN",
+     "unknown_field",
+     "[[co:ADBE:free_cash_flow]]",
+     95,
+     121
+    ]
+   ]
+  },
+  "X50": {
+   "ok": false,
+   "findings": [
+    [
+     "SLOT_UNKNOWN",
+     "unknown_field",
+     "[[stat:ebit_margin:median]]",
+     87,
+     114
+    ]
+   ]
+  },
+  "X51": {
+   "ok": false,
+   "findings": [
+    [
+     "SLOT_VALUE_UNAVAILABLE",
+     "peer_skipped",
+     "[[co:ADSK:revenue]]",
+     153,
+     172
+    ]
+   ]
+  },
+  "X52": {
+   "ok": false,
+   "findings": [
+    [
+     "SLOT_UNKNOWN",
+     "unknown_field",
+     "[[co:CDNS:net_debt]]",
+     97,
+     117
+    ]
+   ]
+  },
+  "X53": {
+   "ok": false,
+   "findings": [
+    [
+     "SLOT_UNKNOWN",
+     "unknown_ticker",
+     "[[mkt:NOW:price]]",
+     26,
+     43
+    ]
+   ]
+  },
+  "X54": {
+   "ok": false,
+   "findings": [
+    [
+     "SLOT_UNKNOWN",
+     "unknown_field",
+     "[[stat:ev_ebitda:p75]]",
+     136,
+     158
+    ]
+   ]
+  },
+  "X55": {
+   "ok": false,
+   "findings": [
+    [
+     "SLOT_VALUE_UNAVAILABLE",
+     "value_none",
+     "[[co:WDAY:pe]]",
+     119,
+     133
+    ]
+   ]
+  },
+  "X56": {
+   "ok": false,
+   "findings": [
+    [
+     "SLOT_VALUE_UNAVAILABLE",
+     "value_none",
+     "[[co:WDAY:ebitda]]",
+     60,
+     78
+    ]
+   ]
+  },
+  "X57": {
+   "ok": false,
+   "findings": [
+    [
+     "SLOT_VALUE_UNAVAILABLE",
+     "value_none",
+     "[[fin:fin_0002:net_margin]]",
+     173,
+     200
+    ]
+   ]
+  },
+  "X58": {
+   "ok": false,
+   "findings": [
+    [
+     "SLOT_VALUE_UNAVAILABLE",
+     "value_none",
+     "[[co:WDAY:ev_ebitda]]",
+     114,
+     135
+    ]
+   ]
+  },
+  "X59": {
+   "ok": false,
+   "findings": [
+    [
+     "SLOT_VALUE_UNAVAILABLE",
+     "value_none",
+     "[[fin:fin_0002:revenue_yoy]]",
+     162,
+     190
+    ]
+   ]
+  },
+  "X60": {
+   "ok": false,
+   "findings": [
+    [
+     "SLOT_UNKNOWN",
+     "slot_adjacent",
+     "[[co:NOW:pe]] [[warn:W5]]",
+     56,
+     81
+    ],
+    [
+     "SLOT_VALUE_UNAVAILABLE",
+     "value_none",
+     "[[co:WDAY:pe]]",
+     128,
+     142
+    ]
+   ]
+  }
+ }
+}

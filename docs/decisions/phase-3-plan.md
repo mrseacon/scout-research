@@ -2002,6 +2002,29 @@ Statuszeile, die Mutation schlägt in 35 Tests an.
 
 ---
 
+### 12.17a Schritt 10, kostenloser Teil (2026-12-26)
+
+**Näherung, kein Messergebnis des Prompts:** Die Texte stammen von Subagenten, nicht vom Modell im Betrieb; eine Tabelle, wenige
+Autoren, eine Einstufung ohne Zweitbewertung. E-06 bleibt bis zur Live-Messung offen, der Prompt ist unverändert.
+Aufruf: `python -m eval.number_check_sample --compare eval/number_check_sample/baseline.json`.
+
+| Gruppe | Frage | Ergebnis |
+|---|---|---|
+| frei (45 Texte, wie nach dem Prompt geschrieben) | korrekter Text abgewiesen | 0 von 45 |
+| gezielt (absichtlich knifflige zulässige Wendungen; keine Rate) | korrekter Text abgewiesen | 2 von 27 |
+| falsch (genau ein Verstoß je Text) | Verstoß übersehen | 6 von 56 |
+
+Sieben Texte stehen in keinem Nenner (fünf unklar, zwei „gezielt“ mit echtem Verstoß: zwei Slots nur durch Leerzeichen getrennt).
+- **Fehlalarme:** beide in nummerierten Listen, deren Eintrag mit „Cadence“ beginnt; danach fällt auch jede folgende Listennummer.
+  Vermutliche Ursache: das Währungskürzel `CAD` wird ohne Wortende gelesen. Cadence steht im Golden Set.
+- **„Schulden minus Cash“:** „Schulden S minus Cash S“ wird angenommen (0 von 3 abgewiesen); nur das direkte „S minus S“ wird abgewiesen
+  (einzeln nachgestellt, nicht Teil der Stichprobe).
+- **Übersehen:** „Nullwachstum“, „im hohen einstelligen Bereich“, „high-teens“, „mid-single-digit“ (Klassen 11 und 12) sowie Einheit am
+  Slot, der sie schon trägt: „S %“ (gezeigt mit doppeltem Prozentzeichen) und „USD S“ (doppelte Währung).
+- **Störfälle** durch den ganzen Runner (`test_eval_disturbances.py`): abgebrochener Stream, Stillstand, Rate Limit, ungültige Tool-Argumente,
+  falsche Tool-Reihenfolge, Verweigerung, `max_tokens`, Endlosschleife (`loop_guard`, `limit_calls`), gescheiterte Einleitung. In der Schleife
+  selbst waren sie bis auf ungültige Tool-Argumente schon geprüft (LT-06, 07, 14 bis 16, 19, 20, 22, 23, 43, 44, 46, 49, M2).
+
 ## 13. Arbeitsweise mit Subagents und Guards (Sean, 2026-10-11)
 
 **Grundregel: Deterministische Prüfungen sind Skripte oder Tests; Agenten nur für Urteilsarbeit.** Was sich
@@ -2134,6 +2157,8 @@ zu machen ist; im Bericht an Sean stehen sie gesondert.
 | O-54 | 2026-12-25 | 9b-1b (Review Runde 2, mittel, Altbestand) | Slot, kombinierendes Zeichen, Slot wurde angenommen und als eine Zahl gerendert | Sofort behoben statt vertagt, weil es die Kernregel (B1) bricht und nur verschärft (Stufe A): M* direkt hinter einem Slot ist `slot_adjacent` | Erst im geplanten Gesamtreview | Bedingung in `_adjacency_problems` entfernen |
 | O-55 | 2026-12-26 | 3b (Review und corpus-adversary, hoch, Altbestand) | Neben einem Slot verdeckten kombinierende, unsichtbare und formatierende Zeichen ein Vorzeichen; aus dem Wert 5 wurden „5,5G“, „5,3M“, „5 Mrd. USD“, „-(5)“ | Zurück zur Erlaubnisliste aus 11.4 plus Markdown; Einheit neben Werten ohne eigene Einheit abgewiesen; Ausnahme für Begriffe mit Ziffer gilt nicht, wenn sie am Slot kleben; N2 und Listennummer sehen durch verdeckende Zeichen, Formatierung und Klammern. Gegenüber 26d64c8 nur strenger: 76 von 76 dort angenommenen Korpusfällen weiter angenommen, Vergleich über alle Unicode-Zeichen und 480.000 Zufallstexte ohne Lockerung; eine beim Umbau entstandene Lockerung (zwei Doppelpunkt-Zeilen vor „$3M“) vor dem Push gefunden und behoben. Zweite und dritte Korrekturrunde („(5) Mrd. USD“, „5 USD-Dividende“) nach E-09 und E-10, danach „USD 350.00 bn“ (en) und „350,00 USD Mio.“ (de); weitere fehlende Schreibweisen von Einheiten: Komplettreview (Sean, 2026-12-26) | Sperrliste weiter ergänzen (nie vollständig); Einheit nur als Restrisiko führen | Commits von 3b in `commentary.py` und `numbercheck.py` zurücknehmen |
 | O-56 | 2026-12-26 | 3b | Das macOS-Terminal schneidet Zeilen über 1023 Bytes ab; von mehrzeilig Eingefügtem ginge nur die erste Zeile ab (beides gemessen) | Standardmodul `readline`, eigenes Umschalten des Terminalmodus, Rest hinter der Zeile verwirft alles. Keine neue Abhängigkeit | Eingaben über 1000 Zeichen ablehnen (am abgeschnittenen Text nicht erkennbar); eigener Zeileneditor (mehr Code) | `_terminal_line` in `live_chat.py` zurücknehmen |
+| O-57 | 2026-12-26 | 10 (kostenloser Teil) | Die Zählregeln aus O-40 standen im Plan, der Runner berichtete nur je Szenario; ein Lauf mit Verweigerung oder `max_tokens` verschwand als „n/a“ | Abschnitt „Alle Szenarien zusammen“: automatisch Gemessenes (B1 bis B5, B7) über alle gültigen Läufe, B13 und die von Hand zu lesenden Nummern nur über Szenarien, die sie nennen; dazu „k von n Läufen mit nicht regulär beendetem Zug“ mit Grund. B1, B4, B7, B13 ohne Zielurteil (O-40 nennt keine Zählregel) | Ohne die Zahl der Abbrüche wirkt ein kleiner Nenner wie ein gutes Ergebnis | Nur Szenarien zählen, die eine Nummer nennen (kleinere Nenner) | `pooled` und `irregular_turns` samt Aufruf entfernen |
+| O-58 | 2026-12-26 | 10 (kostenloser Teil) | Fehlalarme und Lücken der Zahlenprüfung ohne API-Kosten schätzen | 135 Kommentare von Subagenten, die die Prüfung nicht kannten; blind eingestuft, bevor die Prüfung lief; abgelegt mit Ausgangswert in `eval/number_check_sample/`, Vergleich über `--compare`. Ergebnis und Grenzen: 12.17a | Dieselben Texte vor und nach dem Umbau der Zahlwörter (Paket 5) | Erst im bezahlten Satz messen | Ordner, Modul und Test entfernen |
 
 ### 14.1 Offene Restpunkte nach Schritt 9a (alle niedrig, Stand 2026-11-07)
 
@@ -2147,6 +2172,8 @@ Live-Lauf zu entscheiden oder zu erledigen.
 - * 3b: Der Prompt (`system.md`, Regel zu Slots) erlaubt zwischen zwei Slots „ein Wort oder Satzzeichen“; der Code verlangt beim Satzzeichen zusätzlich Leerraum. Prompt bleibt bis zum Live-Lauf unverändert (E-06); kostet schlimmstenfalls eine Korrekturrunde.
 - * 3b (Komplettreview, Entscheidung Sean 2026-12-26, E-10): Die Einheitenprüfung hinter einem Wert ohne eigene Einheit ist eine Wortliste und nicht vollständig. Bekannt fehlend, Wirkung wie „5 Mrd. USD“: `MEUR`, `MM`, `Bio USD` (ohne Punkt), `tn` (mittel); `kUSD`, `kEUR`, `T EUR`, `A$`, `C$`, `HK$`, `Yen`, `Pfund`, `Franken`, `SEK`, `INR`, `Punkte`, `Pkt.`, `AUD-…`, `SGD-…`, `HKD-…`, `CNY-…`, `pp-Anstieg`, `bps-Anstieg`, `(S b)` (niedrig). Ebenfalls erlaubt: `Umsatz S (Mrd. USD)`, `Umsatz in Mrd. USD: S`, Einheit im Tabellenkopf, `USD 350.00 (bn)`, `margin of negative S`. Zu prüfen: ob eine Erlaubnisliste hinter Anzahlen die Wortliste ersetzen kann.
 - 3b (niedrig): Umgehungen in Worten: `minus rund S`, unsichtbares Zeichen in `Komma` zwischen zwei Slots. Bekannte Fehlalarme: `S minus S` in einer EV-Herleitung (Ausweg „abzüglich“), `S B. Braun`, `3M / B. Braun`, `S k)` als Aufzählung; weitere in SG-44 und SG-45.
+- * Schritt 10, Stichprobe (12.17a), für die Zahlwort-Grammatik (Paket 5): übersehen werden `Null…`-Komposita („Nullwachstum“), `einstellig`, `single-digit`, `teens` (Klasse schon in Review Fable 02, Befund 6, mittel). Fehlalarm: Listennummer vor „Cadence“ (Präfix `CAD`).
+- Schritt 10 (niedrig): Einheit an einem Slot, der sie schon trägt („S %“, „USD S“), wird angenommen und doppelt gezeigt; der Wert bleibt richtig.
 - * Tagesdeckel 3 $ reicht voraussichtlich nicht für 18 Szenarien × 3 Läufe an einem Tag (O-28); Entscheidung Sean
   vor Schritt 10 (höherer Deckel für den Satz oder Satz über mehrere Tage).
 - * Preise sind von Sean zu pflegen, seit O-45 in `config/prices.local.toml` (Kopie der Vorlage); ohne sie verweigern Live-Lauf und Schätzer.

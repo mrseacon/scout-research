@@ -77,6 +77,18 @@ def test_lt_18_an_invented_tool_is_answered_with_unknown_tool() -> None:
     run.assert_invariants()
 
 
+@pytest.mark.parametrize("args", [{"query": 5}, {}, {"query": "NVDA", "extra": 1}, ["NVDA"]],
+                         ids=["falscher_typ", "pflichtfeld_fehlt", "unbekanntes_feld", "kein_objekt"])
+def test_invalid_tool_arguments_are_answered_and_the_corrected_call_runs_in_the_same_turn(args) -> None:
+    bad = use(("resolve_company", {}))
+    bad.content[0]["input"] = args
+    run = _run([bad, use(("resolve_company", {"query": "NVDA"})), say("Gefunden.")])
+    result = run.say("Suche NVDA")
+    assert codes_in(run.tool_results(1)[0]) == "INVALID_ARGUMENTS"
+    assert codes_in(run.tool_results(2)[0]) is None and result.outcome == "done"
+    run.assert_invariants()
+
+
 def test_lt_19_the_eleventh_model_call_is_never_made_and_the_results_stay_pending() -> None:
     run = _run([use(_q(i)) for i in range(12)] + [say("fertig")])
     result = run.say("Suche etwas")
