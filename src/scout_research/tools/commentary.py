@@ -235,10 +235,11 @@ def _adjacency_problems(norm: str, valid: list[tuple[Construct, SlotOk]]) -> lis
 def _unit_problems(norm: str, valid: list[tuple[Construct, SlotOk]],
                    reported: list[tuple[int, int, str]]) -> list[tuple[int, int, str]]:
     """Werte, die ohne Einheit gerendert werden (Anzahlen, Jahre, Daten), dürfen durch den Text keine bekommen."""
+    dated = re.compile(r"target_fiscal_year|price_as_of|period_end")  # Jahr oder Datum, keine Anzahl
     return [(c.a, c.b, "Dieser Wert hat keine Einheit: Schreibe weder Einheit noch Faktor dahinter und keine Währung davor.")
             for c, ok in valid
             if ok.text[-1].isdigit() and "USD" not in ok.text
-            and not any(a <= c.a and c.b <= b for a, b, _ in reported) and unit_beside(norm, c.a, c.b)]
+            and not any(a <= c.a and c.b <= b for a, b, _ in reported) and unit_beside(norm, c.a, c.b, bool(dated.search(norm, c.a, c.b)))]
 
 
 def _glued_zones(norm: str, slots: list[Construct]) -> list[tuple[int, int]]:

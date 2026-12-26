@@ -197,7 +197,7 @@ _HEADING_WORDS = 3
 """Eine Überschrift als Vorzeile ist höchstens so lang; eine längere `#`-Zeile ist ein Satz und braucht ein Satzende."""
 _CURRENCY_CODES = r"usd|eur|gbp|chf|jpy|cad|aud|sgd|hkd|cny"
 _UNIT_CORE = (
-    rf"(?:mio|mrd|tsd|us[\s\-]?dollar|{_CURRENCY_CODES}|bn|mn|prozent|percent|million|billion|milliard|trillion|thousand|tausend|dollar|euro|cents?|"
+    rf"(?:mio|mrd|tsd|us[\s\-]?(?:dollar|\$)|{_CURRENCY_CODES}|bn|mn|prozent|percent|million|billion|milliard|trillion|thousand|tausend|dollar|euro|cents?|"
     r"u\.s|x(?![^\W\d_])|(?:-?fach|mal|times)(?![^\W\d_])|[%$€£])")
 """Einheiten, Skalen, Währungen, Faktoren: gelten für die Listennummer **und** für N2."""
 _COUNT_WORDS = (
@@ -209,14 +209,20 @@ _UNIT_WORDS = rf"(?:{_UNIT_CORE}|{_COUNT_WORDS})"
 _SLOT_UNIT = (
     r"(?:(?:mio|mrd|tsd|bn|mn|usd|eur|gbp|chf|jpy|cad|aud|sgd|hkd|cny|x|-?mal|times|cents?|euros?)(?!-?[^\W\d_])|"
     r"-?(?:fach|stellig)(?:e[mnrs]?)?(?![^\W\d_])|"
-    r"prozent|percent|million|billion|milliard|trillion|thousand|tausend|(?:u\.?s\.?[\s\-]?)?dollar|[%$€£])")
+    r"prozent(?!ual|satz|ang)|percent|million|billion|milliard|trillion|thousand|tausend|"
+    r"(?:u\.?s\.?[\s\-]?)?dollar|us[\s\-]?\$|[%$€£]|"
+    r"teur(?!-?[^\W\d_])|t€|(?:mia|bio)\.|(?-i:bps?)(?!-?[^\W\d_])|basis[\s\-]?(?:punkt|points?)|promille|"
+    # einzelne Skalenbuchstaben, ohne „m. E.“, „B. Braun“, „M&A“, „b)“, „B-Aktien“
+    r"[kmb](?![^\W_]|-|&|\)|\.[ \t]?\w))")
 """Einheiten hinter einem Wert ohne eigene Einheit: wie `_UNIT_CORE`, aber Kürzel nur als ganzes Wort („S Cadence“,
-„S x-beliebige“, „S U.S. peers“ bleiben), dazu „-stellig“."""
+„S x-beliebige“, „S U.S. peers“, „S prozentual“ bleiben), dazu „-stellig“."""
 _UNIT_AFTER_LIST_NUMBER = re.compile(rf"[ \t]+(?:{_UNIT_WORDS}|[*_`]+{_SLOT_UNIT})", re.IGNORECASE)
 """Einheit, Skala, Faktor oder Mengenwort hinter der Nummer: dann ist es eine Menge („3. Mal“, „12) Peers“), keine Listennummer."""
 _ENDS_IN_NUMBER = re.compile(r"[0-9](?:[KkMmBbTt]|x|st|nd|rd|th)?$", re.IGNORECASE)
-_QUANTITY_AFTER = re.compile(rf"(?:[^\w.,;:!?|]|_)*{_UNIT_CORE}", re.IGNORECASE)
-_SLOT_UNIT_AFTER = re.compile(rf"(?:[^\w.,;:!?()|]|_)*{_SLOT_UNIT}", re.IGNORECASE)
+_QUANTITY_AFTER = re.compile(rf"(?:[\s\-]*{_UNIT_CORE}|(?:[^\w.,;:!?|]|_)*{_SLOT_UNIT})", re.IGNORECASE)
+"""Hinter einem Namen: über Leerraum und Strich jede Einheit („3M Mio-Umsatz“), über andere Zeichen nur ganze Wörter
+(„3M & Cadence“, „3M (U.S.)“ bleiben)."""
+_SLOT_UNIT_AFTER = re.compile(rf"(?:[^\w.,;:!?(|]|_)*{_SLOT_UNIT}", re.IGNORECASE)
 _CURRENCY_BEFORE = re.compile(rf"(?<![A-Za-z])(?:{_CURRENCY_CODES}|us-?\$|us-?dollars?|dollars?|euros?)$", re.IGNORECASE)
 _SIGNS_BEFORE = "+−±≈~≥≤<>="
 _WRAP = "*_`\"'“”„‚‘’«»‹›([{"
@@ -239,12 +245,13 @@ def _currency_before(prefix: str) -> bool:
     return any(ch in "$€£" for ch in prefix[i:]) or bool(_CURRENCY_BEFORE.search(prefix[max(0, i - 12):i]))
 
 
-def _currency_directly(prefix: str) -> bool:
-    """Währung vor einem Slot: dazwischen nur Leerraum, Formatierung, Anführungszeichen und Klammern (nicht „:“)."""
-    i = len(prefix)
-    while i and (prefix[i - 1].isspace() or prefix[i - 1] in _WRAP + ")]}"):
+def _currency_directly(prefix: str, dated: bool) -> bool:
+    """Währung vor einem Slot: dazwischen weder Buchstabe noch Ziffer noch Satz- oder Tabellengrenze; bei Jahr und Datum
+    (`dated`) trennt auch „(“ („in USD (2025)“)."""
+    i, stop = len(prefix), ".,;:!?|(" if dated else ".,;:!?|"
+    while i and not (prefix[i - 1].isalnum() or prefix[i - 1] in stop):
         i -= 1
-    return prefix[i - 1: i] in ("$", "€", "£") or bool(_CURRENCY_BEFORE.search(prefix[max(0, i - 12):i]))
+    return any(ch in "$€£" for ch in prefix[i:]) or bool(_CURRENCY_BEFORE.search(prefix[max(0, i - 12):i]))
 
 
 def _signed(prefix: str) -> bool:
@@ -275,12 +282,12 @@ def _reads_as_quantity(norm: str, a: int, b: int) -> bool:
             or any(_currency_before(head) or _signed(head) for head in _readings(before)))
 
 
-def unit_beside(norm: str, a: int, b: int) -> bool:
+def unit_beside(norm: str, a: int, b: int, dated: bool = False) -> bool:
     """Ob neben `[a, b)`, einem Wert ohne eigene Einheit, eine Einheit dahinter oder eine Währung davor steht."""
     before, after = _window(norm, a, -1), _window(norm, b, 1)
     return (before is None or after is None
             or any(_SLOT_UNIT_AFTER.match(rest) for rest in _readings(after))
-            or any(_currency_directly(head) for head in _readings(before)))
+            or any(_currency_directly(head, dated) for head in _readings(before)))
 
 
 _CIK = re.compile(r"(?<![A-Za-z0-9])CIK[  ]+(?P<v>[0-9]{10})(?![0-9])")

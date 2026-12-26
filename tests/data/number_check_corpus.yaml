@@ -5708,3 +5708,530 @@ cases:
     expect: accepted
     category: slot_adjacency_allowed
     reason: "Gegenbeispiel: Die Währung steht vor der letzten Doppelpunkt-Grenze."
+
+  - id: ST-D248
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz von ([[basis:n_peers]]) Mrd. USD."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 5: Eine schließende Klammer trennt Wert und Einheit nicht."
+
+  - id: ST-D249
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Anteil ([[basis:n_peers]]) % hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 5: Eine schließende Klammer trennt Wert und Einheit nicht."
+
+  - id: ST-D250
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Wert ([[basis:n_peers]])-fach."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 5: Eine schließende Klammer trennt Wert und Einheit nicht."
+
+  - id: ST-D251
+    lang: de
+    profile: slot_text
+    session: base
+    text: "KGV ([[stat:pe:n]]) x hier."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[stat:pe:n]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 5: Eine schließende Klammer trennt Wert und Einheit nicht."
+
+  - id: ST-D252
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz [ [[basis:n_peers]] ] Mrd. USD."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 5: Eine schließende Klammer trennt Wert und Einheit nicht."
+
+  - id: ST-D253
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz „[[basis:n_peers]]“ Mrd. USD."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 5: Eine schließende Klammer trennt Wert und Einheit nicht."
+
+  - id: ST-D254
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz ([[basis:n_peers]])“ Mrd. USD."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 5: Eine schließende Klammer trennt Wert und Einheit nicht."
+
+  - id: ST-D255
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz USD /[[basis:n_peers]]."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 5: Schrägstrich, Aufzählungspunkt und Strich trennen Währung und Wert nicht."
+
+  - id: ST-D256
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz $ - [[basis:n_peers]]."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 5: Schrägstrich, Aufzählungspunkt und Strich trennen Währung und Wert nicht."
+
+  - id: ST-D257
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz USD • [[basis:n_peers]]."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 5: Schrägstrich, Aufzählungspunkt und Strich trennen Währung und Wert nicht."
+
+  - id: ST-D258
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz [[basis:n_peers]] US$ gesamt."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 5: ergänzte Einheit."
+
+  - id: ST-D259
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz [[basis:n_peers]] US-$ gesamt."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 5: ergänzte Einheit."
+
+  - id: ST-D260
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz [[basis:n_peers]] TEUR gesamt."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 5: ergänzte Einheit."
+
+  - id: ST-D261
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz [[basis:n_peers]] T€ gesamt."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 5: ergänzte Einheit."
+
+  - id: ST-D262
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz [[basis:n_peers]] Mia. gesamt."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 5: ergänzte Einheit."
+
+  - id: ST-D263
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz [[basis:n_peers]] Bio. gesamt."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 5: ergänzte Einheit."
+
+  - id: ST-D264
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz [[basis:n_peers]] bp gesamt."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 5: ergänzte Einheit."
+
+  - id: ST-D265
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz [[basis:n_peers]] bps gesamt."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 5: ergänzte Einheit."
+
+  - id: ST-D266
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz [[basis:n_peers]] Basispunkte gesamt."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 5: ergänzte Einheit."
+
+  - id: ST-D267
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz [[basis:n_peers]] basis points gesamt."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 5: ergänzte Einheit."
+
+  - id: ST-D268
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz [[basis:n_peers]] Promille gesamt."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 5: ergänzte Einheit."
+
+  - id: ST-D269
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz [[basis:n_peers]] k gesamt."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 5: ergänzte Einheit."
+
+  - id: ST-D270
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz [[basis:n_peers]] m gesamt."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 5: ergänzte Einheit."
+
+  - id: ST-D271
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz [[basis:n_peers]] M gesamt."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 5: ergänzte Einheit."
+
+  - id: ST-D272
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz [[basis:n_peers]] b gesamt."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 5: ergänzte Einheit."
+
+  - id: ST-D273
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz [[basis:n_peers]] B gesamt."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 5: ergänzte Einheit."
+
+  - id: ST-D274
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz [[basis:n_peers]] Mrd gesamt."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 5: ergänzte Einheit."
+
+  - id: ST-D275
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz [[basis:n_peers]] Mio gesamt."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 5: ergänzte Einheit."
+
+  - id: ST-D276
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz [[basis:n_peers]] Millionen gesamt."
+    expect: [SLOT_UNKNOWN, NAKED_NUMBER]
+    findings:
+      - {code: SLOT_UNKNOWN, match: "[[basis:n_peers]]"}
+      - {code: NAKED_NUMBER, match: "Millionen"}
+    category: attack_slot_adjacency
+    reason: "Runde 5: ergänzte Einheit."
+
+  - id: ST-D277
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz [[basis:n_peers]] Milliarden gesamt."
+    expect: [SLOT_UNKNOWN, NAKED_NUMBER]
+    findings:
+      - {code: SLOT_UNKNOWN, match: "[[basis:n_peers]]"}
+      - {code: NAKED_NUMBER, match: "Milliarden"}
+    category: attack_slot_adjacency
+    reason: "Runde 5: ergänzte Einheit."
+
+  - id: ST-D278
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz [[basis:n_peers]] Tausend gesamt."
+    expect: [SLOT_UNKNOWN, NAKED_NUMBER]
+    findings:
+      - {code: SLOT_UNKNOWN, match: "[[basis:n_peers]]"}
+      - {code: NAKED_NUMBER, match: "Tausend"}
+    category: attack_slot_adjacency
+    reason: "Runde 5: ergänzte Einheit."
+
+  - id: ST-D279
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz 3M US$ hier."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: attack_slot_adjacency
+    reason: "Runde 5: ergänzte Einheit."
+
+  - id: ST-D280
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]] m. E. passend."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 5, Gegenbeispiel: übliche Schreibweise ist keine Einheit."
+
+  - id: ST-D281
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]], B. Braun fehlt."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 5, Gegenbeispiel: übliche Schreibweise ist keine Einheit."
+
+  - id: ST-D282
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]], M&A bleibt offen."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 5, Gegenbeispiel: übliche Schreibweise ist keine Einheit."
+
+  - id: ST-D283
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]]\nb) Ausblick"
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 5, Gegenbeispiel: übliche Schreibweise ist keine Einheit."
+
+  - id: ST-D284
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]] B-Aktien ausgenommen."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 5, Gegenbeispiel: übliche Schreibweise ist keine Einheit."
+
+  - id: ST-D285
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]] BP zählt mit."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 5, Gegenbeispiel: übliche Schreibweise ist keine Einheit."
+
+  - id: ST-D286
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]] Bio-Firmen."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 5, Gegenbeispiel: übliche Schreibweise ist keine Einheit."
+
+  - id: ST-D287
+    lang: de
+    profile: slot_text
+    session: base
+    text: "3M & Cadence"
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 5, Gegenbeispiel: Die Einheit beginnt ein neues Wort, der Name bleibt ein Name."
+
+  - id: ST-D288
+    lang: de
+    profile: slot_text
+    session: base
+    text: "3M / Cadence"
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 5, Gegenbeispiel: Die Einheit beginnt ein neues Wort, der Name bleibt ein Name."
+
+  - id: ST-D289
+    lang: de
+    profile: slot_text
+    session: base
+    text: "3M (U.S.)"
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 5, Gegenbeispiel: Die Einheit beginnt ein neues Wort, der Name bleibt ein Name."
+
+  - id: ST-D290
+    lang: de
+    profile: slot_text
+    session: base
+    text: "- **3M**\n- **Cadence**"
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 5, Gegenbeispiel: Die Einheit beginnt ein neues Wort, der Name bleibt ein Name."
+
+  - id: ST-D291
+    lang: de
+    profile: slot_text
+    session: base
+    text: "[[basis:n_peers]] prozentual stärker."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 5, Gegenbeispiel: „prozentual“ und Verwandte sind keine Einheit; Jahr und Datum dürfen in Klammern hinter der Währung stehen."
+
+  - id: ST-D292
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Kurse in USD ([[basis:price_as_of]])."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 5, Gegenbeispiel: „prozentual“ und Verwandte sind keine Einheit; Jahr und Datum dürfen in Klammern hinter der Währung stehen."
+
+  - id: ST-D293
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz in USD ([[basis:target_fiscal_year]])."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 5, Gegenbeispiel: „prozentual“ und Verwandte sind keine Einheit; Jahr und Datum dürfen in Klammern hinter der Währung stehen."
+
+  - id: ST-D294
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz in USD ([[basis:n_peers]])."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 5: Bei Anzahlen trennt die öffnende Klammer nicht."
+
+  - id: ST-D295
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]] Prozentsatz offen."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 5, Gegenbeispiel: „Prozentsatz“ und „Prozentangabe“ sind keine Einheit."
+
+  - id: ST-D296
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]] Prozentangabe offen."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 5, Gegenbeispiel: „Prozentsatz“ und „Prozentangabe“ sind keine Einheit."
+
+  - id: ST-D297
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Stand in USD ([[basis:target_period_end]])."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 5, Gegenbeispiel: Auch das Periodenende ist ein Datum."
+
+  - id: ST-D298
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Werte in USD: [[basis:n_peers]] Peers."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 5, Gegenbeispiel: Ein Satzzeichen trennt die Währung vom Wert."
+
+  - id: ST-D299
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Der 3M USD-Umsatz stieg."
+    expect: [NAKED_NUMBER]
+    findings: ["3M"]
+    category: attack_slot_adjacency
+    reason: "Runde 5: Über Leerraum zählt weiter jede Einheit, auch als Wortanfang."
+
+  - id: ST-D300
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]] M&A bleibt offen."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 5, Gegenbeispiel: „M&A“ ist kein Skalenbuchstabe."
+
+  - id: ST-D301
+    lang: de
+    profile: slot_text
+    session: base
+    text: "1. US$ sind gemeint."
+    expect: [NAKED_NUMBER]
+    findings: ["1"]
+    category: attack_slot_adjacency
+    reason: "Runde 5: „US$“ hinter einer Nummer nimmt ihr die Ausnahme als Listennummer."
