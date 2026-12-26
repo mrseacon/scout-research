@@ -6235,3 +6235,314 @@ cases:
     findings: ["1"]
     category: attack_slot_adjacency
     reason: "Runde 5: „US$“ hinter einer Nummer nimmt ihr die Ausnahme als Listennummer."
+
+  - id: ST-D302
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Ein [[basis:n_peers]]-Mio-USD-Deal."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 6: Ein Bindestrich hinter der Einheit hebt die Sperre nicht auf."
+
+  - id: ST-D303
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz [[basis:n_peers]] Mrd-Umsatz."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 6: Ein Bindestrich hinter der Einheit hebt die Sperre nicht auf."
+
+  - id: ST-D304
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Eine [[basis:n_peers]] USD-Dividende."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 6: Ein Bindestrich hinter der Einheit hebt die Sperre nicht auf."
+
+  - id: ST-D305
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Eine [[basis:n_peers]]-USD-Dividende."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 6: Ein Bindestrich hinter der Einheit hebt die Sperre nicht auf."
+
+  - id: ST-D306
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Ein [[basis:n_peers]] TEUR-Betrag."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 6: Ein Bindestrich hinter der Einheit hebt die Sperre nicht auf."
+
+  - id: ST-D307
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Ein [[basis:n_peers]] MUSD-Betrag."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 6: Ein Bindestrich hinter der Einheit hebt die Sperre nicht auf."
+
+  - id: ST-D308
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Ein [[basis:n_peers]] Mio‐Deal."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 6: Ein Bindestrich hinter der Einheit hebt die Sperre nicht auf."
+
+  - id: ST-D309
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Ein [[basis:n_peers]]‐Mrd-Umsatz."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 6: Ein Bindestrich hinter der Einheit hebt die Sperre nicht auf."
+
+  - id: ST-D310
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Ein [[basis:n_peers]] Mio‑Deal."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 6: Ein Bindestrich hinter der Einheit hebt die Sperre nicht auf."
+
+  - id: ST-D311
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Ein [[basis:n_peers]]‑Mrd-Umsatz."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 6: Ein Bindestrich hinter der Einheit hebt die Sperre nicht auf."
+
+  - id: ST-D312
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Ein [[basis:n_peers]] Mio–Deal."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 6: Ein Bindestrich hinter der Einheit hebt die Sperre nicht auf."
+
+  - id: ST-D313
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Ein [[basis:n_peers]]–Mrd-Umsatz."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 6: Ein Bindestrich hinter der Einheit hebt die Sperre nicht auf."
+
+  - id: ST-D314
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Ein [[basis:n_peers]] Mio—Deal."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 6: Ein Bindestrich hinter der Einheit hebt die Sperre nicht auf."
+
+  - id: ST-D315
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Ein [[basis:n_peers]]—Mrd-Umsatz."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 6: Ein Bindestrich hinter der Einheit hebt die Sperre nicht auf."
+
+  - id: ST-D316
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]] CAD-Anbieter."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 6, Gegenbeispiel: Länder-, Anbieter- und Kopplungswörter sind keine Einheit."
+
+  - id: ST-D317
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]] Euro-Länder."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 6, Gegenbeispiel: Länder-, Anbieter- und Kopplungswörter sind keine Einheit."
+
+  - id: ST-D318
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]] x-beliebige."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 6, Gegenbeispiel: Länder-, Anbieter- und Kopplungswörter sind keine Einheit."
+
+  - id: ST-D319
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]] US-Unternehmen."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 6, Gegenbeispiel: Länder-, Anbieter- und Kopplungswörter sind keine Einheit."
+
+  - id: ST-D320
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die 3M (USD-Basis) zählt."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 6, Gegenbeispiel: Die Bindestrich-Regel gilt nicht für Namen."
+
+  - id: ST-D321
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Der Umsatz liegt bei [[basis:n_peers]] M. Das ist viel."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 6: Skalenbuchstabe am Satzende oder in Klammern."
+
+  - id: ST-D322
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz ([[basis:n_peers]] M) gesamt."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 6: Skalenbuchstabe am Satzende oder in Klammern."
+
+  - id: ST-D323
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz ([[basis:n_peers]] m) gesamt."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 6: Skalenbuchstabe am Satzende oder in Klammern."
+
+  - id: ST-D324
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz ([[basis:n_peers]] k) gesamt."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 6: Skalenbuchstabe am Satzende oder in Klammern."
+
+  - id: ST-D325
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz ([[basis:n_peers]] B) gesamt."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 6: Skalenbuchstabe am Satzende oder in Klammern."
+
+  - id: ST-D326
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Peers: [[basis:n_peers]] m. E. passend."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 6, Gegenbeispiel: „m. E.“ und die Aufzählung „a) … b)“ sind keine Einheit."
+
+  - id: ST-D327
+    lang: de
+    profile: slot_text
+    session: base
+    text: "a) Peers: [[basis:n_peers]] b) Ausblick"
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 6, Gegenbeispiel: „m. E.“ und die Aufzählung „a) … b)“ sind keine Einheit."
+
+  - id: ST-D328
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz [[basis:n_peers]] Mia USD gesamt."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 6: weitere Schreibweise einer Einheit."
+
+  - id: ST-D329
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz [[basis:n_peers]] MUSD gesamt."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 6: weitere Schreibweise einer Einheit."
+
+  - id: ST-D330
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz [[basis:n_peers]] BPS gesamt."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 6: weitere Schreibweise einer Einheit."
+
+  - id: ST-D331
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz [[basis:n_peers]] pp gesamt."
+    expect: [SLOT_UNKNOWN]
+    findings: ["[[basis:n_peers]]"]
+    category: attack_slot_adjacency
+    reason: "Runde 6: weitere Schreibweise einer Einheit."
+
+  - id: ST-D332
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz in USD ([[co:ADBE:fiscal_year]])."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 6, Gegenbeispiel: Geschäftsjahr ist ein Jahr, keine Anzahl."
+
+  - id: ST-D333
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Umsatz in USD ([[fin:fin_0001:fiscal_year]])."
+    expect: accepted
+    category: slot_adjacency_allowed
+    reason: "Runde 6, Gegenbeispiel: Geschäftsjahr ist ein Jahr, keine Anzahl."

@@ -211,9 +211,9 @@ _SLOT_UNIT = (
     r"-?(?:fach|stellig)(?:e[mnrs]?)?(?![^\W\d_])|"
     r"prozent(?!ual|satz|ang)|percent|million|billion|milliard|trillion|thousand|tausend|"
     r"(?:u\.?s\.?[\s\-]?)?dollar|us[\s\-]?\$|[%$€£]|"
-    r"teur(?!-?[^\W\d_])|t€|(?:mia|bio)\.|(?-i:bps?)(?!-?[^\W\d_])|basis[\s\-]?(?:punkt|points?)|promille|"
-    # einzelne Skalenbuchstaben, ohne „m. E.“, „B. Braun“, „M&A“, „b)“, „B-Aktien“
-    r"[kmb](?![^\W_]|-|&|\)|\.[ \t]?\w))")
+    r"(?:teur|musd|mia|pp|(?-i:bps?|BPS))(?!-?[^\W\d_])|t€|bio\.|basis[\s\-]?(?:punkt|points?)|promille|"
+    # einzelne Skalenbuchstaben, ohne „m. E.“, „M&A“, „B-Aktien“ und die Aufzählung „b)“ (nur klein: „(5 M)“ zählt)
+    r"[kmb](?![^\W_]|-|&|(?<=(?-i:b))\)|\.[ \t]?\w\.))")
 """Einheiten hinter einem Wert ohne eigene Einheit: wie `_UNIT_CORE`, aber Kürzel nur als ganzes Wort („S Cadence“,
 „S x-beliebige“, „S U.S. peers“, „S prozentual“ bleiben), dazu „-stellig“."""
 _UNIT_AFTER_LIST_NUMBER = re.compile(rf"[ \t]+(?:{_UNIT_WORDS}|[*_`]+{_SLOT_UNIT})", re.IGNORECASE)
@@ -222,7 +222,10 @@ _ENDS_IN_NUMBER = re.compile(r"[0-9](?:[KkMmBbTt]|x|st|nd|rd|th)?$", re.IGNORECA
 _QUANTITY_AFTER = re.compile(rf"(?:[\s\-]*{_UNIT_CORE}|(?:[^\w.,;:!?|]|_)*{_SLOT_UNIT})", re.IGNORECASE)
 """Hinter einem Namen: über Leerraum und Strich jede Einheit („3M Mio-Umsatz“), über andere Zeichen nur ganze Wörter
 („3M & Cadence“, „3M (U.S.)“ bleiben)."""
-_SLOT_UNIT_AFTER = re.compile(rf"(?:[^\w.,;:!?(|]|_)*{_SLOT_UNIT}", re.IGNORECASE)
+_SLOT_UNIT_AFTER = re.compile(
+    rf"(?:[^\w.,;:!?(|]|_)*(?:{_SLOT_UNIT}|(?:mio|mrd|tsd|bn|mn|teur|musd|usd|eur|gbp|chf|jpy)-)", re.IGNORECASE)
+"""Hinter einem Wert zählt das Kürzel auch vor einem Bindestrich („5 Mio-USD-Deal“); „CAD-Anbieter“ bleibt. Nicht für
+Namen: „3M (USD-Basis)“."""
 _CURRENCY_BEFORE = re.compile(rf"(?<![A-Za-z])(?:{_CURRENCY_CODES}|us-?\$|us-?dollars?|dollars?|euros?)$", re.IGNORECASE)
 _SIGNS_BEFORE = "+−±≈~≥≤<>="
 _WRAP = "*_`\"'“”„‚‘’«»‹›([{"
