@@ -9817,3 +9817,217 @@ cases:
     expect: accepted
     category: plain
     reason: "Gewöhnlicher Text ohne Größe bleibt frei (E-12, Gegenprobe)."
+
+  - id: ST-F246
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "CRM is a quarter richer than ADBE."
+    expect: [NAKED_NUMBER]
+    findings: ["a quarter"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Abschluss Runde 3)."
+
+  - id: ST-F247
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE's margin is a quarter wider than CRM's."
+    expect: [NAKED_NUMBER]
+    findings: ["a quarter"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Abschluss Runde 3)."
+
+  - id: ST-F248
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "CRM is valued a quarter under the median."
+    expect: [NAKED_NUMBER]
+    findings: ["a quarter"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Abschluss Runde 3)."
+
+  - id: ST-F249
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE is a quarter ahead of CRM on margin."
+    expect: [NAKED_NUMBER]
+    findings: ["a quarter"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Abschluss Runde 3)."
+
+  - id: ST-F250
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "The margin is a quarter better."
+    expect: [NAKED_NUMBER]
+    findings: ["a quarter"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Abschluss Runde 3)."
+
+  - id: ST-F251
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "CRM is a quarter pricier than ADBE."
+    expect: [NAKED_NUMBER]
+    findings: ["a quarter"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Abschluss Runde 3)."
+
+  - id: ST-F252
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "The premium amounts to a quarter."
+    expect: [NAKED_NUMBER]
+    findings: ["a quarter"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Abschluss Runde 3)."
+
+  - id: ST-F253
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE trades at a quarter to the median."
+    expect: [NAKED_NUMBER]
+    findings: ["a quarter"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Abschluss Runde 3)."
+
+  - id: ST-F254
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE is doubly profitable."
+    expect: [NAKED_NUMBER]
+    findings: ["doubly"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Abschluss Runde 3)."
+
+  - id: ST-F255
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE is a quarter stronger on margin."
+    expect: [NAKED_NUMBER]
+    findings: ["a quarter"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Abschluss Runde 3)."
+
+  - id: ST-F256
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "CRM looks a quarter overvalued."
+    expect: [NAKED_NUMBER]
+    findings: ["a quarter"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Abschluss Runde 3)."
+
+  - id: ST-F257
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "CRM trades at a discount of a quarter."
+    expect: [NAKED_NUMBER]
+    findings: ["a quarter"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Abschluss Runde 3)."
+
+  - id: ST-F258
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "The margin is one quarter that of NOW."
+    expect: [NAKED_NUMBER]
+    findings: ["one quarter"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Abschluss Runde 3)."
+
+  - id: ST-F259
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE sits a full quarter below the median."
+    expect: [NAKED_NUMBER]
+    findings: ["a full quarter"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Abschluss Runde 3)."
+
+  - id: ST-F260
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE fell by almost a quarter earlier this year."
+    expect: [NAKED_NUMBER]
+    findings: ["a quarter"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Abschluss Runde 3)."
+
+  - id: ST-F261
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "The multiple would have to halve."
+    expect: [NAKED_NUMBER]
+    findings: ["halve"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Abschluss Runde 3)."
+
+  - id: ST-F262
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE grew faster than peers in a quarter."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größe bleibt frei (E-12, Gegenprobe)."
+
+  - id: ST-F263
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "The fiscal years end about a quarter apart."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größe bleibt frei (E-12, Gegenprobe)."
+
+  - id: ST-F264
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "The 10-K is more than a quarter old."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größe bleibt frei (E-12, Gegenprobe)."
+
+  - id: ST-F265
+    lang: de
+    profile: slot_text
+    session: base
+    text: "CRM ist vergleichbar in Größenordnung und Geschäftsmodell."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größe bleibt frei (E-12, Gegenprobe)."
+
+  - id: ST-F266
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Umsätze sind nicht doppelt zu zählen."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größe bleibt frei (E-12, Gegenprobe)."
+
+  - id: ST-F267
+    lang: de
+    profile: slot_text
+    session: base
+    text: "MSFT wird der Transparenz halber genannt."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größe bleibt frei (E-12, Gegenprobe)."

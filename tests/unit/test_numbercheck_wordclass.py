@@ -799,7 +799,7 @@ def test_round_three_ordinary_phrases_stay_accepted(text: str) -> None:
 
 _VERBS = ["fell", "rose", "grew", "dropped", "declined", "gained", "lost", "shed", "slipped", "climbed", "jumped", "shrank"]
 ROUND_THREE_ADDENDUM = {
-    "halber": ["in halber Höhe", "zu halber Bewertung", "Reform halber", "der Ordnung halbe", "der Ordnung halbem"],
+    "halber": ["Vorsicht halber", "in halber Höhe", "zu halber Bewertung", "Reform halber", "der Ordnung halbe", "der Ordnung halbem"],
     "quarter_verb": [f"{v}{m} a quarter" for v in _VERBS for m in ("", " roughly", " sharply", " about", " almost", " nearly", " over")],
     "quarter_liste": [f"a quarter {w}" for w in ("off", "fewer", "as large")],
     "magnitude": [f"a magnitude {w}" for w in ("above", "below", "higher", "lower", "larger", "smaller", "greater", "more", "less")]
@@ -814,10 +814,60 @@ def test_every_round_three_addendum_form_is_a_naked_number(group: str) -> None:
 
 
 @pytest.mark.parametrize("text", [
-    "der Vollständigkeit halber", "der Ordnung halber", "der Einfachheit halber", "der Form halber", "Vorsicht halber",
-    "It fell a quarter ago", "It rose a quarter earlier", "It grew a quarter later", "headquartered in San Jose",
+    "der Vollständigkeit halber", "der Ordnung halber", "der Einfachheit halber", "der Form halber",
+    "It fell a quarter ago", "headquartered in San Jose",
 ])
 def test_round_three_addendum_ordinary_phrases_stay_accepted(text: str) -> None:
+    session = _names_session("Adobe Inc.")
+    for profile in _PROFILES:
+        result = check_text(session, f"Note: {text}.", profile)
+        assert result.ok, (text, profile, [p.match for p in result.problems])
+
+
+# --- Abschluss Runde 3: „a quarter“ ist immer ein Anteil, außer im geschlossenen Zeitkontext ------------------------------
+
+_AFTER_QUARTER = ["richer", "wider", "under", "ahead", "better", "pricier", "stronger", "overvalued", "to the median", "of",
+                  "that of CRM", "on margin", "cheaper", "behind", "short", "beyond", "larger", "smaller", "weaker", "thinner",
+                  "deeper", "versus CRM", "against peers", "compared with CRM", "in total"]
+_BEFORE_QUARTER = ["is", "trades", "sits", "looks", "amounts to", "stands", "remains", "fell"]
+_TIME_AFTER = ["ago", "old", "apart", "end", "ends", "ending", "when", "where", "with", "marked", "in which", "to quarter",
+               "to the next", "earlier", "later"]
+_TIME_BEFORE = ["in", "per", "every", "each", "within", "for", "during", "after", "from", "between"]
+
+ROUND_THREE_CLOSE = {
+    "quarter_anteil": [f"{v} {o}{m} quarter {w}" for v in _BEFORE_QUARTER for o in ("a", "one") for m in ("",)
+                       for w in _AFTER_QUARTER],
+    "quarter_zusatz": [f"{o} {m} quarter below" for o in ("a", "one") for m in ("full", "whole", "good", "mere")],
+    "quarter_by": [f"by{m} a quarter {w}" for m in ("", " almost", " about") for w in _TIME_AFTER],
+    "quarter_than_verb": [f"{v} a quarter {w}" for v in ("than", "than about", "fell", "rose sharply", "lost nearly")
+                          for w in ("earlier", "later")],
+    "one_quarter": ["in one-quarter", "one-quarter end"],
+    "halve": ["halve", "halves", "halved", "halving", "doubly"],
+    "halber": ["zu halber Bewertung", "die Hälfte, der halber Teil"],
+    "doppelt": ["doppelt zu teuer", "doppelt gezielt"],
+    "groesse": ["in Größenordnungen", "nach Größenordnung mehr", "um eine Größenordnung", "an order of magnitude",
+                "the same orders of magnitude", "und Größenordnung über dem Peer"],
+}
+
+
+@pytest.mark.parametrize("group", ROUND_THREE_CLOSE)
+def test_every_round_three_closing_form_is_a_naked_number(group: str) -> None:
+    missed = _misses(ROUND_THREE_CLOSE[group], "Das ist {}")
+    assert not missed, f"{len(missed)} ohne Fundstelle: {missed[:30]}"
+
+
+@pytest.mark.parametrize("text", [
+    *(f"{w} {o} quarter" for w in _TIME_BEFORE for o in ("a", "one", "a full")),
+    *(f"the news came a quarter {w}" for w in _TIME_AFTER),
+    "a weak quarter", "a strong quarter", "a fiscal quarter", "more than a quarter old", "than a quarter ago",
+    "der Transparenz halber", "der Übersicht halber", "der Fairness halber", "des Friedens halber",
+    "doppelt zu zählen", "doppelt gezählte Posten", "doppelt einbezogen", "doppelt angerechnet",
+    "in Größenordnung und Modell", "nach Größenordnung sortiert", "zur Größenordnung", "Branche und Größenordnung",
+    "mit ihrer Größenordnung", "von seiner Größenordnung", "von gleicher Größenordnung", "von ähnlicher Größenordnung",
+    "von vergleichbarer Größenordnung", "the same order of magnitude", "a similar order of magnitude",
+    "of comparable order of magnitude", "no single figure for growth",
+])
+def test_round_three_closing_ordinary_phrases_stay_accepted(text: str) -> None:
     session = _names_session("Adobe Inc.")
     for profile in _PROFILES:
         result = check_text(session, f"Note: {text}.", profile)

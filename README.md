@@ -109,7 +109,7 @@ cp .env.example .env
 Fill `EDGAR_CONTACT_EMAIL` in `.env` with a real contact address (SEC fair-access policy). The steps below need neither a Finnhub nor an Anthropic key. Never put the Anthropic key into `.env`: a live run takes it only from the shell environment and refuses to start if `.env` contains one.
 
 ```bash
-pytest                        # 4294 passed
+pytest                        # 4394 passed
 python -m eval.seed_compare   # offline: extractor vs. golden set, uses fixtures
 scout-research chat --scripted        # demo with invented companies, no network, no model
 python -m eval.run_scenarios          # dry run of the 18 scenarios, report under runs/eval/

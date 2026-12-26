@@ -354,3 +354,8 @@ def test_round_three_fraction_and_magnitude_words_are_reported() -> None:
     for word in ("halbem", "hälftig", "gedrittelt", "geviertelt", "doppelt", "Größenordnung", "Groessenordnungen",
                  "orders of magnitude", "by a quarter", "about a quarter"):
         assert _scan({"kind": "text", "text": "x", "model_text": f"Das ist {word} hier."}), word
+
+
+def test_halve_and_doubly_are_reported() -> None:
+    for word in ("halve", "halved", "doubly"):
+        assert _scan({"kind": "text", "text": "x", "model_text": f"It is {word} here."}), word

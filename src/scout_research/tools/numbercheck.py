@@ -570,7 +570,7 @@ _SIZE_WORDS = (r"(?:growth|rate|range|level|percent|percentage|margins?|multiple
                r"expansion|rise|decline)")
 _SIZE_WORD = re.compile(_SIZE_WORDS, re.I)
 _WINDOW = rf"(?:{_SEPS}+{_W}){{0,2}}?"
-"""Höchstens zwei Wörter dazwischen („HSD organic revenue growth“, „by about a quarter“)."""
+"""Höchstens zwei Wörter dazwischen („HSD organic revenue growth“, „single figure organic revenue growth“)."""
 _CODE_WORD = rf"{_SEPS}+(?:codes?|coded|codiert|kodiert){_END}"
 _PEOPLE_BEFORE = re.compile(
     rf"{_START}(?:for|among|f(?:ü|ue?)r|unter|bei|(?:kids|children|tweens|adults|parents|women|men){_SEPS}+(?:and|or))"
@@ -589,6 +589,9 @@ _DE_ORDER = r"gr(?:ö|o)(?:ß|ss)enordnung(?:en)?"
 _ORDER_REFERENCE = re.compile(
     rf"{_START}(?:der|die|dieser|diese|welcher|einer|derselben|dieselbe|(?:gleiche|(?:ä|a)hnliche|vergleichbare)[nr]?)"
     rf"{_SEPS}+$", re.I)
+_ORDER_SINGULAR = re.compile(rf"{_START}(?:in|nach|zur|und|ihrer|seiner){_SEPS}+$", re.I)
+"""Weitere Bezugswörter, nur vor der Einzahl („nach Größenordnung sortiert“)."""
+_ORDER_SAME = re.compile(rf"{_START}(?:same|similar|comparable){_SEPS}+$", re.I)
 _ORDER_COMPARED = re.compile(
     rf"{_SEPS}+(?:(?:ü|u)ber|unter|oberhalb|unterhalb|mehr|dar(?:ü|u)ber|darunter|"
     rf"(?:h[oö]her|gr[oö](?:ß|ss)er|kleiner|niedriger|teurer|billiger|profitabler)(?:e[mnrs]?)?){_END}", re.I)
@@ -615,6 +618,8 @@ def _english_digit_count(m: re.Match) -> bool:
         return False
     if head != "single":
         return True
+    if re.search(r"\s", sep) and re.search(rf"{_START}no{_SEPS}+$", m.string[max(0, m.start() - 8):m.start()], re.I):
+        return False
     if re.match(_CODE_WORD, rest, re.I):
         return False
     article = re.search(rf"{_START}a{_SEPS}+$", m.string[max(0, m.start() - 8):m.start()], re.I)
@@ -624,8 +629,14 @@ def _english_digit_count(m: re.Match) -> bool:
 def _order_as_size(m: re.Match) -> bool:
     """„Größenordnung(en)“ ist eine Größe, außer direkt nach Artikel oder Vergleichbarkeitswort und ohne Vergleich
     dahinter („in der Größenordnung der Peers“); „um eine …“ ist immer eine."""
-    return bool(m.group("um")) or not _ORDER_REFERENCE.search(m.string[max(0, m.start() - 30):m.start()]) \
-        or bool(_ORDER_COMPARED.match(m.string, m.end()))
+    before = m.string[max(0, m.start() - 30):m.start()]
+    refers = _ORDER_REFERENCE.search(before) or (not m.group(0).lower().endswith("en") and _ORDER_SINGULAR.search(before))
+    return bool(m.group("um")) or not refers or bool(_ORDER_COMPARED.match(m.string, m.end()))
+
+
+def _magnitude_as_size(m: re.Match) -> bool:
+    """„the same order of magnitude“ ist ein Bezug, keine Größe."""
+    return m.group(0).lower().startswith("orders") or not _ORDER_SAME.search(m.string[max(0, m.start() - 20):m.start()])
 
 
 def _teens_as_size(m: re.Match) -> bool:
@@ -669,7 +680,7 @@ _SIZE_RULES: list[tuple[re.Pattern, Callable[[re.Match], bool]]] = [
          rf"(?:ranges?|areas?|territor(?:y|ies)|zones?|bands?){_END}", _always),
         (rf"{_START}{_EN_STUFE}{_SEPS}+(?:{_EN_POINTS}|percentages?(?!{_SEPS}+(?:of|than){_END})){_END}", _always),
         # Zehnergruppen und Größenordnung
-        (rf"{_START}orders?{_SEPS}+of{_SEPS}+magnitude{_END}", _always),
+        (rf"{_START}orders?{_SEPS}+of{_SEPS}+magnitude{_END}", _magnitude_as_size),
         (rf"{_START}(?P<um>um{_SEPS}+(?:eine|zwei|mehrere){_SEPS}+)?{_DE_ORDER}{_END}", _order_as_size),
         (rf"{_START}(?:magnitudes|a{_SEPS}+magnitude){_SEPS}+(?:above|below|higher|lower|larger|smaller|greater|more|less){_END}", _always),
         # „Teenssegment“, „teenshoch“
@@ -685,33 +696,19 @@ _PHRASES = [
     # (Muster, Art) — Vergleiche und Rechnungen in Worten (Klasse 14)
     # „doppelt“ und „halb“ sind immer eine Rechnung, außer vor den Wörtern der geschlossenen Liste (samt Umschrift und
     # deren Faltung: „besteuert“ → „bestüert“)
-    (re.compile(rf"{_START}doppelt{_END}(?!{_SEPS}+(?:gez(?:ä|a|ae)hlt|z(?:ä|a|ae)hlen|z(?:ä|a|ae)hlt|gezahlt|erfasst|gebucht|"
-                rf"gepr(?:ü|u|ue)ft|pr(?:ü|u|ue)fen|ber(?:ü|u|ue)cksichtigt|beste(?:ue|ü|u)rt|vorhanden|belegt){_END})"
+    (re.compile(rf"{_START}doppelt{_END}(?!{_SEPS}+(?:gez(?:ä|a|ae)hlt(?:e\w*)?|(?:zu{_SEPS}+)?z(?:ä|a|ae)hlen|z(?:ä|a|ae)hlt|gezahlt|erfasst|gebucht|"
+                rf"gepr(?:ü|u|ue)ft|pr(?:ü|u|ue)fen|ber(?:ü|u|ue)cksichtigt|beste(?:ue|ü|u)rt|vorhanden|belegt|einbezogen|angerechnet){_END})"
                 r"(?:\s+(?:so\b|viel\w*|hoch\w*|gro(?:ß|ss)\w*|teuer\w*|stark\w*))?", re.I), "multiplicative"),
     (re.compile(r"\bdoppelte[nrsm]?\b", re.I), "multiplicative"),
-    # nachgestelltes „halber“ („der Ordnung halber“) ist eine Präposition
-    (re.compile(rf"{_START}halb(?:e[nrsm]?)?{_END}(?<![hk]eit\shalber)(?<!ung\shalber)(?<!\bform\shalber)"
-                rf"(?<!\bvorsicht\shalber)(?!{_SEPS}+(?:sachen?|fertig\w*|automatisch\w*|offiziell\w*){_END})"
-                r"(?:\s+so\b)?", re.I), "multiplicative"),
     (re.compile(r"\bhalbier\w*|\bverdoppel\w*|\bverdreifach\w*|\bvervierfach\w*|\bverzehnfach\w*|\bh(?:ä|a)lfte\b|\bh(?:ä|a)lftig\w*|(?<![^\W\d_])quartered\b", re.I),
      "multiplicative"),
-    (re.compile(r"\btwice\b|\bthrice\b|\bhalf\b|\bhalves\b|\bhalved\b|\bquadrupl\w*|\btripl(?:e|ed|es|ing)\b", re.I),
+    (re.compile(r"\btwice\b|\bthrice\b|\bhalf\b|\bhalve[sd]?\b|\bdoubly\b|\bquadrupl\w*|\btripl(?:e|ed|es|ing)\b", re.I),
      "multiplicative"),
     (re.compile(r"\bdoubl(?:e|ed|es|ing)\b(?!-?\s?(?:check|count))", re.I), "multiplicative"),
     (re.compile(r"\bquarters?\s+of\b", re.I), "fraction_word"),
     (re.compile(r"\bverdopp(?:el|l)\w*|\bhalving\b|\bquintupl\w*|\bsextupl\w*|\btrebl\w*", re.I), "multiplicative"),
     # „quarter“ als Anteil; das Fiskalquartal („in a quarter“, „last quarter“) bleibt frei
-    (re.compile(rf"{_START}by{_SEPS}+a{_SEPS}+quarter{_END}|{_START}one[{_DASHES}]quarter{_END}|"
-                rf"{_START}(?:a|one){_SEPS}+quarter{_SEPS}+(?:below|above|higher|lower|more|less|greater|cheaper|larger|"
-                rf"smaller|discount|premium|increase|rise|decline|drop|cut|gain|off|fewer|as){_END}|"
-                rf"(?<!\bin\s){_START}(?:a|one){_SEPS}+quarter{_SEPS}+the{_END}|"
-                # nach Näherungs- und Richtungswörtern, außer als Zeitangabe („about a quarter ago“, „the quarter end“)
-                rf"{_START}(?:by|about|around|roughly|nearly|almost|approximately|over|under|than|only|just|barely|up|down|"
-                rf"another){_WINDOW}{_SEPS}+(?:a|one){_SEPS}+quarter{_END}"
-                rf"(?!{_SEPS}+(?:ago|earlier|later|or{_SEPS}+two|end){_END})|"
-                rf"{_START}(?:fell|rose|grew|dropped|declined|gained|lost|shed|slipped|climbed|jumped|shrank)"
-                rf"(?:{_SEPS}+(?:[a-z]+ly|about|almost|nearly|over))?{_SEPS}+a{_SEPS}+quarter{_END}"
-                rf"(?!{_SEPS}+(?:ago|earlier|later){_END})", re.I), "fraction_word"),
+    (re.compile(rf"{_START}one[{_DASHES}]quarter{_END}", re.I), "fraction_word"),
     # „ein Prozent“, „einem halben Prozentpunkt“, „one percent“, „a single basis point“, „one-percent“, „halbes Prozent“:
     # die Zahl 1 (bzw. ½) als Artikel in jedem Fall, mit optionalem Adjektiv dazwischen (TA-20, Fable 02 Befund 3)
     (_DE_ONE_UNIT, "number_word"),
@@ -719,6 +716,41 @@ _PHRASES = [
     (_DE_HALF_UNIT, "fraction_word"),
     (_EN_QUARTER_UNIT, "fraction_word"),
     (re.compile(r"\b(?:erst|zweit|dritt|viert)\w*\s+(?:quartal|halbjahr)\w*", re.I), "ordinal"),
+]
+
+_APPROX = r"(?:about|around|roughly|nearly|almost|approximately|over|under|only|just|barely|up|down|another)"
+_HALBER_BEFORE = re.compile(rf"{_START}(?:der|des){_SEPS}+{_W}{_SEPS}+$", re.I)
+_QUARTER_AFTER_BY = re.compile(rf"{_START}by(?:{_SEPS}+{_APPROX})?{_SEPS}+$", re.I)
+_QUARTER_AFTER_SHARE = re.compile(
+    rf"{_START}(?:than|fell|rose|grew|dropped|declined|gained|lost|shed|slipped|climbed|jumped|shrank)"
+    rf"(?:{_SEPS}+(?:{_APPROX}|[a-z]+ly))?{_SEPS}+$", re.I)
+_QUARTER_AFTER_TIME = re.compile(rf"{_START}(?:in|per|every|each|within|for|during|after|from|between){_SEPS}+$", re.I)
+_QUARTER_BEFORE_TIME = re.compile(
+    rf"{_SEPS}+(?:ago|old|apart|end\w*|when|where|with|marked|in{_SEPS}+which|to{_SEPS}+quarter|"
+    rf"to{_SEPS}+the{_SEPS}+next){_END}", re.I)
+_QUARTER_EARLIER = re.compile(rf"{_SEPS}+(?:earlier|later){_END}", re.I)
+
+
+def _halb_as_share(m: re.Match) -> bool:
+    """Nachgestelltes „halber“ („der Ordnung halber“) ist eine Präposition."""
+    return m.group(0).lower() != "halber" or not _HALBER_BEFORE.search(m.string[max(0, m.start() - 60):m.start()])
+
+
+def _quarter_as_share(m: re.Match) -> bool:
+    """„a quarter“ ist immer ein Anteil, außer im geschlossenen Zeitkontext; „by“ davor schlägt den Kontext."""
+    before = m.string[max(0, m.start() - 40):m.start()]
+    if _QUARTER_AFTER_BY.search(before):
+        return True
+    if _QUARTER_AFTER_TIME.search(before) or _QUARTER_BEFORE_TIME.match(m.string, m.end()):
+        return False
+    return not _QUARTER_EARLIER.match(m.string, m.end()) or bool(_QUARTER_AFTER_SHARE.search(before))
+
+
+_CONDITIONAL_PHRASES = [
+    (re.compile(rf"{_START}halb(?:e[nrsm]?)?{_END}(?!{_SEPS}+(?:sachen?|fertig\w*|automatisch\w*|offiziell\w*){_END})"
+                r"(?:\s+so\b)?", re.I), _halb_as_share, "multiplicative"),
+    (re.compile(rf"{_START}(?:a|one)(?:{_SEPS}+(?:full|whole|good|mere))?{_SEPS}+quarter{_END}", re.I),
+     _quarter_as_share, "fraction_word"),
 ]
 _WORD = re.compile(r"[^\W\d_]+")
 _SPACED_LETTERS = re.compile(r"(?<![^\W\d_])(?:[^\W\d_][ .\-]){2,}[^\W\d_](?![^\W\d_])")
@@ -891,10 +923,11 @@ def strip_diacritics(masked: str) -> str:
 def _scan_words_in(masked: str) -> list[Finding]:
     found: list[Finding] = []
     phrase_spans: list[tuple[int, int]] = []
-    for pattern, kind in _PHRASES:
+    for pattern, applies, kind in [*((p, _always, k) for p, k in _PHRASES), *_CONDITIONAL_PHRASES]:
         for m in pattern.finditer(masked):
-            found.append(Finding(m.start(), m.end(), kind))
-            phrase_spans.append(m.span())
+            if applies(m):
+                found.append(Finding(m.start(), m.end(), kind))
+                phrase_spans.append(m.span())
     for pattern, applies in _SIZE_RULES:
         for m in pattern.finditer(masked):
             if applies(m):

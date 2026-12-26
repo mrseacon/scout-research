@@ -92,7 +92,7 @@ _DE_ORD = ["zweit", "dritt", "viert", "fünft", "sechst", "siebt", "acht", "neun
 _EN_ORD = ["second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth",
            "twentieth", "thirtieth", "fortieth", "fiftieth", "hundredth", "thousandth"]
 _ENDINGS = ["", "e", "en", "er", "es", "em", "ens"]
-_OTHER = ["hälfte", "hälften", "halb", "halbe", "halben", "halber", "halbes", "halbem", "hälftig", "anderthalb", "half", "halves", "quarter",
+_OTHER = ["hälfte", "hälften", "halb", "halbe", "halben", "halber", "halbes", "halbem", "hälftig", "anderthalb", "half", "halve", "halved", "halves", "doubly", "quarter",
           "quarters", "third", "thirds", "twice", "dutzend", "dutzende", "dutzenden", "dozen", "dozens", "mio", "mrd",
           "tsd", "bn", "mn", "bln", "tn", "zwiefach"]
 _PREFIXES = ("doppel", "verdoppel", "double", "tripl", "halbier", "verdreifach", "vervierfach", "drittel", "viertel", "gedrittel", "geviertel",
