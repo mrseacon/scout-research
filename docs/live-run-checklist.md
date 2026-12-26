@@ -291,6 +291,12 @@ Gespräch; so trennt man Fehler des Modellwegs von Fehlern der Datenquellen.
 
 ### Vorher
 
+- [ ] Code des Live-Gesprächs unverändert seit dem Stand dieser Liste. Erwartet: keine Ausgabe, sonst Abschnitt 9 am Code neu prüfen.
+
+```bash
+git diff --stat 1ce23ba HEAD -- src/scout_research/live_chat.py src/scout_research/cli.py src/scout_research/live_guard.py src/scout_research/cost_check.py
+```
+
 - [ ] Abschnitte 1 bis 4 erledigt (SDK, Preise, Kostenbuch, sauberer Arbeitsstand, Key in der Shell, Präfix-Check). E-08
   betrifft nur den Satz des Eval-Runners.
 - [ ] Kein anderer Live-Lauf offen: Die Sperre lässt nur einen Prozess zu, der zweite endet mit Exit 2.

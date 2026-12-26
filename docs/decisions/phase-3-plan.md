@@ -1093,8 +1093,8 @@ kanonisch → Fundstelle. Skalenwörter sind sprachabhängig: `Billion` in `de` 
   Einzige Normalisierung: `.`↔`-` im Ticker (`BRK.B` = `BRK-B`, F9), protokolliert. **Slot-ähnliche** Konstrukte
   (`[co:…]`, `{{co:…}}`, `[[ co:… ]]`, verschachtelt) sind ebenfalls `SLOT_UNKNOWN`, damit Tippfehler eine klare
   Meldung bekommen.
-- **Nachbarschaft:** Vor einem Slot steht Zeilenanfang, Leerraum oder eines von `( „ " ' : /`; danach Zeilenende,
-  Leerraum oder eines von `) , ; . : ! ? “ " ' - /`. Verboten sind insbesondere Ziffern, Buchstaben, ein zweiter
+- **Nachbarschaft** (Listen seit O-55 erweitert, maßgeblich `_ALLOWED_BEFORE` und `_ALLOWED_AFTER` in `commentary.py`): Vor einem
+  Slot steht Zeilenanfang, Leerraum oder eines von `( „ " ' : /`; danach Zeilenende, Leerraum oder eines von `) , ; . : ! ? “ " ' - /`. Verboten sind insbesondere Ziffern, Buchstaben, ein zweiter
   Slot und Vorzeichen/Vergleichszeichen (`+ - − ± ~ ≈ ≥ ≤ < >`) davor; zwischen zwei Slots muss mindestens ein
   Zeichen stehen, das kein Leerraum ist („350,00 USD 640,50 USD“ liest sich als eine Zahl). Sonst → `SLOT_UNKNOWN`
   (`kind: slot_adjacent`), **ein** Problem je benachbartem Paar. Grund: `[[stat:pe:n]][[stat:pe:n]]` rendert „44“, `[[basis:n_peers]]0` „50“, `+[[co:WDAY:net_margin]]`
@@ -1246,11 +1246,10 @@ ohne stille Korrektur (außer `.`↔`-`), `(n = k)` an jeder Statistik, englisch
   eine abgefragte ohne Wert ist `SLOT_VALUE_UNAVAILABLE` mit `unavailable_reason`.
 - **Ticker-Etikett (O6)** gilt für alle firmengebundenen Slots (`co`, `fin`, `mkt`), nicht nur `co`; Kursdatum und Ticker
   stehen in einer Klammer („46,2x (INTU, Kurs vom 07.10.2026)“).
-- **Nachbarschaft von Slots:** verboten sind davor Buchstabe, Ziffer, Vorzeichen und Vergleichszeichen (`+ - − – — ± ~ ≈ ≥ ≤
-  < > = $ € £ # &`), danach Buchstabe, Ziffer, `% $ € £ ° ^`; zwei Slots dürfen nicht nur durch Leerraum getrennt sein
-  (ein Problem je Paar). Anders als in 11.4 als Sperrliste statt Erlaubnisliste formuliert, damit Markdown
-  (`**[[…]]**`, `|`, `_`) keine Korrekturrunde kostet; jede Zeichenfolge, die aus Slot-Ausgabe und Umgebung eine neue Zahl
-  bildet, bleibt gesperrt.
+- **Nachbarschaft von Slots:** seit O-55 (2026-12-26) wieder Erlaubnisliste wie in 11.4, ergänzt um Anführungszeichen, Klammern,
+  Markdown (`*`, `_`, Backtick, `|`) und `•`; davor war es eine Sperrliste, die sich Zeichen für Zeichen nicht schließen ließ.
+  Erlaubte Zeichen verdecken nichts: `-(S)`, `$**S**`, `(S)%` sind abgewiesen. Zwischen zwei Slots steht ein Wort, ein
+  Zeilenwechsel, `|` oder Leerraum mit einem Satzzeichen (`S,S` wäre „5,5“). Einzelheiten: SG-44, SG-45.
 - **Namen mit Zahlwort (Lücke gefunden und geschlossen):** Die Ausnahme der Klasse 4 nimmt den ganzen Namen, Einzelwörter
   mit **Ziffer** („3M“, in jeder Schreibweise) und Wortfolgen ab zwei Wörtern, die einen Treffer enthalten („Five Below“),
   aus. Ein einzelnes Zahlwort („five“) und ein Ticker wie `FIVE`/`TWO` schalten nie das Zahlwort frei; Namen ohne Ziffer
@@ -2133,6 +2132,8 @@ zu machen ist; im Bericht an Sean stehen sie gesondert.
 | O-52 | 2026-12-25 | 9b-1b | Umfang und Ablauf des Live-Modus der CLI (der Plan hatte dafür nur 12.10 und den ersten Punkt in 14.1) | Grundlage Fable 01 mit Abgleich 01b. Eigenes Modul `live_chat.py`; gemeinsame Schutzstellen aus dem Runner nach `src/` verschoben statt kopiert (`live_guard.py`, `cost_check.py`, `prices.py`). Keine eigene Umgebungsvariable wie beim Runner: Option, Terminal, Key in der Shell und getipptes `LIVE` genügen. Fehler aus `FAULT_REASONS` beenden schon beim ersten Mal (strenger als L-62). Exit-Codes 0, 2, 4, 5, 6, 7, 8, 130 | Den Runner-Code kopieren oder `eval` importieren (verboten, A-E1); zusätzliche Umgebungsvariable | `live_chat.py` und die Option in `cli.py` entfernen |
 | O-53 | 2026-12-25 | 9b-1b (Review, hoch) | Der Zeichenfilter der Ausgabe löschte Tab und U+2028; geprüfte Teile wurden auf dem Terminal zu einer anderen Zahl (`1.` Tab `32,8x` wurde `1.32,8x`) | Zeilentrenner werden `\n`, jedes andere Zeichen aus Cc, Cf, Cs, Co ein Leerzeichen; gilt auch für die Demo. Tabelle und Periodenende folgen der Ausgabesprache; der Trace wird nur an `\n` in Zeilen getrennt | Zeichen schon in `check_text` abweisen (Kernänderung, nicht nötig) | `_printable` in `cli.py` zurücknehmen |
 | O-54 | 2026-12-25 | 9b-1b (Review Runde 2, mittel, Altbestand) | Slot, kombinierendes Zeichen, Slot wurde angenommen und als eine Zahl gerendert | Sofort behoben statt vertagt, weil es die Kernregel (B1) bricht und nur verschärft (Stufe A): M* direkt hinter einem Slot ist `slot_adjacent` | Erst im geplanten Gesamtreview | Bedingung in `_adjacency_problems` entfernen |
+| O-55 | 2026-12-26 | 3b (Review und corpus-adversary, hoch, Altbestand) | Neben einem Slot verdeckten kombinierende, unsichtbare und formatierende Zeichen ein Vorzeichen; aus dem Wert 5 wurden „5,5G“, „5,3M“, „5 Mrd. USD“, „-(5)“ | Zurück zur Erlaubnisliste aus 11.4 plus Markdown; Einheit neben Werten ohne eigene Einheit abgewiesen; Ausnahme für Begriffe mit Ziffer gilt nicht, wenn sie am Slot kleben; N2 und Listennummer sehen durch verdeckende Zeichen, Formatierung und Klammern. Gegenüber 26d64c8 nur strenger: 76 von 76 dort angenommenen Korpusfällen weiter angenommen, Vergleich über alle Unicode-Zeichen und 480.000 Zufallstexte ohne Lockerung; eine beim Umbau entstandene Lockerung (zwei Doppelpunkt-Zeilen vor „$3M“) vor dem Push gefunden und behoben. Zweite und dritte Korrekturrunde („(5) Mrd. USD“, „5 USD-Dividende“) nach E-09 und E-10, danach „USD 350.00 bn“ (en) und „350,00 USD Mio.“ (de); weitere fehlende Schreibweisen von Einheiten: Komplettreview (Sean, 2026-12-26) | Sperrliste weiter ergänzen (nie vollständig); Einheit nur als Restrisiko führen | Commits von 3b in `commentary.py` und `numbercheck.py` zurücknehmen |
+| O-56 | 2026-12-26 | 3b | Das macOS-Terminal schneidet Zeilen über 1023 Bytes ab; von mehrzeilig Eingefügtem ginge nur die erste Zeile ab (beides gemessen) | Standardmodul `readline`, eigenes Umschalten des Terminalmodus, Rest hinter der Zeile verwirft alles. Keine neue Abhängigkeit | Eingaben über 1000 Zeichen ablehnen (am abgeschnittenen Text nicht erkennbar); eigener Zeileneditor (mehr Code) | `_terminal_line` in `live_chat.py` zurücknehmen |
 
 ### 14.1 Offene Restpunkte nach Schritt 9a (alle niedrig, Stand 2026-11-07)
 
@@ -2140,8 +2141,12 @@ Gesammelt aus den Reviews von TA-11 bis TA-17; keiner blockiert den Trockenlauf,
 Live-Lauf zu entscheiden oder zu erledigen.
 
 - ~~12.10 in der CLI: der Live-Modus der CLI fehlt ganz.~~ Seit 9b-1b gebaut (O-52, SG-43), **nicht live belegt**: nur mit Skript-Modell und Fake-SDK getestet.
-- * 9b-1b (niedrig): Eingaben über etwa 1024 Bytes könnten am macOS-Terminal abgeschnitten werden (ungeprüft, vor dem ersten Live-Gespräch von Hand testen); unlesbare Eingabe an der Freigabefrage endet mit Exit 8; `docs/live-run-checklist.md` beschreibt nur den Eval-Runner, nicht das Live-Gespräch; feste Beschriftungen bleiben bei `en` deutsch.
-- * Zahlenprüfung (offen, gefunden in 9b-1b, Altbestand): Vor einem Slot verdeckt ein kombinierendes Zeichen das Vorzeichenverbot; `Wert -` + U+0301 + Slot wird angenommen und mit Minus gezeigt (nachgestellt vom Implementierer). Slot + Private-Use-Zeichen (U+E000) + Slot wird angenommen; in der CLI steht dort ein Leerzeichen. Vor dem ersten bezahlten Lauf beheben, spätestens im Gesamtreview.
+- 9b-1b (niedrig): ~~Eingaben über 1024 Bytes am macOS-Terminal~~ (3b, O-56, SG-46); ~~Checkliste ohne Live-Gespräch~~ (3b, Abschnitt 9); unlesbare Eingabe an der Freigabefrage endet mit Exit 8; feste Beschriftungen bleiben bei `en` deutsch.
+- ~~* Zahlenprüfung: verdecktes Vorzeichen vor einem Slot, U+E000 als Trenner.~~ Geschlossen in 3b (O-55, SG-44, SG-45).
+- * 3b (vor dem ersten Live-Gespräch von Hand in Terminal.app prüfen): lange umbrochene Zeile mit Pfeiltasten und Rücktaste (der Zeileneditor kennt den Prompt nicht, die Anzeige kann abweichen), Einfügen mehrerer Zeilen. Belegt ist nur das Pseudo-Terminal.
+- * 3b: Der Prompt (`system.md`, Regel zu Slots) erlaubt zwischen zwei Slots „ein Wort oder Satzzeichen“; der Code verlangt beim Satzzeichen zusätzlich Leerraum. Prompt bleibt bis zum Live-Lauf unverändert (E-06); kostet schlimmstenfalls eine Korrekturrunde.
+- * 3b (Komplettreview, Entscheidung Sean 2026-12-26, E-10): Die Einheitenprüfung hinter einem Wert ohne eigene Einheit ist eine Wortliste und nicht vollständig. Bekannt fehlend, Wirkung wie „5 Mrd. USD“: `MEUR`, `MM`, `Bio USD` (ohne Punkt), `tn` (mittel); `kUSD`, `kEUR`, `T EUR`, `A$`, `C$`, `HK$`, `Yen`, `Pfund`, `Franken`, `SEK`, `INR`, `Punkte`, `Pkt.`, `AUD-…`, `SGD-…`, `HKD-…`, `CNY-…`, `pp-Anstieg`, `bps-Anstieg`, `(S b)` (niedrig). Ebenfalls erlaubt: `Umsatz S (Mrd. USD)`, `Umsatz in Mrd. USD: S`, Einheit im Tabellenkopf, `USD 350.00 (bn)`, `margin of negative S`. Zu prüfen: ob eine Erlaubnisliste hinter Anzahlen die Wortliste ersetzen kann.
+- 3b (niedrig): Umgehungen in Worten: `minus rund S`, unsichtbares Zeichen in `Komma` zwischen zwei Slots. Bekannte Fehlalarme: `S minus S` in einer EV-Herleitung (Ausweg „abzüglich“), `S B. Braun`, `3M / B. Braun`, `S k)` als Aufzählung; weitere in SG-44 und SG-45.
 - * Tagesdeckel 3 $ reicht voraussichtlich nicht für 18 Szenarien × 3 Läufe an einem Tag (O-28); Entscheidung Sean
   vor Schritt 10 (höherer Deckel für den Satz oder Satz über mehrere Tage).
 - * Preise sind von Sean zu pflegen, seit O-45 in `config/prices.local.toml` (Kopie der Vorlage); ohne sie verweigern Live-Lauf und Schätzer.
