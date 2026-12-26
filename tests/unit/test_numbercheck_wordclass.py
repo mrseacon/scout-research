@@ -739,3 +739,86 @@ def test_ziffrig_counts_as_a_unit_behind_a_slot_like_stellig() -> None:
     for unit in ("-stellig", "-ziffrig", " ziffrige"):
         text = f"X{unit}"
         assert unit_beside(text, 0, 1), unit
+
+
+# --- Runde 3: Brüche und Vervielfachungen in Worten (Klasse 14, E-12) ------------------------------------------------------
+
+_APPROX = ["by", "about", "around", "roughly", "nearly", "almost", "approximately", "over", "under", "than", "only", "just",
+           "barely", "up", "down", "another"]
+_COMPARE_DE = ["so hoch", "Multiple", "Bewertung", "profitabel", "teuer", "günstig", "Marge", "Wachstum", "Umsatz", "Niveau",
+               "Median", "Peer-Wert"]
+_VERB_ENDINGS = ["n", "t", "te", "ten", "tes", "ter", "tem", "ung"]
+
+ROUND_THREE = {
+    "quarter_naeherung": [f"{a}{m} {o} quarter{p}" for a in _APPROX for m in ("", " about", " a mere") for o in ("a", "one")
+                          for p in ("", ".", " of it", " in total")],
+    "quarter_vergleich": [f"{o} quarter {w}" for o in ("a", "one") for w in (
+        "below", "above", "higher", "lower", "more", "less", "greater", "cheaper", "larger", "smaller", "discount", "premium",
+        "increase", "rise", "decline", "drop", "cut", "gain", "the")],
+    "halb_doppelt": [f"{w}{e} {v}" for w, ends in (("halb", ("", "e", "en", "er", "es", "em")), ("doppelt", ("", "e", "en")))
+                     for e in ends for v in _COMPARE_DE],
+    "bruchverben": [f"{p}{s}{e}" for p in ("", "ge", "ver") for s in ("drittel", "viertel", "fünftel", "sechstel", "siebtel",
+                                                                       "achtel", "neuntel", "zehntel") for e in _VERB_ENDINGS],
+    "fach": [f"{p}{n}fach{e}" for p in ("", "ver", "ver-") for n in ("drei", "fünf", "zehn") for e in ("t", "te", "ten", "ung")],
+    "groessenordnung": [f"{a} Größenordnung {w}" for a in ("eine", "die") for w in (
+        "über", "unter", "oberhalb", "unterhalb", "mehr", "höher", "profitabler", "teurer")]
+    + ["eine Größenordnung", "Größenordnungen"],
+    "magnitudes": [f"magnitudes {w}" for w in ("above", "below", "higher", "lower", "larger", "smaller", "greater", "more", "less")],
+    "fenster": [f"{a}{m} {w}" for a in ("LSD", "MSD", "HSD", "LDD", "MDD", "single figure", "one figure")
+                for m in (" revenue", " organic revenue") for w in ("growth", "margins")],
+    "rest": ["Teenssegment", "teenshoch", "hochteenssegment", "thrice", "hälftig", "hälftige", "gedrittelt", "Nullzinsen",
+             "Nulllinie", "Nullpunkt"],
+}
+
+
+@pytest.mark.parametrize("group", ROUND_THREE)
+def test_every_round_three_form_is_a_naked_number(group: str) -> None:
+    missed = _misses(ROUND_THREE[group], "Das ist {}")
+    assert not missed, f"{len(missed)} ohne Fundstelle: {missed[:30]}"
+
+
+@pytest.mark.parametrize("text", [
+    *(f"doppelt {w}" for w in ("gezählt", "zählen", "zählt", "gezahlt", "erfasst", "gebucht", "geprüft", "prüfen",
+                               "berücksichtigt", "besteuert", "vorhanden", "belegt")),
+    "nichts wird doppelt gezaehlt", "halbe Sache", "halbe Sachen", "halb fertige Produkte", "halb automatisch",
+    "halb-automatische Abläufe", "ein halb offizielles Papier", "Halbleiter", "halbwegs", "Halbjahr",
+    "die Größenordnung der Peers", "derselben Größenordnung", "in ähnlicher Lage und vergleichbare Größenordnungen",
+    "eine Frage der Größenordnung", "in a quarter the company grew", "a quarter ago", "about a quarter ago",
+    "just a quarter earlier", "only a quarter later", "by the quarter end", "around a quarter end",
+    "quarter over quarter", "last quarter", "every quarter", "a lower percentage than peers",
+    "Nulltarif und Nulltarife", "Nulltoleranz", "Nullserie", "Nullzinsphase", "Nullzinspolitik", "Nullzinsumfeld",
+    "Nullzinsära", "Nullzinszeit", "Nullzinswelt",
+    "a single figure from the table of growth", "HSD is the name of the growth unit",
+])
+def test_round_three_ordinary_phrases_stay_accepted(text: str) -> None:
+    session = _names_session("Adobe Inc.")
+    for profile in _PROFILES:
+        result = check_text(session, f"Note: {text}.", profile)
+        assert result.ok, (text, profile, [p.match for p in result.problems])
+
+
+_VERBS = ["fell", "rose", "grew", "dropped", "declined", "gained", "lost", "shed", "slipped", "climbed", "jumped", "shrank"]
+ROUND_THREE_ADDENDUM = {
+    "halber": ["in halber Höhe", "zu halber Bewertung", "Reform halber", "der Ordnung halbe", "der Ordnung halbem"],
+    "quarter_verb": [f"{v}{m} a quarter" for v in _VERBS for m in ("", " roughly", " sharply", " about", " almost", " nearly", " over")],
+    "quarter_liste": [f"a quarter {w}" for w in ("off", "fewer", "as large")],
+    "magnitude": [f"a magnitude {w}" for w in ("above", "below", "higher", "lower", "larger", "smaller", "greater", "more", "less")]
+    + ["quartered"],
+}
+
+
+@pytest.mark.parametrize("group", ROUND_THREE_ADDENDUM)
+def test_every_round_three_addendum_form_is_a_naked_number(group: str) -> None:
+    missed = _misses(ROUND_THREE_ADDENDUM[group], "Das ist {}")
+    assert not missed, f"{len(missed)} ohne Fundstelle: {missed[:30]}"
+
+
+@pytest.mark.parametrize("text", [
+    "der Vollständigkeit halber", "der Ordnung halber", "der Einfachheit halber", "der Form halber", "Vorsicht halber",
+    "It fell a quarter ago", "It rose a quarter earlier", "It grew a quarter later", "headquartered in San Jose",
+])
+def test_round_three_addendum_ordinary_phrases_stay_accepted(text: str) -> None:
+    session = _names_session("Adobe Inc.")
+    for profile in _PROFILES:
+        result = check_text(session, f"Note: {text}.", profile)
+        assert result.ok, (text, profile, [p.match for p in result.problems])

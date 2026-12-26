@@ -9538,3 +9538,282 @@ cases:
     expect: accepted
     category: plain
     reason: "Gewöhnlicher Text ohne Größenordnung bleibt frei (E-11, Gegenprobe)."
+
+  - id: ST-F217
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE ist im Schnitt doppelt profitabel wie der Peer."
+    expect: [NAKED_NUMBER]
+    findings: ["doppelt"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Runde 3)."
+
+  - id: ST-F218
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Erlöse haben sich gedrittelt."
+    expect: [NAKED_NUMBER]
+    findings: ["gedrittelt"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Runde 3)."
+
+  - id: ST-F219
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Der Gewinn wurde geviertelt."
+    expect: [NAKED_NUMBER]
+    findings: ["geviertelt"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Runde 3)."
+
+  - id: ST-F220
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE erreicht nur eine halbe Peer-Bewertung."
+    expect: [NAKED_NUMBER]
+    findings: ["halbe"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Runde 3)."
+
+  - id: ST-F221
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE ist eine Größenordnung profitabler."
+    expect: [NAKED_NUMBER]
+    findings: ["Größenordnung"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Runde 3)."
+
+  - id: ST-F222
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE liegt Größenordnungen über dem Peer."
+    expect: [NAKED_NUMBER]
+    findings: ["Größenordnungen"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Runde 3)."
+
+  - id: ST-F223
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "The discount is about a quarter."
+    expect: [NAKED_NUMBER]
+    findings: ["about a quarter"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Runde 3)."
+
+  - id: ST-F224
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE verzeichnet ein Plus im hohen Teenssegment."
+    expect: [NAKED_NUMBER]
+    findings: ["Teenssegment"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Runde 3)."
+
+  - id: ST-F225
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Marge liegt ein Halbes höher."
+    expect: [NAKED_NUMBER]
+    findings: ["Halbes"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Runde 3)."
+
+  - id: ST-F226
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Erlöse haben sich binnen weniger Jahre ver-dreifacht."
+    expect: [NAKED_NUMBER]
+    findings: ["dreifacht"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Runde 3)."
+
+  - id: ST-F227
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Marge von ADBE ist teenshoch."
+    expect: [NAKED_NUMBER]
+    findings: ["teenshoch"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Runde 3)."
+
+  - id: ST-F228
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Nullzinspolitik ist vorbei."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größe bleibt frei (E-12, Gegenprobe)."
+
+  - id: ST-F229
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Die Nullserie der Hardware ist kein Thema."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größe bleibt frei (E-12, Gegenprobe)."
+
+  - id: ST-F230
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Der Nulltarif für Basisfunktionen lockt Nutzer."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größe bleibt frei (E-12, Gegenprobe)."
+
+  - id: ST-F231
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Ein Nulltoleranzansatz beim Datenschutz hilft."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größe bleibt frei (E-12, Gegenprobe)."
+
+  - id: ST-F232
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE fell by almost a quarter."
+    expect: [NAKED_NUMBER]
+    findings: ["by almost a quarter"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Runde 3)."
+
+  - id: ST-F233
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "The gap widened by one quarter."
+    expect: [NAKED_NUMBER]
+    findings: ["by one quarter"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Runde 3)."
+
+  - id: ST-F234
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE lost more than a quarter."
+    expect: [NAKED_NUMBER]
+    findings: ["than a quarter"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Runde 3)."
+
+  - id: ST-F235
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE handelt zum halben Multiple."
+    expect: [NAKED_NUMBER]
+    findings: ["halben"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Runde 3)."
+
+  - id: ST-F236
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE liegt eine Größenordnung über dem Peer-Median."
+    expect: [NAKED_NUMBER]
+    findings: ["Größenordnung"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Runde 3)."
+
+  - id: ST-F237
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE guides to HSD revenue growth."
+    expect: [NAKED_NUMBER]
+    findings: ["HSD revenue growth"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Runde 3)."
+
+  - id: ST-F238
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE shows single figure revenue growth."
+    expect: [NAKED_NUMBER]
+    findings: ["single figure"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, Runde 3)."
+
+  - id: ST-F239
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Der Halbleiter-Zyklus prägt das Halbjahr."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größe bleibt frei (E-12, Gegenprobe)."
+
+  - id: ST-F240
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Das ist für ADBE eine halbe Sache."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größe bleibt frei (E-12, Gegenprobe)."
+
+  - id: ST-F241
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Im Vergleich wurde nichts doppelt erfasst."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größe bleibt frei (E-12, Gegenprobe)."
+
+  - id: ST-F242
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE spielt in der Größenordnung der Peers."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größe bleibt frei (E-12, Gegenprobe)."
+
+  - id: ST-F243
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE gave an outlook a quarter ago and repeats it every quarter."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größe bleibt frei (E-12, Gegenprobe)."
+
+  - id: ST-F244
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "In a quarter the company changed its pricing."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größe bleibt frei (E-12, Gegenprobe)."
+
+  - id: ST-F245
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE shows a lower percentage than its peers."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größe bleibt frei (E-12, Gegenprobe)."

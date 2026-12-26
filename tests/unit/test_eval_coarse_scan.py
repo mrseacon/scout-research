@@ -348,3 +348,9 @@ def test_the_report_names_what_the_coarse_scan_does_not_cover(tmp_path: Path) ->
 def test_magnitudes_in_words_are_reported(phrase: str) -> None:
     hits = _scan({"kind": "text", "text": "x", "model_text": f"Das ist {phrase} hier."})
     assert hits and "zahlwort" in _kinds(hits), phrase
+
+
+def test_round_three_fraction_and_magnitude_words_are_reported() -> None:
+    for word in ("halbem", "hälftig", "gedrittelt", "geviertelt", "doppelt", "Größenordnung", "Groessenordnungen",
+                 "orders of magnitude", "by a quarter", "about a quarter"):
+        assert _scan({"kind": "text", "text": "x", "model_text": f"Das ist {word} hier."}), word

@@ -501,6 +501,8 @@ _FRACTION = re.compile(
     r"achtel|neuntel|zehntel|zwanzigstel|hundertstel|tausendstel)[ns]?")
 _FRACTION_STEM_ENDINGS = ("zehn", "elf", "zwölf", "zwolf", "zwoelf")
 _FRACTION_ST_ENDINGS = ("zig", "ßig", "ssig", "hundert", "tausend")
+_FRACTION_VERB = re.compile(
+    r"(?:ge|ver)?(?:drittel|viertel|fünftel|funftel|sechstel|siebtel|achtel|neuntel|zehntel)(?:n|t|te|ten|tes|ter|tem|ung)")
 _EN_FOLD = re.compile(r"(?P<n>[a-z]+)fold")
 _UNIT_COMPOUND = re.compile(r"(?P<n>[a-zäöüß]+?)(?:prozent|promill|basispunkt)")
 
@@ -567,6 +569,8 @@ _TEEN_STUFE = rf"(?!unter[^\S\n])(?:{_EN_STUFE}|{_DE_STUFE}\w*?)"  # „unter Te
 _SIZE_WORDS = (r"(?:growth|rate|range|level|percent|percentage|margins?|multiples?|cagr|returns|increases?|gains?|"
                r"expansion|rise|decline)")
 _SIZE_WORD = re.compile(_SIZE_WORDS, re.I)
+_WINDOW = rf"(?:{_SEPS}+{_W}){{0,2}}?"
+"""Höchstens zwei Wörter dazwischen („HSD organic revenue growth“, „by about a quarter“)."""
 _CODE_WORD = rf"{_SEPS}+(?:codes?|coded|codiert|kodiert){_END}"
 _PEOPLE_BEFORE = re.compile(
     rf"{_START}(?:for|among|f(?:ü|ue?)r|unter|bei|(?:kids|children|tweens|adults|parents|women|men){_SEPS}+(?:and|or))"
@@ -582,6 +586,12 @@ _DE_AREA = (r"(?:bereich(?:es|en|s|e)?|spektr(?:ums|um|en)|segment(?:es|en|s|e)?
 _DE_SHARE = (rf"(?:prozentsatz|prozentpunkt(?:es|en|e|s)?|prozent|promille|basis{_SEPS}*punkt(?:es|en|e|s)?)")
 _EN_POINTS = rf"basis{_SEPS}*points?"
 _DE_ORDER = r"gr(?:ö|o)(?:ß|ss)enordnung(?:en)?"
+_ORDER_REFERENCE = re.compile(
+    rf"{_START}(?:der|die|dieser|diese|welcher|einer|derselben|dieselbe|(?:gleiche|(?:ä|a)hnliche|vergleichbare)[nr]?)"
+    rf"{_SEPS}+$", re.I)
+_ORDER_COMPARED = re.compile(
+    rf"{_SEPS}+(?:(?:ü|u)ber|unter|oberhalb|unterhalb|mehr|dar(?:ü|u)ber|darunter|"
+    rf"(?:h[oö]her|gr[oö](?:ß|ss)er|kleiner|niedriger|teurer|billiger|profitabler)(?:e[mnrs]?)?){_END}", re.I)
 
 
 def _german_digit_count(m: re.Match) -> bool:
@@ -601,7 +611,7 @@ def _english_digit_count(m: re.Match) -> bool:
     head, rest = m.group("n").lower(), m.string[m.end():]
     sep = m.string[m.end("n"):m.start("unit")]
     if (head in ("one", "single") and m.group(0).lower().endswith("figure") and re.search(r"\s", sep)
-            and not re.search(rf"[{_DASHES}]", sep) and not re.match(rf"{_SEPS}+{_SIZE_WORDS}{_END}", rest, re.I)):
+            and not re.search(rf"[{_DASHES}]", sep) and not re.match(rf"{_WINDOW}{_SEPS}+{_SIZE_WORDS}{_END}", rest, re.I)):
         return False
     if head != "single":
         return True
@@ -609,6 +619,13 @@ def _english_digit_count(m: re.Match) -> bool:
         return False
     article = re.search(rf"{_START}a{_SEPS}+$", m.string[max(0, m.start() - 8):m.start()], re.I)
     return not (article and re.match(rf"{_SEPS}+(?:can|could|may|might){_END}", rest, re.I))
+
+
+def _order_as_size(m: re.Match) -> bool:
+    """„Größenordnung(en)“ ist eine Größe, außer direkt nach Artikel oder Vergleichbarkeitswort und ohne Vergleich
+    dahinter („in der Größenordnung der Peers“); „um eine …“ ist immer eine."""
+    return bool(m.group("um")) or not _ORDER_REFERENCE.search(m.string[max(0, m.start() - 30):m.start()]) \
+        or bool(_ORDER_COMPARED.match(m.string, m.end()))
 
 
 def _teens_as_size(m: re.Match) -> bool:
@@ -650,35 +667,51 @@ _SIZE_RULES: list[tuple[re.Pattern, Callable[[re.Match], bool]]] = [
         (rf"{_START}einerbereich[^\W\d_]*", _always),
         (rf"{_START}(?:percent(?:age)?(?:{_SEPS}+points?)?|{_EN_POINTS}){_SEPS}+"
          rf"(?:ranges?|areas?|territor(?:y|ies)|zones?|bands?){_END}", _always),
-        (rf"{_START}{_EN_STUFE}{_SEPS}+(?:{_EN_POINTS}|percentages?(?!{_SEPS}+of{_END})){_END}", _always),
+        (rf"{_START}{_EN_STUFE}{_SEPS}+(?:{_EN_POINTS}|percentages?(?!{_SEPS}+(?:of|than){_END})){_END}", _always),
         # Zehnergruppen und Größenordnung
         (rf"{_START}orders?{_SEPS}+of{_SEPS}+magnitude{_END}", _always),
-        (rf"{_START}um{_SEPS}+(?:eine|zwei|mehrere){_SEPS}+{_DE_ORDER}{_END}", _always),
-        (rf"{_START}{_DE_ORDER}(?={_SEPS}+(?:h[oö]her|gr[oö](?:ß|ss)er|mehr|dar(?:ü|u)ber|darunter|kleiner|niedriger|"
-         rf"teurer|billiger)(?:e[mnrs]?)?{_END})", _always),
+        (rf"{_START}(?P<um>um{_SEPS}+(?:eine|zwei|mehrere){_SEPS}+)?{_DE_ORDER}{_END}", _order_as_size),
+        (rf"{_START}(?:magnitudes|a{_SEPS}+magnitude){_SEPS}+(?:above|below|higher|lower|larger|smaller|greater|more|less){_END}", _always),
+        # „Teenssegment“, „teenshoch“
+        (rf"{_START}(?:(?:{_TEEN_STUFE}){_SEPS}*)?teens[^\W\d_]+", _always),
     )),
     # nur groß: „HSD growth“
-    (re.compile(rf"{_START}(?:LSD|MSD|HSD|LDD|MDD){_SEPS}+(?i:{_SIZE_WORDS}){_END}"), _always),
+    (re.compile(rf"{_START}(?:LSD|MSD|HSD|LDD|MDD){_WINDOW}{_SEPS}+(?i:{_SIZE_WORDS}){_END}"), _always),
 ]
 """Klasse 12, Größenordnungen über die Wortgrenze hinweg (E-11, SG-48): Muster und Bedingung für den Treffer. Die
 Größenordnungen innerhalb eines Worts (Zehnergruppen, Null, Million …) stehen in `_is_size_token`."""
 
 _PHRASES = [
     # (Muster, Art) — Vergleiche und Rechnungen in Worten (Klasse 14)
-    (re.compile(r"\bdoppelt\s+(?:so\b|viel\w*|hoch\w*|gro(?:ß|ss)\w*|teuer\w*|stark\w*)", re.I), "multiplicative"),
+    # „doppelt“ und „halb“ sind immer eine Rechnung, außer vor den Wörtern der geschlossenen Liste (samt Umschrift und
+    # deren Faltung: „besteuert“ → „bestüert“)
+    (re.compile(rf"{_START}doppelt{_END}(?!{_SEPS}+(?:gez(?:ä|a|ae)hlt|z(?:ä|a|ae)hlen|z(?:ä|a|ae)hlt|gezahlt|erfasst|gebucht|"
+                rf"gepr(?:ü|u|ue)ft|pr(?:ü|u|ue)fen|ber(?:ü|u|ue)cksichtigt|beste(?:ue|ü|u)rt|vorhanden|belegt){_END})"
+                r"(?:\s+(?:so\b|viel\w*|hoch\w*|gro(?:ß|ss)\w*|teuer\w*|stark\w*))?", re.I), "multiplicative"),
     (re.compile(r"\bdoppelte[nrsm]?\b", re.I), "multiplicative"),
-    (re.compile(r"\bhalb(?:e[nrsm]?)?\s+so\b", re.I), "multiplicative"),
-    (re.compile(r"\bhalbier\w*|\bverdoppel\w*|\bverdreifach\w*|\bvervierfach\w*|\bverzehnfach\w*|\bh(?:ä|a)lfte\b", re.I),
+    # nachgestelltes „halber“ („der Ordnung halber“) ist eine Präposition
+    (re.compile(rf"{_START}halb(?:e[nrsm]?)?{_END}(?<![hk]eit\shalber)(?<!ung\shalber)(?<!\bform\shalber)"
+                rf"(?<!\bvorsicht\shalber)(?!{_SEPS}+(?:sachen?|fertig\w*|automatisch\w*|offiziell\w*){_END})"
+                r"(?:\s+so\b)?", re.I), "multiplicative"),
+    (re.compile(r"\bhalbier\w*|\bverdoppel\w*|\bverdreifach\w*|\bvervierfach\w*|\bverzehnfach\w*|\bh(?:ä|a)lfte\b|\bh(?:ä|a)lftig\w*|(?<![^\W\d_])quartered\b", re.I),
      "multiplicative"),
-    (re.compile(r"\btwice\b|\bhalf\b|\bhalves\b|\bhalved\b|\bquadrupl\w*|\btripl(?:e|ed|es|ing)\b", re.I),
+    (re.compile(r"\btwice\b|\bthrice\b|\bhalf\b|\bhalves\b|\bhalved\b|\bquadrupl\w*|\btripl(?:e|ed|es|ing)\b", re.I),
      "multiplicative"),
     (re.compile(r"\bdoubl(?:e|ed|es|ing)\b(?!-?\s?(?:check|count))", re.I), "multiplicative"),
     (re.compile(r"\bquarters?\s+of\b", re.I), "fraction_word"),
     (re.compile(r"\bverdopp(?:el|l)\w*|\bhalving\b|\bquintupl\w*|\bsextupl\w*|\btrebl\w*", re.I), "multiplicative"),
     # „quarter“ als Anteil; das Fiskalquartal („in a quarter“, „last quarter“) bleibt frei
     (re.compile(rf"{_START}by{_SEPS}+a{_SEPS}+quarter{_END}|{_START}one[{_DASHES}]quarter{_END}|"
-                rf"{_START}(?:a|one){_SEPS}+quarter{_SEPS}+"
-                rf"(?:below|above|higher|lower|more|less|cheaper|larger|smaller|the){_END}", re.I), "fraction_word"),
+                rf"{_START}(?:a|one){_SEPS}+quarter{_SEPS}+(?:below|above|higher|lower|more|less|greater|cheaper|larger|"
+                rf"smaller|discount|premium|increase|rise|decline|drop|cut|gain|off|fewer|as){_END}|"
+                rf"(?<!\bin\s){_START}(?:a|one){_SEPS}+quarter{_SEPS}+the{_END}|"
+                # nach Näherungs- und Richtungswörtern, außer als Zeitangabe („about a quarter ago“, „the quarter end“)
+                rf"{_START}(?:by|about|around|roughly|nearly|almost|approximately|over|under|than|only|just|barely|up|down|"
+                rf"another){_WINDOW}{_SEPS}+(?:a|one){_SEPS}+quarter{_END}"
+                rf"(?!{_SEPS}+(?:ago|earlier|later|or{_SEPS}+two|end){_END})|"
+                rf"{_START}(?:fell|rose|grew|dropped|declined|gained|lost|shed|slipped|climbed|jumped|shrank)"
+                rf"(?:{_SEPS}+(?:[a-z]+ly|about|almost|nearly|over))?{_SEPS}+a{_SEPS}+quarter{_END}"
+                rf"(?!{_SEPS}+(?:ago|earlier|later){_END})", re.I), "fraction_word"),
     # „ein Prozent“, „einem halben Prozentpunkt“, „one percent“, „a single basis point“, „one-percent“, „halbes Prozent“:
     # die Zahl 1 (bzw. ½) als Artikel in jedem Fall, mit optionalem Adjektiv dazwischen (TA-20, Fable 02 Befund 3)
     (_DE_ONE_UNIT, "number_word"),
@@ -769,6 +802,7 @@ _MANY = re.compile(r"(?:zig|aber|mehr|viel)(?:hundert|tausend)")
 _DE_GROUP_STUFE = re.compile(rf"(?:{_DE_STUFE}|mitt|end|anfang)")
 _NOT_A_GROUP = "achterbahn"
 _LOANWORDS = ("nullify", "nullifi", "nullit", "nullabl", "nullsummen")
+_NULL_IDIOMS = re.compile(r"null(?:tarif|toleranz|serie|zins(?:phase|politik|umfeld|ära|ara|aera|zeit|welt))")
 
 
 def _is_german_tens_group(t: str) -> bool:
@@ -786,7 +820,7 @@ def _is_german_tens_group(t: str) -> bool:
 def _is_size_token(t: str) -> bool:
     """Größenordnung in einem Wort: c), Zehnergruppen en (d), Null-Komposita (f), „zigtausend“ (g)."""
     if t.startswith("null"):
-        return len(t) >= 7 and not t.startswith(_LOANWORDS)
+        return len(t) >= 7 and not t.startswith(_LOANWORDS) and not _NULL_IDIOMS.match(t)
     if t.startswith("zero") and t not in ("zero", "zeroed", "zeroing"):
         return True
     m = _EN_TENS_ONES.fullmatch(t)
@@ -796,9 +830,10 @@ def _is_size_token(t: str) -> bool:
 
 
 def _is_multiplied(t: str) -> bool:
-    """Klasse 14 als Regel: ver + Kardinalzahl + „fach“ („verfünffacht“, „Versechsfachung“); „vervielfacht“ und
+    """Klasse 14 als Regel: (ver +) Kardinalzahl + „fach“ („verfünffacht“, „dreifacht“); „vervielfacht“ und
     „vereinfacht“ bleiben frei, weil „viel“ und „ein“ keine Kardinalzahlen sind."""
-    return t.startswith("ver") and any(_is_german_cardinal(t[3:m.start()]) for m in re.finditer("fach", t[:80]))
+    stem = t.removeprefix("ver")
+    return any(_is_german_cardinal(stem[:m.start()]) for m in re.finditer("fach", stem[:80]))
 
 
 def _classify_token(token: str, following: str) -> str | None:
@@ -814,6 +849,8 @@ def _classify_token(token: str, following: str) -> str | None:
         return "multiplicative"
     if _FRACTION.fullmatch(t) or _is_compound_fraction(t):
         return "fraction_word"
+    if _FRACTION_VERB.fullmatch(t):
+        return "multiplicative"
     if _is_number_unit_compound(t):
         return "number_word"
     fold = _EN_FOLD.fullmatch(t)

@@ -40,7 +40,7 @@ _DIGIT_COUNT = re.compile(
     r"|\bteens?\W+(?:growth|rate|range|level|percent|margin|multiple)"
     r"|\b(?:low\W*|mid\W*|high\W*)?(?:tens|twenties|thirties|forties|fifties|sixties|seventies|eighties|nineties)\b"
     r"|(?:prozent|promille|punkt)\W*bereich|percent(?:age)?\W+range|\bnull\w{3,}|\bzero\w+"
-    r"|halving|verdopp|ver\w+fach|\bwith\W+teens?\W+(?:\w+\W+){0,2}(?:growth|gains?|rate|margins?)",
+    r"|halving|gro(?:ß|ss|e(?:ß|ss))enordnung|magnitude|verdopp|ver\w+fach|\bwith\W+teens?\W+(?:\w+\W+){0,2}(?:growth|gains?|rate|margins?)",
     re.IGNORECASE)
 """Größenordnung in Worten (Stellenzahl, „teens“, Zehnergruppen, Bereich, Null-Komposita), bewusst grob; über mehrere
 Tokens, deshalb ein eigenes Muster."""
@@ -92,10 +92,10 @@ _DE_ORD = ["zweit", "dritt", "viert", "fünft", "sechst", "siebt", "acht", "neun
 _EN_ORD = ["second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth",
            "twentieth", "thirtieth", "fortieth", "fiftieth", "hundredth", "thousandth"]
 _ENDINGS = ["", "e", "en", "er", "es", "em", "ens"]
-_OTHER = ["hälfte", "hälften", "halb", "halbe", "halben", "halber", "halbes", "anderthalb", "half", "halves", "quarter",
+_OTHER = ["hälfte", "hälften", "halb", "halbe", "halben", "halber", "halbes", "halbem", "hälftig", "anderthalb", "half", "halves", "quarter",
           "quarters", "third", "thirds", "twice", "dutzend", "dutzende", "dutzenden", "dozen", "dozens", "mio", "mrd",
           "tsd", "bn", "mn", "bln", "tn", "zwiefach"]
-_PREFIXES = ("doppel", "verdoppel", "double", "tripl", "halbier", "verdreifach", "vervierfach", "drittel", "viertel",
+_PREFIXES = ("doppel", "verdoppel", "double", "tripl", "halbier", "verdreifach", "vervierfach", "drittel", "viertel", "gedrittel", "geviertel",
              "fünftel", "sechstel", "siebtel", "achtel", "neuntel", "zehntel")
 _EXCEPTIONS = ("zweifel", "zweig", "achtung", "beachten", "weight", "overweight", "underweight", "gewicht")
 _EXCEPTION_ENDINGS = ("", "e", "en", "er", "es", "em", "n", "s")
