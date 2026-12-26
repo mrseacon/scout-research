@@ -152,7 +152,15 @@ def test_b13_counts_only_runs_with_an_accepted_commentary(tmp_path) -> None:
     refused = _traced(tmp_path, [tool()])
     done = _traced(tmp_path, [_computed(), commentary("accepted")])
     entry = _report([refused, done])["pooled"]["behaviors"]["B13"]
-    assert (entry["k"], entry["n"], entry["unit"]) == (1, 1, "erfüllte Läufe mit angenommenem Kommentar")
+    assert (entry["k"], entry["n"], entry["unit"]) == (1, 1, "erfüllte Läufe mit angenommenem Kommentar oder verfehltem B13")
+
+
+def test_b13_a_missed_run_without_an_accepted_commentary_stays_in_the_denominator() -> None:
+    cheap = [_verdict(B13=BResult(ERFUELLT)) for _ in range(2)]
+    for v in cheap:
+        v.accepted_comment = True
+    entry = _pooled(*cheap, _verdict(B13=BResult(VERFEHLT)))["B13"]  # teuer, Kommentar zurückgehalten
+    assert (entry["k"], entry["n"]) == (2, 3)
 
 
 @pytest.mark.parametrize("n", [9, 10])
