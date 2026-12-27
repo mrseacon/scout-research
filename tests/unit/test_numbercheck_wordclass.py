@@ -784,7 +784,7 @@ def test_every_round_three_form_is_a_naked_number(group: str) -> None:
     "halb-automatische Abläufe", "ein halb offizielles Papier", "Halbleiter", "halbwegs", "Halbjahr",
     "die Größenordnung der Peers", "derselben Größenordnung", "in ähnlicher Lage und vergleichbare Größenordnungen",
     "eine Frage der Größenordnung", "in a quarter the company grew", "a quarter ago", "about a quarter ago",
-    "just a quarter earlier", "only a quarter later", "by the quarter end", "around a quarter end",
+    "by the quarter end", "around a quarter end",
     "quarter over quarter", "last quarter", "every quarter", "a lower percentage than peers",
     "Nulltarif und Nulltarife", "Nulltoleranz", "Nullserie", "Nullzinsphase", "Nullzinspolitik", "Nullzinsumfeld",
     "Nullzinsära", "Nullzinszeit", "Nullzinswelt",
@@ -830,9 +830,8 @@ _AFTER_QUARTER = ["richer", "wider", "under", "ahead", "better", "pricier", "str
                   "that of CRM", "on margin", "cheaper", "behind", "short", "beyond", "larger", "smaller", "weaker", "thinner",
                   "deeper", "versus CRM", "against peers", "compared with CRM", "in total"]
 _BEFORE_QUARTER = ["is", "trades", "sits", "looks", "amounts to", "stands", "remains", "fell"]
-_TIME_AFTER = ["ago", "old", "apart", "end", "ends", "ending", "when", "where", "with", "marked", "in which", "to quarter",
-               "to the next", "earlier", "later"]
-_TIME_BEFORE = ["in", "per", "every", "each", "within", "for", "during", "after", "from", "between"]
+_TIME_AFTER = ["ago", "old", "apart", "end", "ends", "ending", "to quarter", "to the next"]
+_TIME_BEFORE = ["in", "per", "every", "each", "within", "during", "after"]
 
 ROUND_THREE_CLOSE = {
     "quarter_anteil": [f"{v} {o}{m} quarter {w}" for v in _BEFORE_QUARTER for o in ("a", "one") for m in ("",)
@@ -868,6 +867,39 @@ def test_every_round_three_closing_form_is_a_naked_number(group: str) -> None:
     "of comparable order of magnitude", "no single figure for growth",
 ])
 def test_round_three_closing_ordinary_phrases_stay_accepted(text: str) -> None:
+    session = _names_session("Adobe Inc.")
+    for profile in _PROFILES:
+        result = check_text(session, f"Note: {text}.", profile)
+        assert result.ok, (text, profile, [p.match for p in result.problems])
+
+
+# --- Nachbesserung zu f25ef10: Zeitkontext von „a quarter“ enger -----------------------------------------------------------
+
+_SHARE_LEADS = [*_VERBS, "up", "down"]
+
+ROUND_THREE_NARROW = {
+    "quarter_kontext": [f"{v} a quarter {w}" for v in (*_SHARE_LEADS, "of", "for", "is")
+                        for w in ("when", "where", "with", "marked", "in which", "earlier", "later")],
+    "quarter_davor": [f"{w} {o} quarter" for w in ("for", "from", "between") for o in ("a", "one")],
+    "quarter_end": [f"{v}{m} a quarter ending in May" for v in _SHARE_LEADS for m in ("", " roughly", " sharply")],
+    "quarter_weitere": [f"{a} quarter {w}" for a in ("another", "a further", "an additional")
+                        for w in ("lower", "higher", "below", "above", "less", "more", "cheaper", "richer")],
+    "einer": ["ein Abstand von einer Größenordnung", "bei einer Größenordnung"],
+}
+
+
+@pytest.mark.parametrize("group", ROUND_THREE_NARROW)
+def test_every_narrowed_time_context_form_is_a_naked_number(group: str) -> None:
+    missed = _misses(ROUND_THREE_NARROW[group], "Das ist {}")
+    assert not missed, f"{len(missed)} ohne Fundstelle: {missed[:30]}"
+
+
+@pytest.mark.parametrize("text", [
+    "about a quarter ago", "more than a quarter ago", "fell a quarter ago", "down a quarter ago", "in a quarter with weak demand",
+    "from one quarter to the next", "another quarter passed", "a further quarter", "an additional quarter for data",
+    "in einer Größenordnung mit den Peers",
+])
+def test_narrowed_time_context_ordinary_phrases_stay_accepted(text: str) -> None:
     session = _names_session("Adobe Inc.")
     for profile in _PROFILES:
         result = check_text(session, f"Note: {text}.", profile)

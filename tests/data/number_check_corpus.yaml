@@ -10031,3 +10031,100 @@ cases:
     expect: accepted
     category: plain
     reason: "Gewöhnlicher Text ohne Größe bleibt frei (E-12, Gegenprobe)."
+
+  - id: ST-F268
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Services account for a quarter."
+    expect: [NAKED_NUMBER]
+    findings: ["a quarter"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, enger Zeitkontext)."
+
+  - id: ST-F269
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Revenue fell a quarter when the contract ended."
+    expect: [NAKED_NUMBER]
+    findings: ["a quarter"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, enger Zeitkontext)."
+
+  - id: ST-F270
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Shares are down a quarter with margins under pressure."
+    expect: [NAKED_NUMBER]
+    findings: ["a quarter"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, enger Zeitkontext)."
+
+  - id: ST-F271
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE trades for a quarter less than CRM."
+    expect: [NAKED_NUMBER]
+    findings: ["a quarter"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, enger Zeitkontext)."
+
+  - id: ST-F272
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE was down a quarter earlier this year."
+    expect: [NAKED_NUMBER]
+    findings: ["a quarter"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, enger Zeitkontext)."
+
+  - id: ST-F273
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "CRM trades another quarter lower."
+    expect: [NAKED_NUMBER]
+    findings: ["another quarter"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, enger Zeitkontext)."
+
+  - id: ST-F274
+    lang: de
+    profile: slot_text
+    session: base
+    text: "Zwischen ADBE und CRM liegt ein Abstand von einer Größenordnung."
+    expect: [NAKED_NUMBER]
+    findings: ["Größenordnung"]
+    category: magnitude_word
+    reason: "Größe oder Vergleich in Worten ist eine Zahl (E-12, enger Zeitkontext)."
+
+  - id: ST-F275
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "ADBE reported in a quarter with weak demand."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größe bleibt frei (E-12, Gegenprobe)."
+
+  - id: ST-F276
+    lang: en
+    profile: slot_text
+    session: base_en
+    text: "Results vary from one quarter to the next."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größe bleibt frei (E-12, Gegenprobe)."
+
+  - id: ST-F277
+    lang: de
+    profile: slot_text
+    session: base
+    text: "ADBE liegt in einer Größenordnung mit den Peers."
+    expect: accepted
+    category: plain
+    reason: "Gewöhnlicher Text ohne Größe bleibt frei (E-12, Gegenprobe)."

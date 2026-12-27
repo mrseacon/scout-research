@@ -587,7 +587,7 @@ _DE_SHARE = (rf"(?:prozentsatz|prozentpunkt(?:es|en|e|s)?|prozent|promille|basis
 _EN_POINTS = rf"basis{_SEPS}*points?"
 _DE_ORDER = r"gr(?:ö|o)(?:ß|ss)enordnung(?:en)?"
 _ORDER_REFERENCE = re.compile(
-    rf"{_START}(?:der|die|dieser|diese|welcher|einer|derselben|dieselbe|(?:gleiche|(?:ä|a)hnliche|vergleichbare)[nr]?)"
+    rf"{_START}(?:der|die|dieser|diese|welcher|in{_SEPS}+einer|derselben|dieselbe|(?:gleiche|(?:ä|a)hnliche|vergleichbare)[nr]?)"
     rf"{_SEPS}+$", re.I)
 _ORDER_SINGULAR = re.compile(rf"{_START}(?:in|nach|zur|und|ihrer|seiner){_SEPS}+$", re.I)
 """Weitere Bezugswörter, nur vor der Einzahl („nach Größenordnung sortiert“)."""
@@ -709,6 +709,8 @@ _PHRASES = [
     (re.compile(r"\bverdopp(?:el|l)\w*|\bhalving\b|\bquintupl\w*|\bsextupl\w*|\btrebl\w*", re.I), "multiplicative"),
     # „quarter“ als Anteil; das Fiskalquartal („in a quarter“, „last quarter“) bleibt frei
     (re.compile(rf"{_START}one[{_DASHES}]quarter{_END}", re.I), "fraction_word"),
+    (re.compile(rf"{_START}(?:another|a{_SEPS}+further|an{_SEPS}+additional){_SEPS}+quarter{_END}"
+                rf"(?={_SEPS}+(?:lower|higher|below|above|less|more|cheaper|richer){_END})", re.I), "fraction_word"),
     # „ein Prozent“, „einem halben Prozentpunkt“, „one percent“, „a single basis point“, „one-percent“, „halbes Prozent“:
     # die Zahl 1 (bzw. ½) als Artikel in jedem Fall, mit optionalem Adjektiv dazwischen (TA-20, Fable 02 Befund 3)
     (_DE_ONE_UNIT, "number_word"),
@@ -721,14 +723,12 @@ _PHRASES = [
 _APPROX = r"(?:about|around|roughly|nearly|almost|approximately|over|under|only|just|barely|up|down|another)"
 _HALBER_BEFORE = re.compile(rf"{_START}(?:der|des){_SEPS}+{_W}{_SEPS}+$", re.I)
 _QUARTER_AFTER_BY = re.compile(rf"{_START}by(?:{_SEPS}+{_APPROX})?{_SEPS}+$", re.I)
-_QUARTER_AFTER_SHARE = re.compile(
-    rf"{_START}(?:than|fell|rose|grew|dropped|declined|gained|lost|shed|slipped|climbed|jumped|shrank)"
+_QUARTER_AFTER_VERB = re.compile(
+    rf"{_START}(?:up|down|fell|rose|grew|dropped|declined|gained|lost|shed|slipped|climbed|jumped|shrank)"
     rf"(?:{_SEPS}+(?:{_APPROX}|[a-z]+ly))?{_SEPS}+$", re.I)
-_QUARTER_AFTER_TIME = re.compile(rf"{_START}(?:in|per|every|each|within|for|during|after|from|between){_SEPS}+$", re.I)
+_QUARTER_AFTER_TIME = re.compile(rf"{_START}(?:in|per|every|each|within|during|after){_SEPS}+$", re.I)
 _QUARTER_BEFORE_TIME = re.compile(
-    rf"{_SEPS}+(?:ago|old|apart|end\w*|when|where|with|marked|in{_SEPS}+which|to{_SEPS}+quarter|"
-    rf"to{_SEPS}+the{_SEPS}+next){_END}", re.I)
-_QUARTER_EARLIER = re.compile(rf"{_SEPS}+(?:earlier|later){_END}", re.I)
+    rf"{_SEPS}+(?:ago|old|apart|(?P<end>end\w*)|to{_SEPS}+quarter|to{_SEPS}+the{_SEPS}+next){_END}", re.I)
 
 
 def _halb_as_share(m: re.Match) -> bool:
@@ -741,9 +741,11 @@ def _quarter_as_share(m: re.Match) -> bool:
     before = m.string[max(0, m.start() - 40):m.start()]
     if _QUARTER_AFTER_BY.search(before):
         return True
-    if _QUARTER_AFTER_TIME.search(before) or _QUARTER_BEFORE_TIME.match(m.string, m.end()):
+    if _QUARTER_AFTER_TIME.search(before):
         return False
-    return not _QUARTER_EARLIER.match(m.string, m.end()) or bool(_QUARTER_AFTER_SHARE.search(before))
+    time = _QUARTER_BEFORE_TIME.match(m.string, m.end())
+    # nach Größenverb oder up/down ist „ending …“ keine Zeitangabe („fell a quarter ending in May“)
+    return not time or bool(time.group("end") and _QUARTER_AFTER_VERB.search(before))
 
 
 _CONDITIONAL_PHRASES = [
