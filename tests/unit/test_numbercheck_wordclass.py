@@ -837,7 +837,8 @@ ROUND_THREE_CLOSE = {
     "quarter_anteil": [f"{v} {o}{m} quarter {w}" for v in _BEFORE_QUARTER for o in ("a", "one") for m in ("",)
                        for w in _AFTER_QUARTER],
     "quarter_zusatz": [f"{o} {m} quarter below" for o in ("a", "one") for m in ("full", "whole", "good", "mere")],
-    "quarter_by": [f"by{m} a quarter {w}" for m in ("", " almost", " about") for w in _TIME_AFTER],
+    "quarter_by": [f"by{m} a quarter {w}" for m in ("", " almost", " about")
+                   for w in (*_TIME_AFTER, "when", "where", "with", "marked", "in which", "earlier", "later")],
     "quarter_than_verb": [f"{v} a quarter {w}" for v in ("than", "than about", "fell", "rose sharply", "lost nearly")
                           for w in ("earlier", "later")],
     "one_quarter": ["in one-quarter", "one-quarter end"],
@@ -904,3 +905,10 @@ def test_narrowed_time_context_ordinary_phrases_stay_accepted(text: str) -> None
     for profile in _PROFILES:
         result = check_text(session, f"Note: {text}.", profile)
         assert result.ok, (text, profile, [p.match for p in result.problems])
+
+
+def test_halber_before_a_unit_is_found_even_after_der_plus_word() -> None:
+    session = _names_session("Adobe Inc.")
+    for profile in _PROFILES:
+        problems = check_text(session, "Die Marge der Sparte halber Prozentpunkt höher.", profile).problems
+        assert ("fraction_word", "halber Prozentpunkt") in [(p.kind, p.match) for p in problems], (profile, problems)

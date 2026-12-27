@@ -737,7 +737,8 @@ def _halb_as_share(m: re.Match) -> bool:
 
 
 def _quarter_as_share(m: re.Match) -> bool:
-    """„a quarter“ ist immer ein Anteil, außer im geschlossenen Zeitkontext; „by“ davor schlägt den Kontext."""
+    """„a quarter“ ist immer ein Anteil, außer im geschlossenen Zeitkontext; „by“ davor schlägt den
+    Kontext, ein Größenverb oder up/down die Zeitangabe „end…“."""
     before = m.string[max(0, m.start() - 40):m.start()]
     if _QUARTER_AFTER_BY.search(before):
         return True
