@@ -142,7 +142,7 @@ Größenähnlichkeit.
 
 ### 2.4 Strukturiertes Deliverable statt Chat-Text
 
-Ergebnis ist eine echte Comps-Tabelle (Excel/CSV/Markdown) mit Quellenblatt — kein Fließtext,
+Ergebnis ist eine echte Comps-Tabelle (Excel, dazu ein One-Pager als HTML) mit Quellenblatt — kein Fließtext,
 den man abtippen muss.
 
 ---
@@ -172,7 +172,7 @@ Nutzer nennt Zielunternehmen
         ↓
 [9] Kommentar des Agenten  → qualitative Einordnung, keine neuen Zahlen
         ↓
-[10] Export  → XLSX / CSV / Markdown mit Quellenblatt
+[10] Export  → XLSX mit Quellenblatt, One-Pager als HTML
 ```
 
 ### 3.2 Kennzahlen-Umfang v1
@@ -244,7 +244,7 @@ Begründung aus der Analyse der drei Optionen:
 | Reines CLI | Schnellster Bau, Fokus auf Logik | Nicht demonstrierbar, kein Teamgefühl | Nur intern für Tests ⚠️ |
 
 **Resultat:** Streamlit-Chat als Interaktionsebene, jede abgeschlossene Analyse landet als
-strukturiertes Artefakt (XLSX/CSV/MD) auf der Platte. Genau wie mit einem echten Junior: man
+strukturiertes Artefakt (XLSX, HTML) auf der Platte. Genau wie mit einem echten Junior: man
 spricht mit ihm, bekommt aber am Ende ein Sheet.
 
 ### 6.2 Interaktionsprinzipien
@@ -292,7 +292,7 @@ Bewusst analog zur Sentinel-Architektur (Wiedererkennbarkeit im CV, erprobtes Mu
 ┌─────────────────────────────────────────────────────┐
 │  L6  PRESENTATION      Streamlit Chat UI            │
 ├─────────────────────────────────────────────────────┤
-│  L5  EXPORT            XLSX / CSV / MD + Quellblatt │
+│  L5  EXPORT            XLSX + Quellblatt, HTML     │
 ├─────────────────────────────────────────────────────┤
 │  L4  AGENT             LLM-Orchestrierung, Tool-Loop│
 │                        System-Prompt, Konversation  │
@@ -340,7 +340,7 @@ Fehler-Feedback an den Agenten statt harter Crash.
 | `get_market_data` | Ticker | Kurs, Shares Outstanding, Datum | Externe Quelle, siehe 8.3 |
 | `compute_comps_table` | Ziel-CIK, Peer-CIKs, Periode | Vollständige Comps-Struktur | Ruft intern L2 auf |
 | `run_quality_checks` | Comps-Struktur | Liste von Warnungen | Ausreißer, Lücken, FY-Mismatch |
-| `export_deliverable` | Comps-Struktur, Format | Dateipfad | XLSX / CSV / MD |
+| `/export` (Befehl, kein Modell-Tool; Plan, O-62) | bestätigte Comps-Tabelle | Dateipfade | XLSX / HTML |
 
 **Stand der Umsetzung (v1.6.7)** — Phase 3, Schritt 5: Die L3-Handler für `resolve_company`,
 `find_peer_candidates`, `get_financials`, `get_market_data`, `compute_comps_table` und das neue Gate-Tool

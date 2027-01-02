@@ -146,8 +146,9 @@ def build_onepager(stored: StoredTable, index: SourceIndex, commentary: StoredCo
     unaddressed = _TEXTS["de"]["unaddressed"]
     cut = lines.index(unaddressed) if unaddressed in lines else len(lines)
     body, tail = lines[:cut], lines[cut:]
-    footnotes = tuple(line.split(":")[0] for line in legend)
-    while body and (not body[-1].strip() or body[-1].startswith(footnotes)):
+    # kürzere Fassungen gibt es nur bei Fußnoten mit Doppelpunkt; die übrigen zählen nur als ganze Zeile
+    prefixes = tuple(line.split(":")[0] + ":" for line in legend if ":" in line)
+    while body and (not body[-1].strip() or body[-1] in legend or body[-1].startswith(prefixes)):
         body.pop()
     text = "".join(f"<p>{_esc(line)}</p>" for line in (*body, *tail) if line.strip() and line != basis)
 

@@ -11,7 +11,7 @@ import pytest
 from scout_research.demo import world
 from scout_research.export.excel import LABELS, derivation
 from scout_research.export.onepager import build_onepager
-from scout_research.export.sources import MissingEntry, build_source_index
+from scout_research.export.sources import MissingEntry, ProvenanceError, build_source_index
 from scout_research.tools.slots import fmt_value
 from tests.unit.test_export_excel import PEERS, TARGET, _commentary, _hard_world, _session
 
@@ -85,6 +85,16 @@ def test_every_number_on_page_one_points_to_its_own_source(monkeypatch, hard) ->
     assert _QLINK.findall(re.search(r'<p class="lead">(.*?)</p>', first, re.S)[1]) == [
         index.entry(TARGET, "ev_ebitda").id.lower(), index.statistic("ev_ebitda", "median").id.lower()]
     assert f"(n = {median['n']})" in _lead(page)
+
+
+def test_page_one_fails_closed_without_source_or_reason(monkeypatch) -> None:
+    stored = _hard_world(monkeypatch)[0]
+    index = build_source_index(stored)
+    entries = tuple(e for e in index.entries if (e.cik, e.metric) != (TARGET, "net_income"))
+    with pytest.raises(ProvenanceError, match="net_income: Wert ohne Quelle"):
+        _build(stored, dataclasses.replace(index, entries=entries))
+    with pytest.raises(ProvenanceError, match="fehlender Wert ohne Grund"):
+        _build(stored, dataclasses.replace(index, missing=()))
 
 
 def _lead_for(stored, target: dict, medians: dict, *, lower: tuple = ()) -> str:
@@ -231,3 +241,17 @@ def test_footnotes_stand_once_and_bullets_of_the_commentary_stay(monkeypatch) ->
         assert "<p>Absatz.</p>" in part and "<p>* eigener Punkt</p>" in part
         assert html.escape(short) not in part and html.escape(star) not in part
         assert (html.escape(unaddressed) in part) == bool(tail)
+        # ein Kommentarpunkt, der nur wie die Fußnote ohne Doppelpunkt beginnt, bleibt
+        longer = star + " Deshalb ist der Vergleich vorsichtig zu lesen."
+        page = _build(stored, commentary=_commentary("accepted", "\n".join(["Absatz.", "", longer, *tail])))
+        assert f"<p>{html.escape(longer)}</p>" in page
+
+
+def test_the_appendix_marks_exactly_the_lower_bounds(monkeypatch) -> None:
+    stored = _hard_world(monkeypatch)[0]
+    index = build_source_index(stored)
+    appendix = _build(stored, index).split('<section class="appendix">')[1]
+    shown = dict(re.findall(r'<tr id="(q\d+)">(?:<td>[^<]*</td>){3}<td>([^<]*)</td>', appendix))
+    assert {"lower_bound" in e.flags for e in index.entries} == {True, False}
+    for e in index.entries:
+        assert shown[e.id.lower()].startswith("≥ ") == ("lower_bound" in e.flags), e.metric

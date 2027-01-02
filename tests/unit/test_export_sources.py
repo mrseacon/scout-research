@@ -132,6 +132,9 @@ def test_growth_uses_the_previous_year_filing_or_says_why_not() -> None:
     lambda t: setattr(t.target, "previous_revenue", None),
     lambda t: setattr(t.statistics[0], "median", t.statistics[0].median * 1.01),
     lambda t: setattr(t.target.source_facts[0], "accession_number", "../x"),
+    # Bilanzsumme ohne Fakt: nichts leitet sich daraus ab, nur die Prüfung am Wert selbst greift
+    lambda t: t.target.source_facts.remove(next(f for f in t.target.source_facts if f.concept == "Assets")),
+    lambda t: setattr(t.statistics[0], "median", None),  # Peers haben Werte
 ])
 def test_a_value_without_matching_source_fails_closed(tamper) -> None:
     stored = _stored()
@@ -166,3 +169,16 @@ def test_reasons_of_ratios_name_the_zero_case() -> None:
 
     for metric in ("ebit_margin", "net_margin", "previous_revenue", "revenue_yoy"):
         assert _REASONS[metric].endswith("fehlt oder ist null."), metric
+
+
+def test_zero_revenue_leaves_the_margins_missing_with_the_reason() -> None:
+    def zero_revenue(gaap: dict) -> None:
+        gaap["RevenueFromContractWithCustomerExcludingAssessedTax"]["units"]["USD"][-1]["val"] = 0
+
+    index = build_source_index(_stored({PEER: zero_revenue}))
+    assert index.entry(PEER, "revenue").value == 0
+    for metric in ("ebit_margin", "net_margin"):
+        assert index.entry(PEER, metric) is None, metric
+        reason = index.missing_reason(PEER, metric)
+        assert "Umsatz fehlt oder ist null." in reason, (metric, reason)
+    _assert_complete(index)
