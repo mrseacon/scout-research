@@ -16,6 +16,7 @@ from scout_research.domain.metrics import (
 )
 from scout_research.domain.multiples import compute_multiple_statistics, compute_multiples
 from scout_research.domain.quality import check_debt_lower_bound, run_quality_checks
+from scout_research.tools.payloads import warning_text
 from tests.unit.factories import make_metrics
 from tests.unit.test_metrics_periods import ACCN, CIK, FY_END, REV, entry, facts, metadata
 
@@ -212,3 +213,59 @@ def test_comps_table_exposes_flags_in_multiples_statistics_and_warnings() -> Non
     assert ev_stats.lower_bound_tickers == ["BOUND"] and ev_stats.count_included == 2
     assert any(w.company == "BOUND" and w.affected_field == "total_debt" for w in table.warnings)
     assert table.peers[1].total_debt_is_lower_bound is True
+
+
+# --- O-68: ShortTermBorrowings als Beleg (nie addiert) -------------------------------------------
+
+LTD, NC, CUR = "LongTermDebt", "LongTermDebtNoncurrent", "LongTermDebtCurrent"
+STB, CP = "ShortTermBorrowings", "CommercialPaper"
+LTD_LEASE = "LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities"
+
+
+def _debt_case(values: dict[str, float]):
+    return _build({concept: [entry(FY_END, val)] for concept, val in values.items()})
+
+
+@pytest.mark.parametrize(
+    "values,total,flag",
+    [
+        ({LTD: 38166, NC: 34624, CUR: 3542, STB: 6596}, 38166, True),  # WMT
+        ({LTD_LEASE: 39781, CP: 4642, STB: 977}, 39781, True),  # CVX
+        ({LTD: 1000, CP: 100, STB: 0}, 1000, True),
+        ({NC: 800, CUR: 200, CP: 100, STB: 0}, 1000, True),
+        ({NC: 800, CUR: 200, STB: 50}, 1000, True),
+        ({LTD_LEASE: 61.26, NC: 54.84, STB: 6.42}, 61.26, False),  # IBM
+        ({LTD: 1000, CUR: 200, STB: 200}, 1000, False),
+        ({LTD: 1000, CP: 100, STB: 100}, 1100, False),
+        ({LTD: 1000, CUR: 200, CP: 100, STB: 300}, 1100, False),
+        ({NC: 800, CUR: 200, STB: 200}, 1000, False),
+        ({LTD: 1000, CP: 100}, 1100, False),  # ohne STB wie bisher
+        ({LTD: 1000, STB: 0}, 1000, False),
+        ({LTD: 100, NC: 90, STB: 10, CP: 4}, 100, False),  # STB steckt im Total und umfasst CP
+        ({LTD: 1000, CP: 100, STB: 150}, 1100, True),
+        ({NC: 1000, "DebtCurrent": 300, CP: 100, STB: 50}, 1300, False),
+        ({"DebtLongtermAndShorttermCombinedAmount": 2000, CP: 100, STB: 50}, 2000, False),
+    ],
+)
+def test_short_term_borrowings_mark_an_unexplained_total(values: dict, total: float, flag: bool) -> None:
+    m = _debt_case(values)
+    assert m.total_debt == pytest.approx(total)
+    assert m.total_debt_is_lower_bound is flag
+
+
+@pytest.mark.parametrize("values", [{LTD: 38166, STB: 6596}, {NC: 800, CUR: 200, STB: 50}, {LTD: 1000, CP: 100, STB: 150}])
+def test_warning_for_unassigned_borrowings_says_so(values: dict) -> None:
+    w = check_debt_lower_bound(_debt_case(values))[0]
+    assert "ShortTermBorrowings" in w.message and "nicht eindeutig zugeordnet" in w.message
+    assert "nicht gemeldet" not in w.message and "P/E ist nicht betroffen" in w.message
+    de, en = warning_text(w.kind, w.params, "de"), warning_text(w.kind, w.params, "en")
+    assert "ShortTermBorrowings" in de and "nicht gemeldet" not in de
+    assert "ShortTermBorrowings" in en and "not reported" not in en
+    assert not any(c.isdigit() for c in de + en)
+
+
+def test_warning_text_for_missing_current_portion_is_unchanged() -> None:
+    w = check_debt_lower_bound(_debt_case({NC: 990, STB: 50}))[0]
+    assert "nicht gemeldet" in w.message and "ShortTermBorrowings" not in w.message
+    assert "ist nicht gemeldet" in warning_text(w.kind, w.params, "de")
+    assert "not reported" in warning_text(w.kind, w.params, "en")

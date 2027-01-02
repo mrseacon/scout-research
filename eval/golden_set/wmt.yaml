@@ -52,7 +52,12 @@ known_deviations:
   total_debt:
     seed_value: 44762
     expected_extractor_value: 38166
-    class: b
-    reason: "Extraktor nimmt LongTermDebt und addiert ShortTermBorrowings nie (bewusste Regel, IBM-Fall); hier fehlen 6596 (-14,7 %), ohne Markierung als Untergrenze. In den rohen companyfacts steht ShortTermBorrowings 6596 für dieses 10-K (geprüft 2027-01-02), die zugeschnittene Fixture enthält das Konzept nicht."
+    class: a
+    reason: "Extraktor nimmt LongTermDebt und addiert ShortTermBorrowings nie (bewusste Regel, IBM-Fall); hier fehlen 6596 (-14,7 %). Seit D10/O-68 als Untergrenze markiert."
+  total_debt_is_lower_bound:
+    seed_value: false
+    expected_extractor_value: true
+    class: a
+    reason: "ShortTermBorrowings 6596 ist gemeldet und der Summe nicht zugeordnet (O-68)."
 notes: |
   Leasing nicht in total_debt: Finance 856 + 5905, Operating 1631 + 13941.

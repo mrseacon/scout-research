@@ -9,7 +9,12 @@ from __future__ import annotations
 import statistics as stats
 from datetime import date
 
-from scout_research.domain.metrics import DEBT_LOWER_BOUND_CONCEPTS
+from scout_research.domain.metrics import (
+    DEBT_LOWER_BOUND_CONCEPTS,
+    LONG_TERM_DEBT_CURRENT_CONCEPTS,
+    LONG_TERM_DEBT_NONCURRENT_CONCEPTS,
+    LONG_TERM_DEBT_TOTAL_CONCEPTS,
+)
 from scout_research.domain.models import CompanyMetrics, CompanyMultiples, QualityWarning
 from scout_research.domain.multiples import MULTIPLE_GETTERS, MULTIPLE_NAMES
 
@@ -183,13 +188,31 @@ def check_missing_data(metrics: CompanyMetrics) -> list[QualityWarning]:
     return warnings
 
 
+def unassigned_borrowings_concept(metrics: CompanyMetrics) -> str | None:
+    """Konzept der Summe, wenn die Untergrenze aus nicht zugeordneten `ShortTermBorrowings` folgt (O-68),
+    sonst `None`. Erkennbar am Konzept: Eine Summe über die langfristige Schuld trägt sonst nie das Flag."""
+    if not metrics.total_debt_is_lower_bound:
+        return None
+    noncurrent_sum = f"{LONG_TERM_DEBT_NONCURRENT_CONCEPTS[0]}+{LONG_TERM_DEBT_CURRENT_CONCEPTS[0]}"
+    return next(
+        (
+            f.concept
+            for f in metrics.source_facts
+            if f.concept.split("+")[0] in LONG_TERM_DEBT_TOTAL_CONCEPTS or f.concept.startswith(noncurrent_sum)
+        ),
+        None,
+    )
+
+
 def check_debt_lower_bound(metrics: CompanyMetrics) -> list[QualityWarning]:
-    """`total_debt` ist nur eine Untergrenze (D10): Das Konzept schließt den kurzfristigen Anteil
-    laut Definition aus, und dieser ist für die Periode nicht gemeldet. Severity `warning`."""
+    """`total_debt` ist nur eine Untergrenze: Entweder schließt das Konzept den kurzfristigen Anteil
+    laut Definition aus und dieser ist nicht gemeldet (D10), oder gemeldete `ShortTermBorrowings` sind
+    nicht eindeutig zugeordnet (O-68). Severity `warning`."""
     if not metrics.total_debt_is_lower_bound:
         return []
 
-    concept = next(
+    borrowings_concept = unassigned_borrowings_concept(metrics)
+    concept = borrowings_concept or next(
         (f.concept for f in metrics.source_facts if f.concept in DEBT_LOWER_BOUND_CONCEPTS),
         "ein Konzept ohne kurzfristigen Anteil",
     )
@@ -199,18 +222,27 @@ def check_debt_lower_bound(metrics: CompanyMetrics) -> list[QualityWarning]:
         else "Ein daraus berechneter Enterprise Value und die EV-Multiples wären ebenfalls Untergrenzen "
         "(hier mangels Marktdaten nicht berechnet)"
     )
+    cause = (
+        f"gemeldete kurzfristige Schuld (ShortTermBorrowings, ggf. Commercial Paper) ist nicht eindeutig "
+        f"zugeordnet und möglicherweise nicht in {concept} enthalten"
+        if borrowings_concept
+        else f"{concept} schließt laut Definition den kurzfristigen Anteil aus und dieser ist für die "
+        f"Periode nicht gemeldet"
+    )
+    params = {"concept": concept, "ev_available": metrics.enterprise_value is not None}
+    if borrowings_concept:
+        params["cause"] = "short_term_borrowings"
     return [
         QualityWarning(
             severity="warning",
             company=_company_ticker(metrics),
             message=(
-                f"total_debt ist eine Untergrenze: {concept} schließt laut Definition den "
-                f"kurzfristigen Anteil aus und dieser ist für die Periode nicht gemeldet — die "
-                f"Gesamtschuld ist nicht ermittelbar. {consequence}; P/E ist nicht betroffen."
+                f"total_debt ist eine Untergrenze: {cause} — die Gesamtschuld ist nicht ermittelbar. "
+                f"{consequence}; P/E ist nicht betroffen."
             ),
             affected_field="total_debt",
             kind="debt_lower_bound",
-            params={"concept": concept, "ev_available": metrics.enterprise_value is not None},
+            params=params,
         )
     ]
 

@@ -707,8 +707,8 @@ Gelesen aus den Definitionen in `companyfacts` (nicht aus der Erinnerung) und an
 | `LongTermDebtNoncurrent` | **ohne** current maturities | Teil — exakt nur mit explizit gemeldetem kurzfristigem Anteil, sonst **Untergrenze** (D10) |
 | `DebtCurrent` | ST-Debt + current maturities | Ergänzung zu Noncurrent |
 | `LongTermDebtCurrent` | nur current maturities der LT-Schuld | Ergänzung zu Noncurrent |
-| `CommercialPaper` | Commercial Paper | addiert, außer erkennbar enthalten |
-| `ShortTermBorrowings` | uneinheitlich getaggt (IBM: current maturities, schon im Total) | **nie addiert** |
+| `CommercialPaper` | Commercial Paper | addiert, außer erkennbar enthalten oder größer als gemeldete `ShortTermBorrowings` (dann umgegliedert, O-68) |
+| `ShortTermBorrowings` | uneinheitlich getaggt (IBM: current maturities, schon im Total; JNJ: enthält 2,0 Mrd. current maturities) | **nie addiert**, aber Beleg: bleibt sie unerklärt, ist die Summe eine **Untergrenze** (O-68) |
 | `UnsecuredLongTermDebt`, `SecuredLongTermDebt`, `LongTermNotesPayable`, `LongTermNotesAndLoans`, `ConvertibleLongTermNotesPayable`, `ConvertibleDebtNoncurrent` | Klassen-/Instrumentkonzepte, deren Definition den kurzfristigen Anteil **ausdrücklich ausschließt** ("excluding current portion", "net of the amount due in the next twelve months") | nie als Gesamtschuld; seit D10 nur als **Untergrenze** |
 | `SeniorNotes`, `ConvertibleNotesPayable`, `DebtInstrumentCarryingAmount` | Klassen-/Instrumentkonzepte ohne ausdrücklichen Ausschluss; `DebtInstrumentCarryingAmount` kann ein Einzelinstrument meinen | **nicht akzeptiert** |
 | `LongTermDebtAndCapitalLeaseObligations` | nicht-kurzfristig, inkl. Leasing | nicht als Total (früher fälschlich) |
@@ -721,7 +721,12 @@ Wert für **genau diese Periode**; ein 0-Wert aus dem Vorjahr zählt nicht (TEAM
 alle verwendeten Konzepte (`LongTermDebt+CommercialPaper`) und Accession Numbers. Leasing ist nur
 enthalten, soweit das gewählte Aggregat es enthält (IBM, EBAY) — der Konzeptname zeigt es.
 
-Bekannte Restabweichungen: AMZN: `ShortTermBorrowings` (0,46 Mrd., < 1 %) fehlen bewusst.
+**Unerklärte kurzfristige Schuld (O-68, 2027-01-02).** Ohne Gesamtkonzept und ohne das Paar `LongTermDebtNoncurrent` + `DebtCurrent` gilt: Sind `ShortTermBorrowings`
+gemeldet und weder gleich den current maturities, dem Commercial Paper oder deren Summe noch der fehlende Teil des Totals (IBM),
+wird die Summe als Untergrenze markiert (WMT, AMZN). Ist das Commercial Paper größer als `ShortTermBorrowings`, das es laut
+Definition umfasst, gilt es als in die langfristige Schuld umgegliedert (Annahme): nicht addieren, Untergrenze (CVX). Taggt ein Filer
+beides getrennt, ist die Summe dadurch zu niedrig, aber markiert. Steckt `ShortTermBorrowings` erkennbar im Total, steckt auch das Commercial Paper darin. Die Warnung nennt den Grund.
+Grenze: Ohne gemeldete `ShortTermBorrowings` fehlt der Beleg, dann bleibt es beim bisherigen Verhalten.
 
 **Untergrenze statt `None` (D10, entschieden und implementiert 2026-10-04).** Lässt sich keine exakte
 Gesamtschuld bilden, wird dennoch ein Wert ausgewiesen — aber nur, wenn die **Definition** eines
@@ -912,10 +917,10 @@ Abweichung behoben, ist der Eintrag zu entfernen; ändert sich der Wert, ist neu
 | NVDA `shares_outstanding` | 24.304 Mio. (Bilanz) | 24,3 Mrd. (Deckblatt) | **Keine Abweichung:** Seed-Feld `tolerance_abs` = 50 Mio., weil das Deckblatt auf 0,1 Mrd. gerundet ist. |
 | MSFT `d_and_a` | nicht ausgewiesen (`absent_reason`) | `None` | **Keine Abweichung.** Kein Gesamtposten D&A; die Kapitalflussrechnung nennt "Depreciation, amortization, and other" 38.534 Mio. (enthält Sonstiges), die Teilposten (34.300 + 4.700 = 39.000) stimmen nicht überein. Der Wert steht als Referenz in `notes`; `None` ist korrekt (D12). |
 | WMT `revenue` | 713.163 Mio. (Total revenues) | 706.413 Mio. | **Bekannte Abweichung, Klasse (b).** Die Kette bevorzugt das Konzept, unter dem WMT nur Net sales führt; Membership and other income (6.750) fehlt, −0,9 %. `Revenues` einfach vorzuziehen hülfe hier, machte aber CVX falsch (dort enthält es sonstige Erträge). |
-| WMT `total_debt` | 44.762 Mio. | 38.166 Mio. | **Bekannte Abweichung, Klasse (b).** `ShortTermBorrowings` (6.596) wird nie addiert (Regel wegen IBM); −14,7 %, **ohne** Markierung als Untergrenze. |
+| WMT `total_debt` und Untergrenze | 44.762 Mio., false | 38.166 Mio., true | **Bekannte Abweichung, Klasse (a).** `ShortTermBorrowings` (6.596) wird nie addiert; −14,7 %, seit O-68 als Untergrenze markiert (vorher ohne Markierung). |
 | CAT `net_income` | 8.884 Mio. | 8.882 Mio. | **Bekannte Abweichung, Klasse (a).** Rückfall auf `ProfitLoss` (vor Minderheiten). |
 | CAT `total_debt` und Untergrenze | 43.330 Mio., false | 30.696 Mio., true | **Bekannte Abweichung, Klasse (a).** Kurzfristige Teile stehen nicht in den Konzepten der Kette; D10 markiert das richtig als Untergrenze. |
-| CVX `total_debt` | 39.313 Mio. (ohne Finance Leases) | 44.423 Mio. | **Bekannte Abweichung, Klasse (b).** +5.110 = Commercial Paper 4.642 doppelt (bei CVX schon in die langfristige Schuld umgegliedert) + Finance Leases 659 − kurzfristiger Rest 191, den kein Konzept der Kette abdeckt; +13,0 %, **ohne** Markierung. |
+| CVX `total_debt` und Untergrenze | 39.313 Mio. (ohne Finance Leases), false | 39.781 Mio., true | **Bekannte Abweichung, Klasse (a).** +659 Finance Leases im Konzept, −191 kurzfristiger Rest; +1,2 %. Die Untergrenze bezieht sich auf die Schuld inkl. Leasing (40.758), sie liegt über dem Wert ohne Leasing. Vor O-68: 44.423 (+13,0 %, Commercial Paper doppelt, ohne Markierung). |
 | CVX `cash` | 6.293 Mio. | 7.285 Mio. | **Bekannte Abweichung, Klasse (b).** Rückfall auf das Konzept mit Restricted Cash (992), +15,8 %, **ohne** Markierung. |
 | PFE, CVX `ebit` | nicht ausgewiesen (`absent_reason`) | `None` | **Keine Abweichung.** Die GuV hat keine Zeile Operating income; EV/EBIT und EV/EBITDA bleiben „n. v.“. |
 
@@ -1030,7 +1035,7 @@ Phase-6-Oberfläche; die Streamlit-Oberfläche aus Phase 4 bleibt wie geplant.
 | D7 | Stooq ist unverifiziert/deaktiviert (nie funktionierender Fallback, siehe 8.3) — Ersatz nötig? | offen — vor Phase 5, Finnhub trägt v1 allein |
 | ~~D8~~ | ~~UI-Vision: Entwurf mit Claude Design; Streamlit oder eigenes Frontend~~ Siehe 12.1. | ✅ **Entschieden (Sean, 2027-01-02):** eigene HTML-Seiten aus Python ohne neue Abhängigkeit, umgesetzt in Paket 7 (Plan, O-65). |
 | ~~D9~~ | ~~Periodenauswahl: optionaler `period`-Parameter~~ | ✅ **Schema freigegeben** (7.3.1): `period_end` kanonisch, `fiscal_year` Best Effort; Multiples nur für die aktuelle Periode, historische Perioden nur Financials/Margen/Wachstum; `calendar_year` aus dem Tool-Schema, Ableitung `Jahr(Periodenende − 180 Tage)` gegen `frames` geprüft. **In L2 umgesetzt** (Phase 3, Schritt 2, siehe 7.3.1); die Tools stehen aus. |
-| ~~D10~~ | ~~Gesamtschuld bei fehlendem kurzfristigem Anteil~~ | ✅ **Entschieden und implementiert:** gekennzeichnete Untergrenze (`total_debt_is_lower_bound`), nur für Konzepte mit ausdrücklichem Ausschluss des kurzfristigen Anteils; sichtbar in EV, EV-Multiples, Statistik und als QualityWarning; Export-Kennzeichnung ist Phase-4-Anforderung (8.6). |
+| ~~D10~~ | ~~Gesamtschuld bei fehlendem kurzfristigem Anteil~~ | ✅ **Entschieden und implementiert:** gekennzeichnete Untergrenze (`total_debt_is_lower_bound`), seit O-68 auch bei unerklärten `ShortTermBorrowings` (8.6), sonst nur für Konzepte mit ausdrücklichem Ausschluss des kurzfristigen Anteils; sichtbar in EV, EV-Multiples, Statistik und als QualityWarning; Export-Kennzeichnung ist Phase-4-Anforderung (8.6). |
 | D11 | Shares bei Mehrklassen-Aktien (GOOGL, META, TEAM, DDOG, CRWD, WDAY): Cover Page (`R1.htm`) parsen oder Finnhub `profile2` nutzen? | **zurückgestellt** (Sean, 2026-10-04). `profile2` ist im Free-Tier verfügbar und plausibel, aber ohne Stichtag/Accession (8.3). Nichts eingebaut. |
 | ~~D12~~ | ~~EBITDA ohne Gesamt-D&A-Konzept~~ | ✅ **Entschieden:** bleibt `None`, keine Teilposten addieren (8.4). |
 | D13 | Reihenfolge nach den Comps: Precedent Transactions, DCF, LBO (siehe 1.4) | offen, nach Phase 5 |
@@ -1222,7 +1227,7 @@ Accession Number, Periode und Filing-Datum aus. Kein LLM beteiligt.
 | 1.6.24 | 2026-11-13 | Phase 3, Schritt 9a-Nachtrag TA-20 (Befunde des externen Reviews „Fable“, Auftrag Sean 2026-11-11; je Befund roter Test vorher; Entscheidungen O-33 bis O-41, Plan 14): Zahlenprüfung: Steuer- und unsichtbare Zeichen entfernt und als Wortgrenze gewertet (SG-27, O-33), Zahlwortklasse 0–100 und Zehnerpotenzen generativ, Kasus von „ein“/„halb“ vor Einheiten (SG-28, O-34, O-35), Listennummer nur nach Satzende/Leerzeile und als Folge ab 1, Namen mit Ziffer geben keine Mengen mehr frei (SG-32, O-39); Kandidaten einer Rückfrage nur in der Prüfsicht (SG-29, O-36); unabhängige grobe Prüfung der gezeigten Texte im Eval-Bericht (SG-30, O-37); Lesart der Evaluation als Rauchprobe und Zählregeln (12.12, O-40); Hook gegen Live-Läufe des Agenten (SG-31, O-38, E-05); Schlüssel als `SecretStr` (SG-33); Datum und Accession am Rand typisiert, Ziel und Zähler am Gate, ASCII-Ausgabe ohne Vorzeichenverlust, gemeldetes Modell im Trace (SG-34, SG-35, O-41). SDK `anthropic` 1.17.0 installiert, Netzwerk-Wächter dagegen belegt (E-04). Prompt v1.1.0 unverändert (E-06: erst messen). Suite 2747 passed im frischen Klon; Korpus 327 Fälle; Register 41 Zeilen (belegt), Mutationsanweisungen insgesamt etwa 220 (per Stichwortzählung, nicht exakt). Kein Live-Aufruf. |
 | 1.6.25 | 2027-01-02 | Paket 6 (Phase 4, Export): `/export` schreibt Excel und One-Pager mit Quelle je Zahl, nur mit bestätigtem Peer-Set (Plan, O-62 bis O-64; SG-50 bis SG-52). D14 entschieden. 9, 15 angeglichen. |
 | 1.6.26 | 2027-01-02 | Paket 7 (Phase 4, Oberfläche): `scout-research ui` als lokale Demo in drei Schritten, Quelle je Zahl per Klick (Plan, O-65, O-66; SG-53 bis SG-55). D8 entschieden. 6.1, 7.1, 9, 12, 12.1 und Struktur angeglichen. |
-| 1.6.27 | 2027-01-02 | Paket 8: Golden Set um WMT, CAT, PFE, CVX erweitert (9 Firmen), sechs abweichende Werte und eine Markierung gepinnt, Extraktor unverändert (11.4; Plan, O-67, 14.1). |
+| 1.6.27 | 2027-01-02 | Paket 8: Golden Set um WMT, CAT, PFE, CVX erweitert (9 Firmen), sechs abweichende Werte und drei Markierungen gepinnt (11.4; Plan, O-67). Gesamtschuld nicht mehr still falsch bei unerklärten `ShortTermBorrowings` (8.6; O-68). |
 
 ---
 

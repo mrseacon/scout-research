@@ -66,10 +66,10 @@ def test_the_pinned_cases_of_the_wider_set() -> None:
 
     pinned = {  # (Klasse, Seed, Extraktor) in Mio. USD, Konzept(e) des Extraktors
         ("wmt", "revenue"): ("b", 713163, 706413, "RevenueFromContractWithCustomerExcludingAssessedTax"),
-        ("wmt", "total_debt"): ("b", 44762, 38166, "LongTermDebt"),
+        ("wmt", "total_debt"): ("a", 44762, 38166, "LongTermDebt"),
         ("cat", "net_income"): ("a", 8884, 8882, "ProfitLoss"),
         ("cat", "total_debt"): ("a", 43330, 30696, "LongTermDebtNoncurrent"),
-        ("cvx", "total_debt"): ("b", 39313, 44423, "LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities+CommercialPaper"),
+        ("cvx", "total_debt"): ("a", 39313, 39781, "LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities"),
         ("cvx", "cash"): ("b", 6293, 7285, "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"),
     }
     for key, (cls, seed, got, concept) in pinned.items():
@@ -78,8 +78,9 @@ def test_the_pinned_cases_of_the_wider_set() -> None:
         assert (row["seed"], row["got"]) == (Decimal(seed * 1_000_000), Decimal(got * 1_000_000)), key
         assert row["concept"] == concept, key
 
-    flag = rows[("cat", "total_debt_is_lower_bound")]
-    assert (flag["status"], flag["class"], flag["seed_text"], flag["got_text"]) == ("known_deviation", "a", "false", "true")
+    for ticker in ("wmt", "cat", "cvx"):
+        flag = rows[(ticker, "total_debt_is_lower_bound")]
+        assert (flag["status"], flag["class"], flag["seed_text"], flag["got_text"]) == ("known_deviation", "a", "false", "true"), ticker
 
     # PFE und CVX weisen kein Operating income aus -> Seed absent_reason, Extraktor None
     for ticker in ("pfe", "cvx"):

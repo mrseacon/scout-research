@@ -45,9 +45,14 @@ values:
 known_deviations:
   total_debt:
     seed_value: 39313
-    expected_extractor_value: 44423
-    class: b
-    reason: "Differenz +5110 (+13,0 %) = Commercial Paper 4642 doppelt (es steckt schon in den nach Note 19 umgegliederten 9941) + Finance Leases 659 in den 39781 - kurzfristiger Rest 191 (Short-term debt 977 ohne 786 Finance Leases, in keinem Konzept der Kette); ohne Markierung. Wer nur die Doppelzählung behebt, bekommt 39781, nicht 39313."
+    expected_extractor_value: 39781
+    class: a
+    reason: "Das Konzept enthält 659 Finance Leases (+), der kurzfristige Rest 191 (Short-term debt 977 ohne 786 Finance Leases) fehlt. Als Untergrenze markiert (O-68), bezogen auf die Schuld inkl. Leasing 40758."
+  total_debt_is_lower_bound:
+    seed_value: false
+    expected_extractor_value: true
+    class: a
+    reason: "ShortTermBorrowings 977 nicht zugeordnet; Commercial Paper 4642 ist größer, steckt also in der langfristigen Schuld und wird nicht addiert (O-68)."
   cash:
     seed_value: 6293
     expected_extractor_value: 7285

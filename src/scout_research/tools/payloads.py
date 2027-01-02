@@ -87,6 +87,9 @@ _WARNING_TEMPLATES = {
         "missing_data": "Für dieses Unternehmen fehlt ein Kernwert (siehe params.field).",
         "debt_lower_bound": ("total_debt ist nur eine Untergrenze: das Konzept schließt den kurzfristigen Anteil aus und "
                              "dieser ist nicht gemeldet."),
+        "debt_lower_bound_borrowings": ("total_debt ist nur eine Untergrenze: gemeldete kurzfristige Schuld "
+                                        "(ShortTermBorrowings, ggf. Commercial Paper) ist nicht eindeutig zugeordnet "
+                                        "und möglicherweise nicht enthalten."),
         "debt_lower_bound_ev": " EV und EV-Multiples sind daher ebenfalls Untergrenzen (zu niedrig); P/E ist nicht betroffen.",
         "debt_lower_bound_no_ev": (" Ein berechneter EV und die EV-Multiples wären Untergrenzen (hier mangels Marktdaten "
                                    "nicht berechnet)."),
@@ -106,6 +109,9 @@ _WARNING_TEMPLATES = {
         "missing_data": "A core value is missing for this company (see params.field).",
         "debt_lower_bound": ("total_debt is only a lower bound: the concept excludes the current portion and it is not "
                              "reported."),
+        "debt_lower_bound_borrowings": ("total_debt is only a lower bound: reported short-term debt "
+                                        "(ShortTermBorrowings, possibly commercial paper) is not clearly assigned and "
+                                        "may not be included."),
         "debt_lower_bound_ev": " EV and EV multiples are therefore lower bounds as well (too low); P/E is not affected.",
         "debt_lower_bound_no_ev": (" A computed EV and the EV multiples would be lower bounds (not computed here for "
                                    "lack of market data)."),
@@ -135,7 +141,8 @@ def warning_text(kind: str | None, params: dict[str, Any], lang: str = "de") -> 
     """Text je Warnungsart, ohne Ziffern und ohne Firmennamen (E4 A). Auch für die vom Code angehängten Warnungen."""
     t = _WARNING_TEMPLATES[lang]
     if kind == "debt_lower_bound":
-        return t["debt_lower_bound"] + (t["debt_lower_bound_ev"] if params.get("ev_available") else t["debt_lower_bound_no_ev"])
+        key = "debt_lower_bound_borrowings" if params.get("cause") == "short_term_borrowings" else "debt_lower_bound"
+        return t[key] + (t["debt_lower_bound_ev"] if params.get("ev_available") else t["debt_lower_bound_no_ev"])
     if kind == "outlier":
         return t["outlier"].format(side=t["outlier_above"] if params.get("direction") == "above" else t["outlier_below"])
     if kind == "peer_skipped":

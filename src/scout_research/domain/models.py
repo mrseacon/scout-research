@@ -72,7 +72,8 @@ class CompanyMetrics(BaseModel):
     total_debt_is_lower_bound: bool = False
     """True, wenn `total_debt` nur eine Untergrenze ist: es stammt aus einem Konzept, dessen
     Definition den kurzfristigen Anteil ausdrücklich ausschließt, und dieser Anteil ist für die
-    Periode nicht gemeldet (Foundation Doc 8.6, D10). Muster wie `ebitda_approximated`."""
+    Periode nicht gemeldet (Foundation Doc 8.6, D10), oder gemeldete `ShortTermBorrowings` sind der
+    Summe nicht eindeutig zugeordnet (O-68). Muster wie `ebitda_approximated`."""
     cash: float | None
 
     market: MarketSnapshot | None

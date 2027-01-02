@@ -60,8 +60,11 @@ LONG_TERM_DEBT_CURRENT_CONCEPTS = ["LongTermDebtCurrent"]  # nur current maturit
 # Commercial Paper steht bei AAPL außerhalb von LongTermDebt (LTD = Noncurrent + Current exakt) und
 # wird addiert, sofern es nicht erkennbar schon enthalten ist (`_is_contained`).
 # `ShortTermBorrowings` wird NIE addiert: Filer nutzen das Tag uneinheitlich — IBM taggt damit die
-# current maturities, die im Gesamtkonzept bereits stecken (54,84 + 6,42 = 61,26 Mrd.).
+# current maturities, die im Gesamtkonzept bereits stecken (54,84 + 6,42 = 61,26 Mrd.). Das Tag ist aber
+# Beleg (O-68): Bleibt damit kurzfristige Schuld unerklärt, ist die Summe nur eine Untergrenze; ist CP größer als
+# ShortTermBorrowings (das laut Definition CP umfasst), liegt CP in der langfristigen Schuld und wird nicht addiert.
 COMMERCIAL_PAPER_CONCEPTS = ["CommercialPaper"]
+SHORT_TERM_BORROWINGS_CONCEPTS = ["ShortTermBorrowings"]
 _CONTAINMENT_TOLERANCE = 0.005
 
 # Untergrenze der Gesamtschuld (D10): nur Konzepte, deren Definition (Volltext in companyfacts
@@ -248,6 +251,53 @@ def _is_contained(total: FinancialFact, noncurrent: FinancialFact, extra: Financ
     return abs(total.value - (noncurrent.value + extra.value)) <= _CONTAINMENT_TOLERANCE * max(total.value, 1.0)
 
 
+def _approx(a: float, b: float) -> bool:
+    return abs(a - b) <= _CONTAINMENT_TOLERANCE * max(b, 1.0)
+
+
+def _commercial_paper_exceeds_borrowings(commercial_paper: FinancialFact | None, borrowings: FinancialFact | None) -> bool:
+    """O-68: CP > ShortTermBorrowings -> CP ist (zumindest teilweise) in die langfristige Schuld umgegliedert."""
+    if commercial_paper is None or borrowings is None:
+        return False
+    return commercial_paper.value > borrowings.value and not _approx(borrowings.value, commercial_paper.value)
+
+
+def has_unassigned_short_term_borrowings(cik: str, company_facts: dict, period_end: str) -> bool:
+    """True, wenn die Summe aus `extract_total_debt` wegen `ShortTermBorrowings` nur eine Untergrenze ist (O-68).
+
+    Gilt nur für die Pfade über die langfristige Schuld; Gesamtkonzepte und `DebtCurrent` decken die
+    kurzfristige Schuld ab.
+    """
+
+    def get(chain: list[str]) -> FinancialFact | None:
+        return extract_latest_annual_concept(cik, company_facts, chain, period_end=period_end)
+
+    borrowings = get(SHORT_TERM_BORROWINGS_CONCEPTS)
+    noncurrent = get(LONG_TERM_DEBT_NONCURRENT_CONCEPTS)
+    if borrowings is None or get(DEBT_TOTAL_CONCEPTS) is not None:
+        return False
+    if noncurrent is not None and get(DEBT_CURRENT_CONCEPTS) is not None:
+        return False
+    long_term_total = get(LONG_TERM_DEBT_TOTAL_CONCEPTS)
+    current_ltd = get(LONG_TERM_DEBT_CURRENT_CONCEPTS)
+    if long_term_total is None and (noncurrent is None or current_ltd is None):
+        return False  # keine exakte Summe -> Untergrenze nach D10
+
+    commercial_paper = get(COMMERCIAL_PAPER_CONCEPTS)
+    if _commercial_paper_exceeds_borrowings(commercial_paper, borrowings):
+        return True
+    if borrowings.value <= 0:
+        return False
+    explained = [f.value for f in (current_ltd, commercial_paper) if f is not None]
+    if current_ltd is not None and commercial_paper is not None:
+        explained.append(current_ltd.value + commercial_paper.value)
+    if any(_approx(borrowings.value, value) for value in explained):
+        return False
+    return not (
+        long_term_total is not None and noncurrent is not None and _is_contained(long_term_total, noncurrent, borrowings)
+    )
+
+
 def extract_total_debt(cik: str, company_facts: dict, period_end: str) -> FinancialFact | None:
     """Gesamtschuld (ohne Leasingverbindlichkeiten) zur Periode `period_end`.
 
@@ -255,6 +305,9 @@ def extract_total_debt(cik: str, company_facts: dict, period_end: str) -> Financ
     abdeckt — oder wenn jeder Teil, den seine Definition ausschließt, explizit gemeldet ist
     (auch als 0). Fehlt ein ausgeschlossener Teil (z. B. kurzfristiger Anteil bei
     `LongTermDebtNoncurrent`), ist die Zahl unvollständig und bleibt `None`.
+
+    Eine zurückgegebene Summe kann trotzdem nur eine Untergrenze sein: siehe
+    `has_unassigned_short_term_borrowings` (O-68).
     """
 
     def get(chain: list[str]) -> FinancialFact | None:
@@ -270,11 +323,16 @@ def extract_total_debt(cik: str, company_facts: dict, period_end: str) -> Financ
         return _sum_facts(cik, [noncurrent, debt_current])  # DebtCurrent enthält ST + current LTD
 
     commercial_paper = get(COMMERCIAL_PAPER_CONCEPTS)
+    borrowings = get(SHORT_TERM_BORROWINGS_CONCEPTS)
+    if _commercial_paper_exceeds_borrowings(commercial_paper, borrowings):
+        commercial_paper = None  # umgegliedert, steckt in der langfristigen Schuld (O-68)
 
     long_term_total = get(LONG_TERM_DEBT_TOTAL_CONCEPTS)
     if long_term_total is not None:
-        if commercial_paper is not None and noncurrent is not None and _is_contained(
-            long_term_total, noncurrent, commercial_paper
+        if commercial_paper is not None and noncurrent is not None and (
+            _is_contained(long_term_total, noncurrent, commercial_paper)
+            # STB (umfasst CP) steckt erkennbar im Total -> CP auch
+            or (borrowings is not None and borrowings.value > 0 and _is_contained(long_term_total, noncurrent, borrowings))
         ):
             commercial_paper = None
         return _sum_facts(cik, [long_term_total, commercial_paper])
@@ -430,7 +488,7 @@ def build_company_metrics(
     net_income = at_anchor(NET_INCOME_CONCEPTS)
     total_assets = at_anchor(TOTAL_ASSETS_CONCEPTS)
     total_debt = extract_total_debt(cik, filing_facts, anchor)
-    total_debt_is_lower_bound = False
+    total_debt_is_lower_bound = has_unassigned_short_term_borrowings(cik, filing_facts, anchor)
     if total_debt is None:
         total_debt = extract_debt_lower_bound(cik, filing_facts, anchor)
         total_debt_is_lower_bound = total_debt is not None

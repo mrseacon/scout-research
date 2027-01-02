@@ -39,6 +39,7 @@ from scout_research.data.rate_limiter import RateLimiter
 from scout_research.domain.comps import build_comps_table
 from scout_research.domain.metrics import RevenueNotFoundError, build_company_metrics, extract_latest_annual_revenue
 from scout_research.domain.models import CompanyMetrics
+from scout_research.domain.quality import unassigned_borrowings_concept
 
 
 class _NullProvider:
@@ -127,7 +128,12 @@ def _print_full(client: EdgarClient, company: CompanyLookup, settings) -> None:
     print(f"EBITDA (approx.):   {_fmt(metrics.ebitda, ' USD')}")
     print(f"Net Income:         {_fmt(metrics.net_income, ' USD')}")
     print(f"Total Assets:       {_fmt(metrics.total_assets, ' USD')}")
-    bound_note = "  (UNTERGRENZE: kurzfristiger Anteil nicht gemeldet)" if metrics.total_debt_is_lower_bound else ""
+    reason = (
+        "kurzfristige Schuld nicht eindeutig zugeordnet"
+        if unassigned_borrowings_concept(metrics)
+        else "kurzfristiger Anteil nicht gemeldet"
+    )
+    bound_note = f"  (UNTERGRENZE: {reason})" if metrics.total_debt_is_lower_bound else ""
     print(f"Total Debt:         {_fmt(metrics.total_debt, ' USD')}{bound_note}")
     print(f"Cash:               {_fmt(metrics.cash, ' USD')}")
     print()
@@ -202,7 +208,12 @@ def _print_comps(
 
     all_mu = [table.target_multiples, *table.peer_multiples]
     if any(mu.ev_multiples_are_lower_bound for mu in all_mu):
-        print("* Untergrenze: Total Debt unvollständig (kurzfristiger Anteil nicht gemeldet), siehe Warnings —")
+        reason = (
+            "kurzfristige Schuld nicht gemeldet oder nicht eindeutig zugeordnet"
+            if any(unassigned_borrowings_concept(m) for m in [table.target, *table.peers])
+            else "kurzfristiger Anteil nicht gemeldet"
+        )
+        print(f"* Untergrenze: Total Debt unvollständig ({reason}), siehe Warnings —")
         print("  der wahre EV-Multiple ist größer oder gleich dem gezeigten Wert. P/E ist nicht betroffen.")
 
     def has_ev(mu) -> bool:
