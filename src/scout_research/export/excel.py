@@ -68,6 +68,30 @@ def _scale(metric: str) -> float:
     return 1e6 if _unit(metric) in ("Mio. USD", "Mio. Stück") else 1
 
 
+def derivation(e: SourceEntry) -> str:
+    """Rechenweg in Q-Nummern, leer bei gemeldeten Werten und Kursen."""
+    if e.operation in _STATISTIC_FUNCTIONS:
+        return f"{STATISTIC_LABELS[e.operation]}({', '.join(e.inputs)})"
+    if not e.operation:
+        return ""
+    return {"sum": " + ".join(e.inputs), "product": " × ".join(e.inputs), "ratio": " / ".join(e.inputs),
+            "ev": "{} + {} − {}", "growth": "({0} − {1}) / {1}"}[e.operation].format(*e.inputs)
+
+
+def readable(message: str) -> str:
+    """Warnungstexte nennen Feldschlüssel; hier stehen die Beschriftungen."""
+    return re.sub(rf"\b({'|'.join(LABELS)})\b", lambda m: LABELS[m[1]], message)
+
+
+def commentary_lines(commentary: StoredCommentary | None) -> list[str]:
+    """Der gerenderte Kommentar oder ein fester Satz; nie der Rohtext des Modells."""
+    if commentary is None:
+        return ["Es liegt kein Kommentar vor."]
+    if commentary.status == "accepted":
+        return commentary.rendered.split("\n")
+    return ["Der Kommentar wurde zurückgehalten, weil er sich nicht prüfen ließ."]
+
+
 def _number_format(entry: SourceEntry, raw: bool = False) -> str:
     """Die Untergrenze („≥“) steckt im Format: die Zelle bleibt eine Zahl."""
     unit = entry.unit if raw else _unit(entry.metric)
@@ -139,12 +163,11 @@ def build_workbook(stored: StoredTable, index: SourceIndex, peer_set: ConfirmedP
     ws.write_string(2, 0, "Warnungen", section)
     heading(ws, 3, ("Nr.", "Stufe", "Firma", "Text"))
     row = 4
-    keys = re.compile(rf"\b({'|'.join(LABELS)})\b")  # Warnungstexte nennen Feldschlüssel
     for warning in stored.warnings:
         full = warning["full"]
         for col, value in enumerate((warning["id"], _SEVERITIES[full["severity"]], full["company"])):
             ws.write_string(row, col, value, text)
-        paragraph(ws, row, 3, 3, keys.sub(lambda m: LABELS[m[1]], full["message"]), 120)
+        paragraph(ws, row, 3, 3, readable(full["message"]), 120)
         row += 1
     if not stored.warnings:
         ws.write_string(row, 0, "Keine Warnungen.", text)
@@ -169,13 +192,7 @@ def build_workbook(stored: StoredTable, index: SourceIndex, peer_set: ConfirmedP
         row += 1
     ws.write_string(row + 1, 0, "Kommentar", section)
     row += 2
-    if commentary is None:
-        lines = ["Es liegt kein Kommentar vor."]
-    elif commentary.status == "accepted":
-        lines = commentary.rendered.split("\n")
-    else:
-        lines = ["Der Kommentar wurde zurückgehalten, weil er sich nicht prüfen ließ."]
-    for line in lines:
+    for line in commentary_lines(commentary):
         paragraph(ws, row, 0, 3, line, 150)
         row += 1
 
@@ -299,19 +316,12 @@ def build_workbook(stored: StoredTable, index: SourceIndex, peer_set: ConfirmedP
     for row, e in enumerate(index.entries, start=_SOURCE_HEAD + 1):
         fact = e.fact
         line = {"bottom": 1, "bottom_color": _LINE}
-        inputs = e.inputs
-        how = ""
-        if e.operation in _STATISTIC_FUNCTIONS:
-            how = f"{STATISTIC_LABELS[e.operation]}({', '.join(inputs)})"
-        elif e.operation:
-            how = {"sum": " + ".join(inputs), "product": " × ".join(inputs), "ratio": " / ".join(inputs),
-                   "ev": "{} + {} − {}", "growth": "({0} − {1}) / {1}"}[e.operation].format(*inputs)
         cells = [e.id, e.ticker or "Peers", e.cik, _label(e.metric), _KINDS[e.kind], None,
                  _unit(e.metric) if e.kind == "derived" else {"shares": "Stück", "USD/share": "USD je Aktie"}.get(e.unit, e.unit),
                  *([fact.concept, fact.period_start, fact.period_end, str(fact.fiscal_year), fact.form_type,
                     fact.accession_number, fact.filed_date, fact.retrieved_at.strftime("%Y-%m-%d %H:%M UTC")]
                    if fact else [None] * 8),
-                 f"{e.provider}, {e.price_date}" if e.provider else None, how]
+                 f"{e.provider}, {e.price_date}" if e.provider else None, derivation(e)]
         for col, value in enumerate(cells):
             if value:
                 ws.write_string(row, col, value, style(text_wrap=col == 16, **line))  # lange Rechenwege umbrechen

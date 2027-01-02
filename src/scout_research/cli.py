@@ -30,8 +30,11 @@ from scout_research.agent.loop import AgentLoop, LoopBusyError, LoopState, Sessi
 from scout_research.agent.prompt_loader import load_system_prompt
 from scout_research.agent.spend import SpendBudget, SpendLedger
 from scout_research.agent.trace import TraceWriter
+from scout_research.config import PROJECT_ROOT
 from scout_research.demo.script import build_client
 from scout_research.demo.world import TARGET_TICKER, build_context
+from scout_research.export.deliverable import ExportRefused, export_table
+from scout_research.export.sources import ProvenanceError
 from scout_research.tools.commentary import basis_line, render_table, render_warnings, table_legend
 from scout_research.data.formats import is_iso_date
 from scout_research.tools.sanitize import clean_text
@@ -48,9 +51,12 @@ LANGUAGE = "de"
 DEMO_NOTICE = "Demo – erfundene Daten"
 RATIONALE_LABEL = "Modell-Einschätzung, nicht belegt"
 USER_ADDITION_LABEL = "vom Nutzer genannt"
+EXPORT_DIR = PROJECT_ROOT / "exports"
+UNPROVEN_TEXT = "Nicht exportiert: Für mindestens eine Zahl ist die Quelle nicht belegbar."
+EXPORT_FAILED_TEXT = "Der Export ist gescheitert; es wurde keine Datei geschrieben."
 
 BANNER = (f"Scout Research, Demo-Modus (--scripted): erfundene Firmen, festes Skript, kein Netzwerk.\n"
-          f"{DEMO_NOTICE}. Beispiel: Mach Comps für {TARGET_TICKER}. Befehle: /confirm [TICKER ...], /reject, /quit. Strg+D beendet.")
+          f"{DEMO_NOTICE}. Beispiel: Mach Comps für {TARGET_TICKER}. Befehle: /confirm [TICKER ...], /reject, /export, /quit. Strg+D beendet.")
 
 
 def make_budget(*, scripted: bool, ledger_dir: Path | None = None, settings: Any = None) -> SpendBudget:
@@ -263,6 +269,22 @@ def _keep_ciks(proposal: Proposal, words: list[str]) -> list[str] | None:
     return [offered[t] for t in wanted] if wanted else list(offered.values())
 
 
+def _export(ctx: ToolContext) -> None:
+    """`/export`: Pfade oder ein fester Text, nie `str(exc)` fremder Ausnahmen."""
+    try:
+        paths = export_table(ctx, EXPORT_DIR)
+    except ExportRefused as exc:  # eigene, feste Texte
+        _out(str(exc))
+    except ProvenanceError:
+        _out(UNPROVEN_TEXT)
+    except Exception:  # noqa: BLE001
+        _out(EXPORT_FAILED_TEXT)
+    else:
+        for path in paths:
+            _out(str(path))
+        _out("One-Pager im Browser öffnen und dort als PDF drucken.")
+
+
 def chat_loop(loop: AgentLoop, writer: TraceWriter | None) -> int:
     _out(BANNER)
     while True:
@@ -283,6 +305,9 @@ def chat_loop(loop: AgentLoop, writer: TraceWriter | None) -> int:
             return 0
         if words[0] in ("/confirm", "/reject"):
             keep_going = _decide(loop, writer, words[0], words[1:])
+        elif words[0] == "/export":
+            _export(loop.ctx)
+            continue
         elif text.startswith("/"):
             _out("Unbekannter Befehl.")
             continue

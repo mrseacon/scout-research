@@ -69,7 +69,7 @@ GIT_RUNNER: GitRunner | None = None
 
 NOT_A_TERMINAL_TEXT = "Live-Modus: Eingabe und Ausgabe müssen ein Terminal sein."
 ENCODING_TEXT = "Live-Modus: Die Ausgabe des Terminals ist nicht UTF-8 (Locale prüfen)."
-BANNER = "Scout Research, Live-Gespräch. Befehle: /confirm [TICKER ...], /reject, /quit. Strg+D beendet."
+BANNER = "Scout Research, Live-Gespräch. Befehle: /confirm [TICKER ...], /reject, /export, /quit. Strg+D beendet."
 TOO_LONG_TEXT = "Die Eingabe ist zu lang; sie wurde nicht gesendet."
 MULTILINE_TEXT = "Die Eingabe hat mehrere Zeilen; sie wurde nicht gesendet. Bitte als eine Zeile einfügen."
 UNREADABLE_INPUT_TEXT = "Die Eingabe ist nicht lesbar (kein UTF-8); sie wurde nicht gesendet."
@@ -389,6 +389,12 @@ class _Session:
                     cli._err(NOT_A_TERMINAL_TEXT)
                     return EXIT_USAGE
                 end = self._decide(words[0], words[1:])
+            elif words[0] == "/export":
+                try:
+                    cli._export(loop.ctx)
+                except KeyboardInterrupt:
+                    cli._out(SHOW_CANCELLED_TEXT)
+                continue
             elif text.startswith("/"):
                 cli._out("Unbekannter Befehl.")
                 continue
