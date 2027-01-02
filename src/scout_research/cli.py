@@ -358,6 +358,7 @@ def _parser() -> argparse.ArgumentParser:
     mode.add_argument("--live", action="store_true", help="echtes Modell, echte Daten, Kosten (nur am Terminal mit Freigabe)")
     chat.add_argument("--runs-dir", type=Path, default=None,
                       help="Ordner für den Trace (Demo: ohne Angabe keiner; live: <Projekt>/runs/chat/<Zeitstempel>)")
+    sub.add_parser("ui", help="Demo als lokale Oberfläche im Browser", allow_abbrev=False)
     return parser
 
 
@@ -401,6 +402,10 @@ def main(argv: list[str] | None = None) -> int:
         args = parser.parse_args(argv)
     except SystemExit as exc:  # argparse beendet selbst; als Rückgabewert weiterreichen
         return exc.code if isinstance(exc.code, int) else EXIT_USAGE
+    if args.command == "ui":
+        from scout_research.ui.server import run_ui  # nur in diesem Zweig geladen
+
+        return run_ui()
     if args.command != "chat":
         parser.print_usage(sys.stderr)
         return EXIT_USAGE

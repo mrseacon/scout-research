@@ -21,9 +21,6 @@ dev = [
 agent = [
     "anthropic>=1,<2",  # 1.x: HTTP-Layer httpx2, Python >= 3.10; 1.11.0 am 2026-10-05 veröffentlicht
 ]
-ui = [
-    "streamlit>=1.35",
-]
 
 [project.scripts]
 scout-research = "scout_research.cli:main"
@@ -37,6 +34,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "scout_research.agent" = ["prompts/*.md"]
+"scout_research.ui" = ["static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

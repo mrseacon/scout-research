@@ -243,7 +243,7 @@ Begründung aus der Analyse der drei Optionen:
 | Reiner Dokument-Workflow | Direkt nutzbares Deliverable | Schwerfällig für schnelle Rückfragen, hoher Aufwand | Als Output-Schicht ✅ |
 | Reines CLI | Schnellster Bau, Fokus auf Logik | Nicht demonstrierbar, kein Teamgefühl | Nur intern für Tests ⚠️ |
 
-**Resultat:** Streamlit-Chat als Interaktionsebene, jede abgeschlossene Analyse landet als
+**Resultat:** Chat (CLI) und eine lokale Oberfläche in drei Schritten (D8; Plan, O-65), jede abgeschlossene Analyse landet als
 strukturiertes Artefakt (XLSX, HTML) auf der Platte. Genau wie mit einem echten Junior: man
 spricht mit ihm, bekommt aber am Ende ein Sheet.
 
@@ -290,7 +290,7 @@ Bewusst analog zur Sentinel-Architektur (Wiedererkennbarkeit im CV, erprobtes Mu
 
 ```
 ┌─────────────────────────────────────────────────────┐
-│  L6  PRESENTATION      Streamlit Chat UI            │
+│  L6  PRESENTATION      Lokale HTML-Seiten (Demo)    │
 ├─────────────────────────────────────────────────────┤
 │  L5  EXPORT            XLSX + Quellblatt, HTML      │
 ├─────────────────────────────────────────────────────┤
@@ -763,7 +763,7 @@ entspricht der EBITDA-Approximation (8.4): nie stillschweigend, immer gekennzeic
 | Sprache | Python 3.11+ | Konsistenz mit Sentinel |
 | Agent-Framework | **Kein Framework** — eigener Tool-Loop gegen die LLM-API | Lerneffekt, volle Kontrolle, kein Framework-Overhead; im Interview deutlich besser erklärbar als "ich habe LangChain benutzt" |
 | LLM | Anthropic API (Claude) | Tool-Use nativ, passt zu deinen MCP-/Agent-Zertifikaten |
-| UI | Streamlit | Bereits beherrscht, schnelle Iteration |
+| UI | Standardbibliothek (`http.server`), eigenes HTML/CSS, wenig JavaScript | Entscheidung Sean 2027-01-02 (Plan, O-65): volle Kontrolle über das Aussehen, gleiche Gestaltung wie der One-Pager, keine neue Abhängigkeit |
 | Datenzugriff | `httpx` | Sync + async fähig, moderne API |
 | Marktdaten | Finnhub REST (einzige funktionierende Quelle) | Siehe 8.3 — direkt per HTTP, keine SDK-Abhängigkeit nötig; `StooqProvider` nur als deaktivierter Platzhalter (D7) |
 | Datenmodelle | `pydantic` | Validierung + saubere Tool-Schemas |
@@ -945,7 +945,7 @@ für ADSK `d_and_a` ("Depreciation, amortization, and accretion") stimmen Seed u
 - **DoD:** Natürlichsprachlicher Auftrag → korrekte Comps-Tabelle
 
 ### Phase 4 — Interface & Export (1–2 Sessions)
-- Streamlit-Chat mit Peer-Bestätigungs-Gate
+- ~~Streamlit-Chat~~ Lokale Oberfläche mit Peer-Bestätigungs-Gate (`scout-research ui`, nur Demo; Plan, O-65)
 - XLSX-Export inkl. separatem Quellenblatt
 - Export kennzeichnet **approximiertes EBITDA und Untergrenzen** (`total_debt`, EV, EV-Multiples)
   sichtbar und führt die zugehörigen Warnings mit (siehe 8.4, 8.6)
@@ -971,6 +971,10 @@ Sektor-Screening bleiben Kandidaten ohne Zuordnung. Das frühere Memo-Entwurfsmo
 eigener Baustein; der One-Pager deckt den Bedarf ab. Eine Framework-Engine ist kein Ziel (1.4).
 
 ### 12.1 UI-Vision (Phase 6)
+
+> **Stand 2027-01-02:** Statt zweier Oberflächen (Streamlit in Phase 4, eigenes Frontend in Phase 6) gibt es eine: eigene
+> HTML-Seiten aus Python, lokal, nur Demo-Modus, hell, ohne Chat und ohne Verlauf (Paket 7; Plan, O-65). Das Projekt wird
+> damit als Portfolio-Projekt abgeschlossen. Der Rest des Abschnitts ist die ursprüngliche Vision.
 
 **Ziel.** Eine moderne, professionelle Oberfläche, leicht "fancy", aber finance-tauglich. Die
 **Lesbarkeit der Daten hat Vorrang** vor Effekten.
@@ -1012,7 +1016,7 @@ Phase-6-Oberfläche; die Streamlit-Oberfläche aus Phase 4 bleibt wie geplant.
 | ~~D5~~ | ~~Projektname final~~ | ✅ **Entschieden:** **Scout Research** (siehe Änderungshistorie 1.2; der Tabelleneintrag war veraltet) |
 | D6 | Alpha-Vantage-Bildungslizenz beantragen, sobald Repo öffentlich? | offen — Phase 5 |
 | D7 | Stooq ist unverifiziert/deaktiviert (nie funktionierender Fallback, siehe 8.3) — Ersatz nötig? | offen — vor Phase 5, Finnhub trägt v1 allein |
-| D8 | UI-Vision (Phase 6): Entwurf/Prototyp mit **Claude Design** — Exportformat und Übernahme in den Code offen; Frontend-Technik: Streamlit (Phase 4) vs. eigenes Frontend (z. B. Next.js/TypeScript) über eine API-Schicht (Phase 6). Siehe 12.1. | offen — vor Phase 6 |
+| ~~D8~~ | ~~UI-Vision: Entwurf mit Claude Design; Streamlit oder eigenes Frontend~~ Siehe 12.1. | ✅ **Entschieden (Sean, 2027-01-02):** eigene HTML-Seiten aus Python ohne neue Abhängigkeit, umgesetzt in Paket 7 (Plan, O-65). |
 | ~~D9~~ | ~~Periodenauswahl: optionaler `period`-Parameter~~ | ✅ **Schema freigegeben** (7.3.1): `period_end` kanonisch, `fiscal_year` Best Effort; Multiples nur für die aktuelle Periode, historische Perioden nur Financials/Margen/Wachstum; `calendar_year` aus dem Tool-Schema, Ableitung `Jahr(Periodenende − 180 Tage)` gegen `frames` geprüft. **In L2 umgesetzt** (Phase 3, Schritt 2, siehe 7.3.1); die Tools stehen aus. |
 | ~~D10~~ | ~~Gesamtschuld bei fehlendem kurzfristigem Anteil~~ | ✅ **Entschieden und implementiert:** gekennzeichnete Untergrenze (`total_debt_is_lower_bound`), nur für Konzepte mit ausdrücklichem Ausschluss des kurzfristigen Anteils; sichtbar in EV, EV-Multiples, Statistik und als QualityWarning; Export-Kennzeichnung ist Phase-4-Anforderung (8.6). |
 | D11 | Shares bei Mehrklassen-Aktien (GOOGL, META, TEAM, DDOG, CRWD, WDAY): Cover Page (`R1.htm`) parsen oder Finnhub `profile2` nutzen? | **zurückgestellt** (Sean, 2026-10-04). `profile2` ist im Free-Tier verfügbar und plausibel, aber ohne Stichtag/Accession (8.3). Nichts eingebaut. |
@@ -1123,8 +1127,10 @@ scout-research/
 │   │   ├── excel.py               Excel mit Formeln
 │   │   ├── onepager.py            druckbare HTML-Seite mit Quellenanhang
 │   │   └── deliverable.py         Gate und Dateien
-│   └── ui/                        # L6  (nur __init__.py)
-│       └── app.py                 [fehlt] Phase 4
+│   └── ui/                        # L6  (Paket 7, `scout-research ui`, nur Demo)
+│       ├── server.py              lokaler Server, Sitzung, Ablauf
+│       ├── pages.py               Seiten als HTML-Text
+│       └── static/                app.css, app.js
 ├── tests/
 │   ├── unit/                      # inkl. factories.py [neu], test_metrics_periods.py, test_throttle.py
 │   ├── data/                      [neu] number_check_corpus.yaml (Prüfkorpus des Number-Checks)
@@ -1203,6 +1209,7 @@ Accession Number, Periode und Filing-Datum aus. Kein LLM beteiligt.
 | 1.6.23 | 2026-11-07 | Phase 3, Schritt 9a (alles vor dem ersten Live-Aufruf; Orchestrator Opus, Implementierer Sonnet, Review Opus; Entscheidungen O-18 bis O-32, Plan 14, Restpunkte Plan 14.1): Netzwerk-Wächter gegen Anthropic-Aufrufe in Tests (SG-23); Kostendeckel je Lauf (1 $) und Tag (3 $) mit Kostenbuch (SG-24, O-24); 404/422 vom Modelldienst ohne Wiederholung (O-25), 429 bleibt bei der Klasse `RateLimitError` (O-31); CLI `scout-research chat --scripted` mit erfundener Demo-Welt, Live-Modus der CLI gesperrt (O-26, im frischen Klon belegt: O-32); Kostenschätzer `scripts/estimate_cost.py` mit von Sean zu pflegenden Preisen in `config/prices.toml`, ausgeliefert ohne Zahlen (O-27); halb-live-Satz vorbereitet: 18 Szenarien für B1–B13, Auswertung aus dem Trace, Runner mit Trockenlauf (SG-25, O-28), `--live` nur mit `SCOUT_EVAL_LIVE=1`, Terminal und Eingabe `LIVE <n>`, Schutz nach dem Lauf `live_guard` (Logging geschwärzt, Scan des Ausgabeordners), Prompt-Varianten `turn_ended` und `p8_host_turn` als Dateien, nicht aktiv (SG-26, O-29); Zahlwörter mit Diakritika und kombinierenden Zeichen (`zwéi`) im Number-Check erkannt, Korpus 275 Fälle (O-30, SG-01 um zwölf Mutationen erweitert); SG-13 um 404/422 erweitert (O-25). `asyncio_default_fixture_loop_scope` explizit (O-21), Sonderregel für triviale Konfiguration (O-23). Suite 1840 passed im frischen Klon; Register 32 Zeilen, 146 Mutationsanweisungen. Kein Live-Aufruf, kein Push durch den Orchestrator; Prompt v1.1.0 unverändert. |
 | 1.6.24 | 2026-11-13 | Phase 3, Schritt 9a-Nachtrag TA-20 (Befunde des externen Reviews „Fable“, Auftrag Sean 2026-11-11; je Befund roter Test vorher; Entscheidungen O-33 bis O-41, Plan 14): Zahlenprüfung: Steuer- und unsichtbare Zeichen entfernt und als Wortgrenze gewertet (SG-27, O-33), Zahlwortklasse 0–100 und Zehnerpotenzen generativ, Kasus von „ein“/„halb“ vor Einheiten (SG-28, O-34, O-35), Listennummer nur nach Satzende/Leerzeile und als Folge ab 1, Namen mit Ziffer geben keine Mengen mehr frei (SG-32, O-39); Kandidaten einer Rückfrage nur in der Prüfsicht (SG-29, O-36); unabhängige grobe Prüfung der gezeigten Texte im Eval-Bericht (SG-30, O-37); Lesart der Evaluation als Rauchprobe und Zählregeln (12.12, O-40); Hook gegen Live-Läufe des Agenten (SG-31, O-38, E-05); Schlüssel als `SecretStr` (SG-33); Datum und Accession am Rand typisiert, Ziel und Zähler am Gate, ASCII-Ausgabe ohne Vorzeichenverlust, gemeldetes Modell im Trace (SG-34, SG-35, O-41). SDK `anthropic` 1.17.0 installiert, Netzwerk-Wächter dagegen belegt (E-04). Prompt v1.1.0 unverändert (E-06: erst messen). Suite 2747 passed im frischen Klon; Korpus 327 Fälle; Register 41 Zeilen (belegt), Mutationsanweisungen insgesamt etwa 220 (per Stichwortzählung, nicht exakt). Kein Live-Aufruf. |
 | 1.6.25 | 2027-01-02 | Paket 6 (Phase 4, Export): `/export` schreibt Excel und One-Pager mit Quelle je Zahl, nur mit bestätigtem Peer-Set (Plan, O-62 bis O-64; SG-50 bis SG-52). D14 entschieden. 9, 15 angeglichen. |
+| 1.6.26 | 2027-01-02 | Paket 7 (Phase 4, Oberfläche): `scout-research ui` als lokale Demo in drei Schritten, Quelle je Zahl per Klick (Plan, O-65, O-66; SG-53 bis SG-55). D8 entschieden. 6.1, 7.1, 9, 12, 12.1 und Struktur angeglichen. |
 
 ---
 

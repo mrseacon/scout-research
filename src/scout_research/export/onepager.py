@@ -84,6 +84,28 @@ def _table(head: tuple[str, ...], rows: list[str], cls: str) -> str:
     return f'<div class="scroll"><table class="{cls}"><thead><tr>{cells}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
 
 
+def source_value(e: SourceEntry) -> str:
+    """Der Wert eines Quelleneintrags, gerundet wie in den Payloads; dieselbe Regel in Anhang und Oberfläche."""
+    kind, rounded = _DISPLAY[_unit(e.metric)]
+    value = ("≥ " if "lower_bound" in e.flags else "") + fmt_value(kind, rounded(e.value), "de")
+    return value
+
+
+def commentary_paragraphs(commentary: StoredCommentary | None, basis: str, legend: list[str]) -> list[str]:
+    """Kommentarzeilen ohne Basiszeile und Fußnoten, die schon neben der Tabelle stehen."""
+    # Basiszeile und Fußnoten stehen schon auf der Seite. Die Fußnoten des Kommentars (auch kürzere Fassungen) stehen hinter
+    # seinem Text, vor den ergänzten Warnungen; nur dort wird gestrichen.
+    lines = commentary_lines(commentary)
+    unaddressed = _TEXTS["de"]["unaddressed"]
+    cut = lines.index(unaddressed) if unaddressed in lines else len(lines)
+    body, tail = lines[:cut], lines[cut:]
+    # kürzere Fassungen gibt es nur bei Fußnoten mit Doppelpunkt; die übrigen zählen nur als ganze Zeile
+    prefixes = tuple(line.split(":")[0] + ":" for line in legend if ":" in line)
+    while body and (not body[-1].strip() or body[-1] in legend or body[-1].startswith(prefixes)):
+        body.pop()
+    return [line for line in (*body, *tail) if line.strip() and line != basis]
+
+
 def build_onepager(stored: StoredTable, index: SourceIndex, commentary: StoredCommentary | None, notice: str) -> str:
     table = stored.compact
     target = table["target"]
@@ -140,17 +162,7 @@ def build_onepager(stored: StoredTable, index: SourceIndex, commentary: StoredCo
                                 + ("‡" if statistics[m]["excluded"] else "") for m in MULTIPLE_NAMES))
 
     basis, legend = basis_line(table, "de"), table_legend(table, "de")
-    # Basiszeile und Fußnoten stehen schon auf der Seite. Die Fußnoten des Kommentars (auch kürzere Fassungen) stehen hinter
-    # seinem Text, vor den ergänzten Warnungen; nur dort wird gestrichen.
-    lines = commentary_lines(commentary)
-    unaddressed = _TEXTS["de"]["unaddressed"]
-    cut = lines.index(unaddressed) if unaddressed in lines else len(lines)
-    body, tail = lines[:cut], lines[cut:]
-    # kürzere Fassungen gibt es nur bei Fußnoten mit Doppelpunkt; die übrigen zählen nur als ganze Zeile
-    prefixes = tuple(line.split(":")[0] + ":" for line in legend if ":" in line)
-    while body and (not body[-1].strip() or body[-1] in legend or body[-1].startswith(prefixes)):
-        body.pop()
-    text = "".join(f"<p>{_esc(line)}</p>" for line in (*body, *tail) if line.strip() and line != basis)
+    text = "".join(f"<p>{_esc(line)}</p>" for line in commentary_paragraphs(commentary, basis, legend))
 
     def warning(w: dict) -> str:
         full = w["full"]
@@ -168,8 +180,7 @@ def build_onepager(stored: StoredTable, index: SourceIndex, commentary: StoredCo
     prices = f"Kurse vom {fmt_date(price, 'de')}" if price else "Kurse von verschiedenen Tagen"
 
     def source(e: SourceEntry) -> str:
-        kind, rounded = _DISPLAY[_unit(e.metric)]
-        value = ("≥ " if "lower_bound" in e.flags else "") + fmt_value(kind, rounded(e.value), "de")
+        value = source_value(e)
         if e.fact:
             f = e.fact
             end = fmt_date(f.period_end, "de")

@@ -47,7 +47,7 @@ flowchart LR
 | L3 Tools | Seven model tools, peer-confirmation gate, allowlist, slot renderer, number check | ✅ implemented |
 | L4 Agent | System prompt, loop, state machine, budgets and cost caps, trace writer | 🔶 loop, cost caps and trace writer implemented and tested against a scripted model; never run against a live model |
 | L5 Export | `/export` in the chat: XLSX with live formulas and a source sheet, one-page summary as printable HTML; only after a human confirmed the peer set | ✅ implemented, tested with the invented demo companies; not yet opened in Microsoft Excel |
-| L6 Presentation | Streamlit chat with confirmation step | ⏳ planned |
+| L6 Presentation | `scout-research ui`: local pages in the browser for peer confirmation, analysis with a click from each number to its source, and export | 🔶 implemented for the demo mode (invented companies, scripted model); no live mode |
 
 Rule: the agent (L4) has no direct access to data access (L1). Everything flows through the tools in L3, which is what makes L1 to L3 testable without a model.
 
@@ -79,7 +79,7 @@ Value, concept and accession are in the golden set. Period start and filing date
 | Independent review | A read-only reviewer agent checks diffs against the plan; findings are tracked in the plan | plan sections 12.14, 12.16, 12.17, 14 |
 | Push gate | Full suite, clean tree, secret scan on added lines; a hook enforces it for the agent's own shell calls (not for pushes from a personal terminal). A second hook blocks any shell call of the agent that mentions the live switch of the evaluation runner, a guard against accidents, not a security boundary: live runs are started by a person in their own shell, and no key lives where the agent works | `scripts/push_gate.py`, `.claude/hooks/` |
 
-The unit and integration suite has 4465 tests (as of 2027-01-02), all passing. No test is marked as live (the `live` marker selects none), and a guard (`tests/network_guard.py`, installed in `tests/conftest.py`) fails the session when a test resolves or connects to an Anthropic host name.
+The unit and integration suite has 4506 tests (as of 2027-01-02), all passing. No test is marked as live (the `live` marker selects none), and a guard (`tests/network_guard.py`, installed in `tests/conftest.py`) fails the session when a test resolves or connects to an Anthropic host name.
 
 Honest limits: the golden set is five companies, a small sample. It shows the extraction path is sound on those filings, not that it is accurate in general. The agent loop, the trace, the CLI and the evaluation runner have been tested only against a scripted model, not against a live one. The number check rests on closed lists and patterns: reviews on 2026-11-03 found Unicode disguises that passed it and that the 239-case corpus of that time had missed (for example `💯. Text`). These are fixed, but others may exist. An external review on 2026-11-11 found further gaps (control characters, number words such as `sechzehn`, "bei einem Prozent", list numbers after a mid-sentence line break, company names whose digit word freed that number everywhere); they are fixed with tests and corpus cases, the remaining low risks are listed in plan section 14 (O-39). Number words with accents or combining marks (`zwéi`) are caught since 2026-11-07; words a human reads as numbers outside the lists, and letters from other scripts that look Latin (a Cyrillic `е` in `zwеi`), remain a documented residual risk.
 
@@ -91,7 +91,7 @@ Honest limits: the golden set is five companies, a small sample. It shows the ex
 | 1 Data foundation | Metrics with provenance, Finnhub market data, SQLite cache | ✅ implemented |
 | 2 Comps engine | Peer candidates (SIC + size), EV/Revenue, EV/EBITDA, EV/EBIT, P/E, outlier and period checks | ✅ implemented |
 | 3 Agent layer | Tools, gate, slot renderer, number check, prompt, loop, trace, evaluation harness | 🔶 in development: tools, number check, agent loop (step 7), trace writer and evaluation harness (step 8) are implemented and tested against a scripted model; nothing has run against a live model. The CLI has a live chat mode (`chat --live`, step 9b-1b), built and tested with a scripted model and a fake SDK only; it is not proven live. Step 9a (everything before the first live call) is done: cost caps per run and per day, a scripted CLI demo, a cost estimator with user-maintained prices, 18 evaluation scenarios with a locked live mode, and a network guard in the tests. Open: first live run (step 9, needs a key, prices and approval), live runs and half-live evaluation (step 10). From the loop review, the high-severity findings and three of the four medium ones are fixed, one medium is partly fixed; the rest, including the low findings, is tracked in the plan |
-| 4 Interface and export | Streamlit chat, XLSX export with source sheet | 🔶 export implemented; chat interface planned (`ui/` is an empty package) |
+| 4 Interface and export | Local browser interface, XLSX export with source sheet | 🔶 implemented; the interface runs in demo mode only |
 | 5 Evaluation | Larger golden set, automated metrics | ⏳ planned |
 | After | Precedent transactions, DCF and LBO support (assumptions always from the human) | ⏳ planned, order open |
 
@@ -109,9 +109,10 @@ cp .env.example .env
 Fill `EDGAR_CONTACT_EMAIL` in `.env` with a real contact address (SEC fair-access policy). The steps below need neither a Finnhub nor an Anthropic key. Never put the Anthropic key into `.env`: a live run takes it only from the shell environment and refuses to start if `.env` contains one.
 
 ```bash
-pytest                        # 4465 passed
+pytest                        # 4506 passed
 python -m eval.seed_compare   # offline: extractor vs. golden set, uses fixtures
 scout-research chat --scripted        # demo with invented companies, no network, no model
+scout-research ui                     # the same demo in the browser, local only, stop with Ctrl+C
 python -m eval.run_scenarios          # dry run of the 18 scenarios, report under runs/eval/
 ```
 
@@ -134,7 +135,7 @@ src/scout_research/
   tools/     L3  tool handlers and schemas, gate, slots, number check
   agent/     L4  model client, loop, budgets, trace writer, fixed texts, versioned prompt
   export/    L5  source list, XLSX workbook, HTML one-pager, export gate
-  ui/        L6  placeholder (planned)
+  ui/        L6  local demo interface (standard library server, HTML, CSS, a little JavaScript)
 docs/        foundation, phase 3 plan, guard register, mutation report, operating charter
 eval/        golden-set seed, extractor comparison, evaluation harness, scenarios, runner, prompt variants
 tests/       unit, integration, fixtures, number-check corpus
