@@ -16,6 +16,8 @@ from scout_research import cli
 from scout_research.agent.loop import Shown, TurnResult
 from scout_research.demo import world
 from scout_research.export.deliverable import ExportRefused
+from scout_research.export.excel import LABELS, derivation
+from scout_research.export.onepager import source_value
 from scout_research.export.sources import ProvenanceError
 from scout_research.tools.resolve import Resolution
 from scout_research.tools.session import ConfirmationError
@@ -479,7 +481,7 @@ def test_a_broken_request_target_gets_the_fixed_page(web) -> None:
 def test_the_start_page_texts(web) -> None:
     page = web.get("/start")
     assert "<h1>Welche Firma willst du bewerten?</h1>" in page and '<label for="tk">Ticker</label>' in page
-    assert '<p class="muted">In der Demo gibt es ZZNV, eine erfundene Firma.</p>' in page
+    assert '<p class="muted hint">In der Demo gibt es ZZNV, eine erfundene Firma.</p>' in page
     assert "Noch keine Analyse" not in page
 
 
@@ -570,6 +572,61 @@ def test_a_source_warning_is_visible_and_german(web, monkeypatch, change, text) 
     hints = re.search(r'<section class="hints">(.*?)</section>', page, re.S)[1]
     visible = re.sub(r"<details>.*?</details>", "", hints, flags=re.S)
     assert re.search(r'<li><b>ZZOR</b>&ensp;<span class="muted">Warnung W\d+</span><br>[^<]*' + re.escape(text), visible)
+
+
+FOUR_WARNINGS = {"ZZNV": (_unexplained_borrowings, "Gesamtschuld ist eine Untergrenze"),
+                 "ZZPL": (_later_shares, "aus dem 10-Q vom 28.07.2026"),
+                 "ZZOR": (_other_revenue, "daneben Revenues = 11.000.000.000"),
+                 "ZZQN": (_restricted_cash, "Cash enthält gebundene Mittel")}
+
+
+def four_warnings_world(monkeypatch) -> None:
+    original = world.company_facts
+
+    def changed(company):
+        facts = original(company)
+        FOUR_WARNINGS[company.ticker][0](facts)
+        return facts
+
+    monkeypatch.setattr(world, "company_facts", changed)
+
+
+def assert_all_four_addressed(ctx) -> None:
+    stored, = ctx.commentaries.values()
+    table, = ctx.tables.values()
+    assert stored.status == "accepted"
+    for ticker, (_, text) in FOUR_WARNINGS.items():
+        ids = [w["id"] for w in table.warnings
+               if w["full"]["company"] == ticker and text in ui.pages.readable(w["full"]["message"])]
+        assert len(ids) == 1 and ids[0] in stored.warnings_addressed, (ticker, ids, stored.warnings_addressed)
+
+
+def test_four_warnings_at_once_still_give_an_accepted_commentary(web, monkeypatch) -> None:
+    four_warnings_world(monkeypatch)
+    assert web.confirm() == (303, "/analyse")
+    assert_all_four_addressed(web.ctx)
+    assert "Text vom Modell." in web.get("/analyse")
+
+
+def test_the_start_page_example_matches_the_real_demo_analysis(web) -> None:
+    start = web.get("/start")
+    web.confirm()
+    index, = web.app.session.indexes.values() if web.get("/analyse") else ()
+    cik = world.TARGET.cik
+    metrics = {label: metric for metric, label in LABELS.items()}
+    block = re.search(r'<section class="trace">.*?<dl>(.*?)</dl>', start, re.S)[1]
+    rows = [tuple(map(html.unescape, r)) for r in
+            re.findall(r'<dt>(.*?)</dt><dd>(.*?)</dd><dd class="muted">(.*?)</dd>', block)]
+    assert [r[0] for r in rows] == ["ZZNV, EV/EBITDA*", "Enterprise Value", "EBITDA*", "EBIT", "Abschreibungen (D&A)"]
+    for label, value, detail in rows:
+        entry = index.entry(cik, metrics[label.removeprefix("ZZNV, ")])
+        assert value == source_value(entry), label
+        if entry.inputs:
+            used = {i: LABELS[index.by_id(i).metric] for i in entry.inputs}
+            assert detail == re.sub(r"Q\d+", lambda m: used[m[0]], derivation(entry)), label
+        else:
+            fact = entry.fact
+            assert detail == f"{fact.form_type}, Geschäftsjahr {fact.period_end[:4]}, Konzept {fact.concept}", label
 
 
 def test_done_without_a_table_fails_without_model_text(web, monkeypatch) -> None:

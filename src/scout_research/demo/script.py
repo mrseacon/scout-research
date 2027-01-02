@@ -53,7 +53,7 @@ def _used(request: ModelRequest) -> set[str]:
 def commentary_text(ctx: ToolContext, table_id: str) -> str:
     """Kommentar nur aus Slots und Wörtern; jede Warnung der Stufe `warning` oder `critical` bekommt ihren Marker."""
     required = [w["id"] for w in ctx.tables[table_id].compact["warnings"] if w["severity"] in ("warning", "critical")]
-    markers = " ".join(f"[[warn:{i}]]" for i in required)
+    markers = ", ".join(f"[[warn:{i}]]" for i in required)
     return (f"{TARGET_TICKER} liegt beim EV/EBITDA mit [[co:{TARGET_TICKER}:ev_ebitda]] gegenüber einem Peer-Median von "
             f"[[stat:ev_ebitda:median]] bei [[basis:n_peers]] Peers; beim EV/Umsatz sind es [[co:{TARGET_TICKER}:ev_revenue]] "
             f"gegenüber [[stat:ev_revenue:median]]." + (f" Zu beachten: {markers}." if markers else ""))

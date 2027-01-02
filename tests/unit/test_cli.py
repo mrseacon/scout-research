@@ -101,6 +101,18 @@ def test_scripted_chat_runs_a_complete_analysis_and_shows_table_and_commentary(
     assert spy.confirms[0][3] == {} and len(spy.confirms[0][1]) == 3
 
 
+def test_scripted_chat_with_four_warnings_still_shows_table_and_commentary(
+        monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    from test_ui import assert_all_four_addressed, four_warnings_world
+
+    four_warnings_world(monkeypatch)
+    spy = Spy(monkeypatch)
+    code, out, err = _run(monkeypatch, capsys, [ASK, "/confirm"])
+    assert code == 0 and err == ""
+    assert out.index(TABLE_HEAD) < out.index("Kommentar:")
+    assert_all_four_addressed(spy.loops[0].ctx)
+
+
 def test_the_number_check_accepts_the_demo_commentary_without_open_warnings(tmp_path: Path) -> None:
     from scout_research.agent.prompt_loader import load_system_prompt
     from scout_research.demo.world import build_context

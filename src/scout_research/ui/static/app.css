@@ -23,7 +23,6 @@ nav [aria-current] { border-bottom-color: #1F3A5F; color: #1F3A5F; font-weight: 
 .narrow { max-width: 600px; }
 .panelled { margin-top: 24px; padding-top: 16px; border-top: 1px solid #1F3A5F; }
 .panelled p { margin-bottom: 16px; }
-.panelled .line + p { margin-top: 8px; }
 .failure h1 { color: #8A3B12; }
 .failure .panelled { border-top-color: #8A3B12; }
 .alert { margin: 16px 0 0; color: #8A3B12; font-weight: 500; }
@@ -107,3 +106,27 @@ thead th { padding: 8px 12px; text-align: left; vertical-align: bottom; font-wei
   .preview { padding: 12px; }
   .demo { padding-bottom: 12px; }
 }
+
+/* Startseite */
+.home { display: flex; flex-wrap: wrap; gap: 56px 96px; padding: 56px 40px; max-width: 1280px; }
+.ask { flex: 1 1 440px; max-width: 520px; }
+.ask h1 { font-size: 32px; line-height: 1.25; text-wrap: balance; }
+.ask .lead { margin: 12px 0 28px; font-size: 16px; max-width: 46ch; }
+.ask .hint { margin-top: 8px; }
+.ask .alert { margin-bottom: 16px; }
+.steps { margin: 48px 0 0; padding: 0; list-style: none; }
+.steps li { display: flex; gap: 20px; padding: 12px 0; border-top: 1px solid #DDE1E7; }
+.steps b { flex: 0 0 12px; font-weight: 600; color: #1F3A5F; }
+.trace { flex: 1 1 440px; max-width: 560px; }
+.trace h2 { margin: 0 0 12px; }
+.trace dl { margin: 0; border-top: 1px solid #1F3A5F; font-variant-numeric: tabular-nums; }
+.trace div { display: grid; grid-template-columns: 1fr auto; gap: 0 24px; padding: 12px 0; border-bottom: 1px solid #DDE1E7; }
+.trace dt { font-weight: 500; }
+.trace dd { margin: 0; text-align: right; font-weight: 500; }
+.trace dd.muted { grid-column: 1; text-align: left; font-weight: 400; overflow-wrap: anywhere; }
+.trace .top { align-items: baseline; }
+.trace .top dd:not(.muted) { font-size: 32px; line-height: 1.25; color: #1F3A5F; }
+.trace .l1 { padding-left: 24px; } .trace .l2 { padding-left: 48px; }
+.trace dl + p { margin-top: 12px; }
+
+@media (max-width: 700px) { .home { padding: 32px 16px; gap: 40px; } .trace .l1 { padding-left: 12px; } .trace .l2 { padding-left: 24px; } }

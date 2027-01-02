@@ -354,6 +354,11 @@ def test_warning_texts_show_german_numbers_and_dates() -> None:
                               excluded_reasons={}) for i, v in enumerate((1.5, 1.6, 1.7, 1.8, 12.34))]
     (outlier,) = check_outliers(peers, "ev_ebit")
     assert re.fullmatch(r"EV/EBIT=12,34 liegt .* \[1,30; 2,10\] .*", readable(outlier.message))
+    peers = [CompanyMultiples(company_ticker=f"ZZ{i}", ev_revenue=None, ev_ebitda=None, ev_ebit=v, pe=None,
+                              excluded_reasons={}) for i, v in enumerate((1.0, 2.0, 3.0, 4.0, 50.0))]
+    (outlier,) = check_outliers(peers, "ev_ebit")
+    assert "[-1,00; 7,00]" in readable(outlier.message)
     # Accession-Nummern und ungültige Kalenderdaten bleiben stehen, Zahlen ohne „= “ auch
     unchanged = "0009000002-26-000002, 2026-02-30, 1,000 Firmen, Demo 2,500 Inc."
+    unchanged += ", 0001045810-10-120021"  # enthält „5810-10-12“, ein gültiges Datumsmuster
     assert readable(unchanged) == unchanged

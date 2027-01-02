@@ -25,6 +25,15 @@ MAX_PATH = 8
 _COLUMNS = ("revenue", "enterprise_value", *MULTIPLE_NAMES)
 _STEPS = (("/peers", "Peer-Gruppe"), ("/analyse", "Analyse"), ("/export", "Export"))
 _NUMBER_WORDS = {1: "eine Firma", 2: "zwei Firmen", 3: "drei Firmen", 4: "vier Firmen", 5: "fünf Firmen"}
+# Beispiel der Startseite: feste Texte, weil dort keine Sitzung läuft; test_ui prüft sie gegen die Demo-Analyse.
+_EXAMPLE = (
+    ("top", "ZZNV, EV/EBITDA*", "42,3x", "Enterprise Value / EBITDA*"),
+    ("l1", "Enterprise Value", "148.000 Mio. USD", "Marktkapitalisierung + Gesamtschuld − Kasse"),
+    ("l1", "EBITDA*", "3.500 Mio. USD", "EBIT + Abschreibungen (D&A)"),
+    ("l2", "EBIT", "3.000 Mio. USD", "10-K, Geschäftsjahr 2025, Konzept OperatingIncomeLoss"),
+    ("l2", "Abschreibungen (D&A)", "500 Mio. USD",
+     "10-K, Geschäftsjahr 2025, Konzept DepreciationDepletionAndAmortization"),
+)
 
 
 @dataclass(frozen=True)
@@ -82,16 +91,28 @@ def _alert(message: str) -> str:
 
 
 def start_page(head: Head, token: str, message: str, ticker: str) -> str:
-    return layout("Start", f"""<main class="page narrow">
+    example = "".join(f'<div class="{cls}"><dt>{_esc(name)}</dt><dd>{_esc(value)}</dd><dd class="muted">{_esc(how)}</dd></div>'
+                      for cls, name, value, how in _EXAMPLE)
+    return layout("Start", f"""<main class="home">
+<section class="ask">
 <h1>Welche Firma willst du bewerten?</h1>
+<p class="lead">Scout vergleicht sie mit ähnlichen börsennotierten Firmen und zeigt zu jeder Zahl, woher sie kommt.</p>
 {_alert(message)}
-<form method="post" action="/start" class="panelled">
+<form method="post" action="/start">
 {_hidden("token", token)}
 <label for="tk">Ticker</label>
 <div class="line"><input id="tk" name="ticker" type="text" value="{_esc(ticker)}" autocomplete="off">
 <button class="primary" type="submit">Peers suchen</button></div>
-<p class="muted">In der Demo gibt es {_esc(ticker)}, eine erfundene Firma.</p>
+<p class="muted hint">In der Demo gibt es {_esc(ticker)}, eine erfundene Firma.</p>
 </form>
+<ol class="steps">
+<li><b>1</b><span>Scout schlägt Vergleichsfirmen vor, du entscheidest, wer dabei ist.</span></li>
+<li><b>2</b><span>Gerechnet wird erst nach deiner Bestätigung.</span></li>
+<li><b>3</b><span>Das Ergebnis nimmst du als One-Pager oder Excel mit.</span></li>
+</ol>
+</section>
+<section class="trace"><h2>Beispiel: eine Zahl bis zur Quelle</h2><dl>{example}</dl>
+<p class="muted">* EBITDA angenähert als EBIT + D&amp;A. Zahlen der Demo, erfunden.</p></section>
 </main>""", head)
 
 
