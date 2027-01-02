@@ -292,7 +292,7 @@ Bewusst analog zur Sentinel-Architektur (Wiedererkennbarkeit im CV, erprobtes Mu
 ┌─────────────────────────────────────────────────────┐
 │  L6  PRESENTATION      Streamlit Chat UI            │
 ├─────────────────────────────────────────────────────┤
-│  L5  EXPORT            XLSX + Quellblatt, HTML     │
+│  L5  EXPORT            XLSX + Quellblatt, HTML      │
 ├─────────────────────────────────────────────────────┤
 │  L4  AGENT             LLM-Orchestrierung, Tool-Loop│
 │                        System-Prompt, Konversation  │
