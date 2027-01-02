@@ -20,6 +20,7 @@ from scout_research.export.sources import STATISTIC_NAMES, SourceEntry, SourceIn
 from scout_research.tools.commentary import basis_line, table_legend
 from scout_research.tools.payloads import round_nonzero
 from scout_research.tools.session import ConfirmedPeerSet, Proposal, StoredCommentary, StoredTable
+from scout_research.tools.slots import fmt_date
 
 LABELS = {
     "revenue": "Umsatz", "previous_revenue": "Umsatz Vorjahr", "revenue_yoy": "Umsatzwachstum", "ebit": "EBIT",
@@ -80,8 +81,20 @@ def derivation(e: SourceEntry) -> str:
             "ev": "{} + {} − {}", "growth": "({0} − {1}) / {1}"}[e.operation].format(*e.inputs)
 
 
+def _german_date(m: re.Match[str]) -> str:
+    try:
+        return fmt_date(m[0], "de")
+    except ValueError:  # kein Kalenderdatum: bleibt stehen
+        return m[0]
+
+
 def readable(message: str) -> str:
-    """Warnungstexte nennen Feldschlüssel und englische Namen; hier stehen die Beschriftungen."""
+    """Warnungstexte nennen Feldschlüssel, englische Namen, ISO-Daten und englische Zahlen; hier stehen Beschriftungen
+    und deutsche Schreibweise (Muster aus `domain/quality.py`). Accession-Nummern passen auf kein Muster."""
+    message = re.sub(r"(?<![\w-])\d{4}-\d{2}-\d{2}(?![\w-])", _german_date, message)
+    message = re.sub(r"(?<== )-?\d{1,3}(?:,\d{3})+", lambda m: m[0].replace(",", "."), message)
+    message = re.sub(r"=(-?\d+)\.(\d{2}) liegt", r"=\1,\2 liegt", message)  # Ausreißer: Wert und Spannbreite
+    message = re.sub(r"\[(-?\d+)\.(\d{2}), (-?\d+)\.(\d{2})\]", r"[\1,\2; \3,\4]", message)
     message = re.sub(rf"\b({'|'.join(LABELS)})\b", lambda m: LABELS[m[1]], message)
     return re.sub(r"\bmarket\b", "Marktdaten", message.replace("EV/Revenue", "EV/Umsatz"))
 

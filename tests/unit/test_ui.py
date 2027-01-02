@@ -525,6 +525,53 @@ def test_lower_bounds_are_marked(web, monkeypatch) -> None:
     assert re.search(r'<th scope="col">[^<]*†[^<]*</th>', page) and '<p class="muted">†' in page
 
 
+def _later_shares(facts) -> None:
+    shares = facts["facts"]["dei"]["EntityCommonStockSharesOutstanding"]["units"]["shares"]
+    shares.append({**shares[0], "val": 2 * shares[0]["val"], "form": "10-Q", "filed": "2026-07-28",
+                   "end": "2026-07-20", "accn": "0009000002-26-000002"})
+
+
+def _other_revenue(facts) -> None:
+    gaap = facts["facts"]["us-gaap"]
+    gaap["Revenues"] = {"units": {"USD": [{**gaap[world.REVENUE_CONCEPTS[0]]["units"]["USD"][-1], "val": 11.0e9}]}}
+
+
+def _restricted_cash(facts) -> None:
+    gaap = facts["facts"]["us-gaap"]
+    gaap["CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"] = gaap.pop("CashAndCashEquivalentsAtCarryingValue")
+
+
+def _unexplained_borrowings(facts) -> None:
+    gaap = facts["facts"]["us-gaap"]
+    gaap["LongTermDebtNoncurrent"] = gaap.pop("LongTermDebt")
+    gaap["ShortTermBorrowings"] = {"units": {"USD": [
+        {**gaap["LongTermDebtNoncurrent"]["units"]["USD"][0], "val": 0.7e9}]}}
+
+
+@pytest.mark.parametrize("change,text", [
+    (_later_shares, "aus dem 10-Q vom 28.07.2026"),
+    (_other_revenue, "= 9.500.000.000, daneben Revenues = 11.000.000.000"),
+    (_restricted_cash, "Cash enthält gebundene Mittel"),
+    (_unexplained_borrowings, "Gesamtschuld ist eine Untergrenze"),
+])
+def test_a_source_warning_is_visible_and_german(web, monkeypatch, change, text) -> None:
+    original = world.company_facts
+
+    def changed(company):
+        facts = original(company)
+        if company.cik == ORBIT:
+            change(facts)
+        return facts
+
+    monkeypatch.setattr(world, "company_facts", changed)
+    assert web.confirm() == (303, "/analyse")
+    page = web.get("/analyse")
+    assert "Text vom Modell. Die Zahlen hat der Code eingesetzt und geprüft, die Aussage selbst nicht.</p>" in page
+    hints = re.search(r'<section class="hints">(.*?)</section>', page, re.S)[1]
+    visible = re.sub(r"<details>.*?</details>", "", hints, flags=re.S)
+    assert re.search(r'<li><b>ZZOR</b>&ensp;<span class="muted">Warnung W\d+</span><br>[^<]*' + re.escape(text), visible)
+
+
 def test_done_without_a_table_fails_without_model_text(web, monkeypatch) -> None:
     proposal_id = web.start()
     shown = [Shown("intro", "INTROTEXT"), Shown("text", "MODELLTEXT"), Shown("notice", "HINWEISTEXT")]

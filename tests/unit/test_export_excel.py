@@ -13,11 +13,16 @@ import openpyxl
 import pytest
 
 from scout_research.demo import world
+from scout_research.data.market_provider import PriceQuote
+from scout_research.domain.metrics import build_company_metrics
+from scout_research.domain.models import CompanyMultiples
+from scout_research.domain.quality import check_outliers, check_source_caveats
 from scout_research.export.excel import LABELS, _number_format, build_workbook, readable
 from scout_research.export.sources import SourceEntry, build_source_index
 from scout_research.tools.handlers import dispatch
 from scout_research.tools.payloads import round_nonzero
 from scout_research.tools.session import HumanInput, StoredCommentary
+from tests.unit.test_metrics_periods import metadata
 
 NOTICE = "Demo: erfundene Zahlen, nur für den eigenen Gebrauch"
 TARGET, PEER, LOSS = (c.cik for c in world.COMPANIES[:3])
@@ -329,3 +334,26 @@ def test_warning_texts_use_the_same_names_everywhere() -> None:
     assert LABELS["pe"] == "P/E"
     assert readable("market für X nicht verfügbar. EV/Revenue, ev_revenue, market_cap") == (
         "Marktdaten für X nicht verfügbar. EV/Umsatz, EV/Umsatz, Marktkapitalisierung")
+
+
+def test_warning_texts_show_german_numbers_and_dates() -> None:
+    company = world.COMPANIES[1]
+    data = world.company_facts(company)
+    gaap = data["facts"]["us-gaap"]
+    gaap["Revenues"] = {"units": {"USD": [{**gaap[world.REVENUE_CONCEPTS[0]]["units"]["USD"][-1], "val": -1.25e9}]}}
+    shares = data["facts"]["dei"]["EntityCommonStockSharesOutstanding"]["units"]["shares"]
+    shares.append({**shares[0], "val": 2 * company.shares, "form": "10-Q", "filed": "2026-07-28",
+                   "end": "2026-07-20", "accn": "0009000002-26-000002"})
+    metrics = build_company_metrics(company.cik, metadata(), data, PriceQuote(
+        ticker="ZZOR", price=company.price, as_of_date=world.PRICE_DATE, source="demo"))
+    texts = {w.kind: readable(w.message) for w in check_source_caveats(metrics)}
+    assert "dem 10-Q vom 28.07.2026 statt" in texts["shares_updated"]
+    assert f"{world.REVENUE_CONCEPTS[0]} = 9.500.000.000, daneben Revenues = -1.250.000.000;" in texts["revenue_concepts_differ"]
+
+    peers = [CompanyMultiples(company_ticker=f"ZZ{i}", ev_revenue=None, ev_ebitda=None, ev_ebit=v, pe=None,
+                              excluded_reasons={}) for i, v in enumerate((1.5, 1.6, 1.7, 1.8, 12.34))]
+    (outlier,) = check_outliers(peers, "ev_ebit")
+    assert re.fullmatch(r"EV/EBIT=12,34 liegt .* \[1,30; 2,10\] .*", readable(outlier.message))
+    # Accession-Nummern und ungültige Kalenderdaten bleiben stehen, Zahlen ohne „= “ auch
+    unchanged = "0009000002-26-000002, 2026-02-30, 1,000 Firmen, Demo 2,500 Inc."
+    assert readable(unchanged) == unchanged

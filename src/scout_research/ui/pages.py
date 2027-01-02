@@ -310,12 +310,12 @@ def analysis_page(head: Head, stored: StoredTable, index: SourceIndex, commentar
     basis, legend = basis_line(table, "de"), table_legend(table, "de")
     text = "".join(f"<p>{_esc(line)}</p>" for line in commentary_paragraphs(commentary, basis, legend))
     if commentary is not None and commentary.status == "accepted":
-        text += '<p class="muted">Text vom Modell, alle Zahlen vom Code eingesetzt und geprüft.</p>'
+        text += '<p class="muted">Text vom Modell. Die Zahlen hat der Code eingesetzt und geprüft, die Aussage selbst nicht.</p>'
 
     def warning(w: dict) -> str:
         full = w["full"]
-        return (f"<li>{_esc(w['id'])}, {_esc(_SEVERITIES[full['severity']])}, {_esc(full['company'])}: "
-                f"{_esc(readable(full['message']))}</li>")
+        return (f'<li><b>{_esc(full["company"])}</b>&ensp;<span class="muted">{_esc(_SEVERITIES[full["severity"]])} '
+                f'{_esc(w["id"])}</span><br>{_esc(readable(full["message"]))}</li>')
 
     loud = "".join(warning(w) for w in stored.warnings if w["full"]["severity"] != "info")
     quiet = [warning(w) for w in stored.warnings if w["full"]["severity"] == "info"]
