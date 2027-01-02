@@ -8,6 +8,7 @@ aus Vorlagen je `kind` bzw. Code und enthalten weder Ziffern noch Firmennamen (E
 
 from __future__ import annotations
 
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from scout_research.domain.metrics import (
@@ -28,11 +29,12 @@ UNITS = {"money": MONEY_UNIT, "multiple": "x", "pct": "%", "price": "USD je Akti
 
 
 def round_nonzero(value: float | None, decimals: int) -> float | int | None:
-    """Rundet auf `decimals` Stellen; ein Wert ungleich 0, der dabei 0 würde, bekommt so viele Stellen wie nötig."""
+    """Rundet auf `decimals` Stellen; ein Wert ungleich 0, der dabei 0 würde, bekommt so viele Stellen wie nötig.
+    Kaufmännisch wie Excel (43,25 → 43,3), nicht zur geraden Ziffer."""
     if value is None:
         return None
     for d in (decimals, decimals + 1, decimals + 2, decimals + 4, 8):
-        rounded = round(value, d)
+        rounded = float(Decimal(repr(float(value))).quantize(Decimal(1).scaleb(-d), ROUND_HALF_UP))
         if rounded != 0 or value == 0:
             return int(rounded) if d == 0 else rounded
     return value
