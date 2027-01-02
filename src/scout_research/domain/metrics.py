@@ -238,6 +238,7 @@ def _sum_facts(cik: str, parts: list[FinancialFact | None]) -> FinancialFact | N
         accession_number="+".join(dict.fromkeys(p.accession_number for p in present)),
         filed_date=max(p.filed_date for p in present),
         retrieved_at=datetime.now(timezone.utc),
+        components=present,
     )
 
 
@@ -386,17 +387,17 @@ def restrict_to_filing(company_facts: dict, accession_number: str) -> dict:
     }
 
 
-def _yoy_growth(anchor: FinancialFact, series: list[FinancialFact]) -> float | None:
+def _yoy_growth(anchor: FinancialFact, series: list[FinancialFact]) -> tuple[float | None, FinancialFact | None]:
     """Wachstum des Ankerumsatzes gegenüber dem direkt vorhergehenden Geschäftsjahr (350–380 Tage
-    Abstand der Periodenenden). Ohne Vorjahr in der Reihe: `None`."""
+    Abstand der Periodenenden), dazu der Vorjahresfakt. Ohne Vorjahr in der Reihe: `(None, None)`."""
     anchor_end = date.fromisoformat(anchor.period_end)
     for previous in series:
         gap = (anchor_end - date.fromisoformat(previous.period_end)).days
         if _YOY_GAP_DAYS[0] <= gap <= _YOY_GAP_DAYS[1]:
             if not previous.value:
-                return None
-            return (anchor.value - previous.value) / previous.value
-    return None
+                return None, None
+            return (anchor.value - previous.value) / previous.value, previous
+    return None, None
 
 
 def build_company_metrics(
@@ -467,7 +468,7 @@ def build_company_metrics(
         if total_debt is not None and cash is not None:
             enterprise_value = market_cap + total_debt.value - cash.value
 
-    revenue_growth_yoy = _yoy_growth(revenue, extract_annual_series(cik, company_facts, REVENUE_CONCEPTS))
+    revenue_growth_yoy, previous_revenue = _yoy_growth(revenue, extract_annual_series(cik, company_facts, REVENUE_CONCEPTS))
 
     margins = {
         "ebit_margin": (ebit.value / revenue.value) if ebit and revenue.value else None,
@@ -480,6 +481,7 @@ def build_company_metrics(
         period_end=revenue.period_end,
         fiscal_year=revenue.fiscal_year,
         revenue=revenue.value,
+        previous_revenue=previous_revenue,
         ebit=ebit.value if ebit else None,
         ebitda=ebitda_value,
         ebitda_approximated=ebitda_approximated,

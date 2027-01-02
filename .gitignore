@@ -14,3 +14,4 @@ dist/
 runs/
 /.orchestrator/
 /config/prices.local.toml
+/exports/

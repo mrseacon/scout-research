@@ -8,13 +8,14 @@ dependencies = [
     "pydantic>=2.6",
     "pydantic-settings>=2.2",
     "pandas>=2.2",
-    "openpyxl>=3.1",
+    "XlsxWriter>=3.2,<4",  # XLSX-Export mit Formeln und gespeichertem Ergebnis (E-13)
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0",
     "pytest-asyncio>=0.23",
+    "openpyxl>=3.1",  # liest den XLSX-Export in Tests zurück
     "pyyaml>=6",  # Golden-Set-Seed (eval/golden_seed.py)
 ]
 agent = [

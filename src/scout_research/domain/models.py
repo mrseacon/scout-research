@@ -31,6 +31,9 @@ class FinancialFact(BaseModel):
     accession_number: AccessionNumber
     filed_date: IsoDate
     retrieved_at: datetime
+    components: list[FinancialFact] = Field(default_factory=list, exclude=True)
+    """Teilbeträge eines zusammengesetzten Fakts (Summe mehrerer Konzepte); sonst leer. Wie `previous_revenue` nur im
+    Speicher (für den Export), nicht in der Serialisierung."""
 
 
 class MarketSnapshot(BaseModel):
@@ -58,6 +61,8 @@ class CompanyMetrics(BaseModel):
     fiscal_year: int
 
     revenue: float | None
+    previous_revenue: FinancialFact | None = Field(default=None, exclude=True)
+    """Vorjahresfakt hinter `revenue_yoy`; bewusst nicht in `source_facts` (andere Periode, anderes Filing)."""
     ebit: float | None
     ebitda: float | None
     ebitda_approximated: bool

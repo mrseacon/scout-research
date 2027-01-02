@@ -304,6 +304,12 @@ def _find_fact(facts: list[FinancialFact], concepts: list[str], value: float | N
     return next((f for f in facts if f.concept in concepts and f.value == value), None)
 
 
+def find_debt_fact(metrics: CompanyMetrics) -> FinancialFact | None:
+    """Der Schuldfakt ist der, dessen Konzept in keiner anderen Kette steht (auch zusammengesetzt, `a+b`)."""
+    known = {c for chain in _METRIC_CHAINS.values() for c in chain} | set(DEPRECIATION_AMORTIZATION_CONCEPTS)
+    return next((f for f in metrics.source_facts if f.concept not in known and f.value == metrics.total_debt), None)
+
+
 def metric_entry(metrics: CompanyMetrics, metric: str) -> dict[str, Any]:
     """Wert + Konzept + Accession Number (Provenance) für eine Kennzahl, oder der Grund, warum sie fehlt."""
     facts = metrics.source_facts
@@ -323,8 +329,7 @@ def metric_entry(metrics: CompanyMetrics, metric: str) -> dict[str, Any]:
     if metric == "total_debt":
         if metrics.total_debt is None:
             return unavailable
-        known = {c for chain in _METRIC_CHAINS.values() for c in chain} | set(DEPRECIATION_AMORTIZATION_CONCEPTS)
-        fact = next((f for f in facts if f.concept not in known and f.value == metrics.total_debt), None)
+        fact = find_debt_fact(metrics)
         if fact is None:
             return unavailable
         return {"value": musd(metrics.total_debt), "unit": MONEY_UNIT,
