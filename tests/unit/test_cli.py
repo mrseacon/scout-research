@@ -27,7 +27,7 @@ from scout_research.tools.session import Proposal
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src"
 ASK = "Mach Comps für ZZNV"
-TABLE_HEAD = "| Ticker | Periodenende | revenue |"
+TABLE_HEAD = "| Ticker | Periodenende | Umsatz |"
 
 
 @pytest.fixture(autouse=True)

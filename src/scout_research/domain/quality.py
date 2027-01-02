@@ -209,8 +209,8 @@ def unassigned_borrowings_concept(metrics: CompanyMetrics) -> str | None:
 
 def check_debt_lower_bound(metrics: CompanyMetrics) -> list[QualityWarning]:
     """`total_debt` ist nur eine Untergrenze: Entweder schließt das Konzept den kurzfristigen Anteil
-    laut Definition aus und dieser ist nicht gemeldet (D10), oder gemeldete `ShortTermBorrowings` sind
-    oder `DebtCurrent` nicht eindeutig zugeordnet (O-68). Severity `warning`."""
+    laut Definition aus und dieser ist nicht gemeldet (D10), oder gemeldete `ShortTermBorrowings` oder
+    `DebtCurrent` sind nicht eindeutig zugeordnet (O-68). Severity `warning`."""
     if not metrics.total_debt_is_lower_bound:
         return []
 
@@ -220,9 +220,9 @@ def check_debt_lower_bound(metrics: CompanyMetrics) -> list[QualityWarning]:
         "ein Konzept ohne kurzfristigen Anteil",
     )
     consequence = (
-        "Enterprise Value und EV/Revenue, EV/EBITDA, EV/EBIT sind damit ebenfalls Untergrenzen (zu niedrig)"
+        "Enterprise Value und EV/Revenue, EV/EBITDA, EV/EBIT sind damit ebenfalls möglicherweise unvollständig"
         if metrics.enterprise_value is not None
-        else "Ein daraus berechneter Enterprise Value und die EV-Multiples wären ebenfalls Untergrenzen "
+        else "Ein daraus berechneter Enterprise Value und die EV-Multiples wären ebenfalls möglicherweise unvollständig "
         "(hier mangels Marktdaten nicht berechnet)"
     )
     cause = (
@@ -240,7 +240,7 @@ def check_debt_lower_bound(metrics: CompanyMetrics) -> list[QualityWarning]:
             severity="warning",
             company=_company_ticker(metrics),
             message=(
-                f"total_debt ist eine Untergrenze: {cause} — die Gesamtschuld ist nicht ermittelbar. "
+                f"total_debt ist eine Untergrenze: {cause} — die Gesamtschuld ist nicht ermittelbar und kann Leasing enthalten. "
                 f"{consequence}; P/E ist nicht betroffen."
             ),
             affected_field="total_debt",

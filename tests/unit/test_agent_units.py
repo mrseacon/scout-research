@@ -113,7 +113,7 @@ def test_u_f1_every_tool_has_a_fixed_status_and_unknown_names_get_the_generic_on
 
 def test_the_loader_strips_the_header_replaces_the_language_and_hashes_the_sent_text() -> None:
     de, en = load_system_prompt("de"), load_system_prompt("en")
-    assert de.version == "1.1.0" and "<!--" not in de.text and "{output_language}" not in de.text
+    assert de.version == "1.2.0" and "<!--" not in de.text and "{output_language}" not in de.text
     assert "Sprache: Deutsch." in de.text and "Sprache: Englisch." in en.text
     assert de.sha256 == hashlib.sha256(de.text.encode()).hexdigest() != en.sha256
     with pytest.raises(ValueError):

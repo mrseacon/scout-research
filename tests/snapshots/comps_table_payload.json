@@ -190,7 +190,7 @@
         "multiple": "ev_revenue"
       },
       "severity": "info",
-      "text": "Zu wenige Datenpunkte für dieses Multiple für eine verlässliche Ausreißer-Erkennung."
+      "text": "Zu wenige Datenpunkte für EV/Umsatz für eine verlässliche Ausreißer-Erkennung."
     },
     {
       "company": "Peer-Set",
@@ -201,7 +201,7 @@
         "multiple": "ev_ebitda"
       },
       "severity": "info",
-      "text": "Zu wenige Datenpunkte für dieses Multiple für eine verlässliche Ausreißer-Erkennung."
+      "text": "Zu wenige Datenpunkte für EV/EBITDA für eine verlässliche Ausreißer-Erkennung."
     },
     {
       "company": "Peer-Set",
@@ -212,7 +212,7 @@
         "multiple": "ev_ebit"
       },
       "severity": "info",
-      "text": "Zu wenige Datenpunkte für dieses Multiple für eine verlässliche Ausreißer-Erkennung."
+      "text": "Zu wenige Datenpunkte für EV/EBIT für eine verlässliche Ausreißer-Erkennung."
     },
     {
       "company": "Peer-Set",
@@ -223,7 +223,7 @@
         "multiple": "pe"
       },
       "severity": "info",
-      "text": "Zu wenige Datenpunkte für dieses Multiple für eine verlässliche Ausreißer-Erkennung."
+      "text": "Zu wenige Datenpunkte für P/E für eine verlässliche Ausreißer-Erkennung."
     }
   ]
 }

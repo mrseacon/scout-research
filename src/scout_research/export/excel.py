@@ -384,7 +384,7 @@ def build_workbook(stored: StoredTable, index: SourceIndex, peer_set: ConfirmedP
     row += 2
     for mark, meaning, color in (("Blau", "Eingabewert aus der Quelle", _BLUE), ("Schwarz", "Formel", "#000000"),
                                  ("Grün", "Verweis auf ein anderes Blatt", _GREEN),
-                                 ("≥", "Untergrenze: der wahre Wert ist höher", "#000000"),
+                                 ("≥", "Schuld möglicherweise unvollständig, kann Leasing enthalten", "#000000"),
                                  ("*", "angenähert (EBITDA als EBIT + D&A)", "#000000"),
                                  ("Q-Nummer", "Herkunft der Zahl im Blatt Quellen", _GREY)):
         ws.write_string(row, 0, mark, style(bold=True, font_color=color))

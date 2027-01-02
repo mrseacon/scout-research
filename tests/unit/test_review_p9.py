@@ -1,6 +1,7 @@
 """Paket 9, TA-9a: fünf stille Zahlenfehler aus dem Komplettreview (Befunde 1 bis 5), je mit Nachweis."""
 
 import json
+import re
 from datetime import date
 from pathlib import Path
 
@@ -22,6 +23,7 @@ from scout_research.domain.periods import PeriodNotAvailable, PeriodSelector
 from scout_research.domain.quality import run_quality_checks
 from scout_research.export.sources import build_source_index
 from scout_research.tools import payloads
+from scout_research.tools.commentary import _TEXTS, render_table
 from scout_research.tools.session import StoredTable
 from tests.unit.test_metrics_periods import ACCN, CIK, FY_END, entry, facts, metadata
 from tests.unit.tool_world import NVDA_CIK, call, resolved, standard_world
@@ -217,3 +219,46 @@ def test_cash_including_restricted_funds_is_warned(name: str, warned: bool) -> N
 def test_new_warning_texts_exist_without_digits(kind: str, lang: str) -> None:
     text = payloads.warning_text(kind, {}, lang)
     assert text != payloads._WARNING_TEMPLATES[lang]["other"] and not any(c.isnumeric() for c in text)
+
+
+# --- 6 Wortlaut der Untergrenze (TA-9b) --------------------------------------------------------------------------
+
+
+def test_nothing_claims_that_the_true_value_is_higher() -> None:
+    root = Path(__file__).resolve().parents[2]
+    files = [p for d in ("src", "eval/prompt_variants") for p in (root / d).rglob("*") if p.suffix in (".py", ".md")]
+    offenders = [p.name for p in files
+                 if re.search(r"wahrer wert|wahre wert|true value higher", p.read_text(encoding="utf-8"), re.I)]
+    assert offenders == []
+
+
+@pytest.mark.parametrize("lang,leases,too_low", [("de", "Leasing", "zu niedrig"), ("en", "leases", "too low")])
+def test_lower_bound_texts_name_leases_instead_of_claiming_a_direction(lang: str, leases: str, too_low: str) -> None:
+    for available in (True, False):
+        text = payloads.warning_text("debt_lower_bound", {"ev_available": available}, lang)
+        assert leases in text and too_low not in text
+    assert leases in _TEXTS[lang]["fn_†"]
+
+
+def test_the_lower_bound_message_names_leases() -> None:
+    m = _metrics(facts({REV: [entry(FY_END, 500)], "LongTermDebtNoncurrent": [entry(FY_END, 100)]}))
+    message = _kinds(m)["debt_lower_bound"].message
+    assert "Leasing" in message and "zu niedrig" not in message
+
+
+# --- 11 Terminal-Ausgabe (TA-9b) ---------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("kind", ["too_few_datapoints", "outlier"])
+@pytest.mark.parametrize("lang,label", [("de", "EV/Umsatz"), ("en", "EV/Revenue")])
+def test_multiple_warnings_name_the_multiple(kind: str, lang: str, label: str) -> None:
+    assert label in payloads.warning_text(kind, {"multiple": "ev_revenue", "direction": "above"}, lang)
+
+
+@pytest.mark.parametrize("lang,head", [
+    ("de", "| Ticker | Periodenende | Umsatz | EBIT | EBITDA | Enterprise Value | EV/Umsatz | EV/EBITDA | EV/EBIT | P/E |"),
+    ("en", "| Ticker | Period end | Revenue | EBIT | EBITDA | Enterprise Value | EV/Revenue | EV/EBITDA | EV/EBIT | P/E |"),
+])
+def test_table_columns_have_readable_names(lang: str, head: str) -> None:
+    row = {"ticker": "ABC", "period_end": "2025-12-31"}
+    assert render_table({"target": row, "peers": [], "statistics": []}, lang).splitlines()[0] == head

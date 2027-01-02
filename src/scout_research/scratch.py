@@ -105,7 +105,7 @@ def _fmt_pct(value: float | None) -> str:
 
 
 def _fmt_multiple(value: float | None, lower_bound: bool = False) -> str:
-    """`*` markiert eine Untergrenze (D10): Total Debt unvollständig, wahrer Wert ≥ gezeigt."""
+    """`*` markiert eine Untergrenze (D10): Schuld möglicherweise unvollständig erfasst, kann Leasing enthalten."""
     if value is None:
         return "n/a"
     return f"{value:.1f}x" + ("*" if lower_bound else "")
@@ -214,7 +214,7 @@ def _print_comps(
             else "kurzfristiger Anteil nicht gemeldet"
         )
         print(f"* Untergrenze: Total Debt unvollständig ({reason}), siehe Warnings —")
-        print("  der wahre EV-Multiple ist größer oder gleich dem gezeigten Wert. P/E ist nicht betroffen.")
+        print("  die Schuld kann Leasing enthalten, die EV-Multiples sind möglicherweise unvollständig. P/E ist nicht betroffen.")
 
     def has_ev(mu) -> bool:
         return any(v is not None for v in (mu.ev_revenue, mu.ev_ebitda, mu.ev_ebit))

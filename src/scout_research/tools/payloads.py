@@ -79,6 +79,10 @@ _PEER_SKIPPED_REASONS = {
     },
 }
 
+MULTIPLE_LABELS = {"ev_revenue": ("EV/Umsatz", "EV/Revenue"), "ev_ebitda": ("EV/EBITDA", "EV/EBITDA"),
+                   "ev_ebit": ("EV/EBIT", "EV/EBIT"), "pe": ("P/E", "P/E")}
+"""Lesbare Namen (de, en) für Warnungen, Fußnoten und Spaltenköpfe."""
+
 _WARNING_TEMPLATES = {
     "de": {
         "fiscal_year_mismatch": "Das Geschäftsjahresende weicht vom Ziel ab; die Kennzahlen sind nicht periodengleich.",
@@ -90,13 +94,15 @@ _WARNING_TEMPLATES = {
         "debt_lower_bound_borrowings": ("total_debt ist nur eine Untergrenze: gemeldete kurzfristige Schuld "
                                         "(ShortTermBorrowings oder DebtCurrent, ggf. Commercial Paper) ist nicht eindeutig zugeordnet "
                                         "und möglicherweise nicht enthalten."),
-        "debt_lower_bound_ev": " EV und EV-Multiples sind daher ebenfalls Untergrenzen (zu niedrig); P/E ist nicht betroffen.",
-        "debt_lower_bound_no_ev": (" Ein berechneter EV und die EV-Multiples wären Untergrenzen (hier mangels Marktdaten "
-                                   "nicht berechnet)."),
-        "outlier": "Der Wert dieses Multiples liegt {side} der erwarteten Spannbreite (IQR-Methode über das Peer-Set).",
+        "debt_lower_bound_ev": (" Die Schuld kann Leasing enthalten. EV und EV-Multiples sind damit ebenfalls möglicherweise "
+                                "unvollständig; P/E ist nicht betroffen."),
+        "debt_lower_bound_no_ev": (" Die Schuld kann Leasing enthalten. Ein berechneter EV und die EV-Multiples wären möglicherweise "
+                                   "unvollständig (hier mangels Marktdaten nicht berechnet)."),
+        "outlier": "Der Wert von {multiple} liegt {side} der erwarteten Spannbreite (IQR-Methode über das Peer-Set).",
         "outlier_above": "oberhalb",
         "outlier_below": "unterhalb",
-        "too_few_datapoints": "Zu wenige Datenpunkte für dieses Multiple für eine verlässliche Ausreißer-Erkennung.",
+        "any_multiple": "dieses Multiple",
+        "too_few_datapoints": "Zu wenige Datenpunkte für {multiple} für eine verlässliche Ausreißer-Erkennung.",
         "peer_skipped": "Der Peer wurde übersprungen ({reason}); er fehlt in Tabelle und Statistik.",
         "sic_search_truncated": ("Die SIC-Suche hat das Seitenlimit erreicht; es kann weitere Unternehmen mit diesem "
                                  "SIC-Code geben, die nicht geprüft wurden."),
@@ -117,13 +123,15 @@ _WARNING_TEMPLATES = {
         "debt_lower_bound_borrowings": ("total_debt is only a lower bound: reported short-term debt "
                                         "(ShortTermBorrowings or DebtCurrent, possibly commercial paper) is not clearly assigned and "
                                         "may not be included."),
-        "debt_lower_bound_ev": " EV and EV multiples are therefore lower bounds as well (too low); P/E is not affected.",
-        "debt_lower_bound_no_ev": (" A computed EV and the EV multiples would be lower bounds (not computed here for "
-                                   "lack of market data)."),
-        "outlier": "The value of this multiple lies {side} the expected range (IQR method across the peer set).",
+        "debt_lower_bound_ev": (" The debt may include leases. EV and EV multiples are therefore possibly incomplete as well; P/E is "
+                                "not affected."),
+        "debt_lower_bound_no_ev": (" The debt may include leases. A computed EV and the EV multiples would be possibly incomplete (not "
+                                   "computed here for lack of market data)."),
+        "outlier": "The value of {multiple} lies {side} the expected range (IQR method across the peer set).",
         "outlier_above": "above",
         "outlier_below": "below",
-        "too_few_datapoints": "Too few data points for this multiple for a reliable outlier test.",
+        "any_multiple": "this multiple",
+        "too_few_datapoints": "Too few data points for {multiple} for a reliable outlier test.",
         "peer_skipped": "The peer was skipped ({reason}); it is missing from the table and the statistics.",
         "sic_search_truncated": ("The SIC search reached its page limit; other companies with this SIC code may exist "
                                  "that were not checked."),
@@ -137,7 +145,7 @@ _WARNING_TEMPLATES = {
 }
 
 
-_SIMPLE_WARNING_KINDS = frozenset({"fiscal_year_mismatch", "stale_period", "missing_data", "too_few_datapoints",
+_SIMPLE_WARNING_KINDS = frozenset({"fiscal_year_mismatch", "stale_period", "missing_data",
                                    "sic_search_truncated", "shares_updated", "revenue_concepts_differ",
                                    "cash_includes_restricted"})
 
@@ -154,8 +162,11 @@ def warning_text(kind: str | None, params: dict[str, Any], lang: str = "de") -> 
     if kind == "debt_lower_bound":
         key = "debt_lower_bound_borrowings" if params.get("cause") == "short_term_borrowings" else "debt_lower_bound"
         return t[key] + (t["debt_lower_bound_ev"] if params.get("ev_available") else t["debt_lower_bound_no_ev"])
-    if kind == "outlier":
-        return t["outlier"].format(side=t["outlier_above"] if params.get("direction") == "above" else t["outlier_below"])
+    if kind in ("outlier", "too_few_datapoints"):
+        labels = MULTIPLE_LABELS.get(str(params.get("multiple")))
+        multiple = labels[lang == "en"] if labels else t["any_multiple"]
+        side = t["outlier_above"] if params.get("direction") == "above" else t["outlier_below"]
+        return t[kind].format(multiple=multiple, side=side)
     if kind == "peer_skipped":
         return t["peer_skipped"].format(reason=skip_reason(str(params.get("code")), lang))
     return t[kind] if kind in _SIMPLE_WARNING_KINDS else t["other"]

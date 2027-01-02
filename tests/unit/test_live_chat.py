@@ -35,7 +35,7 @@ from tests.unit.test_eval_live import FAKE_FINNHUB, FAKE_KEY, FAKE_MAIL, FILE_PR
 from tests.unit.tool_world import NVDA_CIK, standard_world
 
 REPO = Path(__file__).resolve().parents[2]
-TABLE_HEAD = "| Ticker | Periodenende | revenue |"
+TABLE_HEAD = "| Ticker | Periodenende | Umsatz |"
 STOP_SIGNALS = {signal.SIGINT, signal.SIGTERM, signal.SIGHUP}
 
 

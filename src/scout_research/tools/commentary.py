@@ -456,15 +456,13 @@ def build_check_session(ctx: ToolContext, stored: StoredTable | None = None) -> 
 
 # --- Feste Bestandteile (vom Code erzeugt, nie vom Modell) -------------------------------------------------------
 
-_MULTIPLE_LABELS = {"ev_revenue": ("EV/Umsatz", "EV/Revenue"), "ev_ebitda": ("EV/EBITDA", "EV/EBITDA"),
-                    "ev_ebit": ("EV/EBIT", "EV/EBIT"), "pe": ("P/E", "P/E")}
 _TEXTS = {
     "de": {
         "basis": "Basis: {target} (Ziel), GJ {fy}, Periodenende {end}; Kurse {prices}; {n} Peers, davon {m} mit EV-Multiples.",
         "prices_same": "vom {date}", "prices_mixed": "von verschiedenen Tagen",
         "skipped": " Übersprungen: {tickers}.",
         "fn_*": "* EBITDA angenähert als EBIT + D&A.",
-        "fn_†": "† Enthält Untergrenzen (wahrer Wert höher): {tickers}.",
+        "fn_†": "† Schuld möglicherweise unvollständig erfasst (kann Leasing enthalten): {tickers}.",
         "fn_‡": "‡ Nicht in der Statistik enthalten: {items}.",
         "fn_‡_item": "{multiple} ohne {tickers}{reason}",
         "fn_§": "§ Die Kurse stammen von verschiedenen Tagen.",
@@ -480,7 +478,7 @@ _TEXTS = {
         "prices_same": "as of {date}", "prices_mixed": "from different dates",
         "skipped": " Skipped: {tickers}.",
         "fn_*": "* EBITDA approximated as EBIT + D&A.",
-        "fn_†": "† Includes lower bounds (true value higher): {tickers}.",
+        "fn_†": "† Debt possibly incomplete (may include leases): {tickers}.",
         "fn_‡": "‡ Not included in the statistic: {items}.",
         "fn_‡_item": "{multiple} without {tickers}{reason}",
         "fn_§": "§ The prices are from different dates.",
@@ -522,7 +520,7 @@ def _footnotes(table: dict[str, Any], marks: list[str], used_stats: list[str], l
                 if s["multiple"] in used_stats and s["excluded"]:
                     why = {rows[x]["excluded"].get(s["multiple"]) for x in s["excluded"] if x in rows} - {None}
                     reason = f" ({'; '.join(sorted(why))})" if why else ""
-                    items.append(t["fn_‡_item"].format(multiple=_MULTIPLE_LABELS[s["multiple"]][idx],
+                    items.append(t["fn_‡_item"].format(multiple=payloads.MULTIPLE_LABELS[s["multiple"]][idx],
                                                        tickers=", ".join(s["excluded"]), reason=reason))
             lines.append(t["fn_‡"].format(items="; ".join(items)))
         else:
@@ -565,7 +563,10 @@ def render_table(table: dict[str, Any], lang: str) -> str:
     Werten des Codes. Gemeinsam genutzt von `render_withheld` und der CLI."""
     t = _TEXTS[lang]
     columns = ["revenue", "ebit", "ebitda", "enterprise_value", "ev_revenue", "ev_ebitda", "ev_ebit", "pe"]
-    head = ["Ticker", "Periodenende" if lang == "de" else "Period end", *columns]
+    idx = 0 if lang == "de" else 1
+    names = {"revenue": ("Umsatz", "Revenue")[idx], "ebit": "EBIT", "ebitda": "EBITDA", "enterprise_value": "Enterprise Value",
+             **{m: labels[idx] for m, labels in payloads.MULTIPLE_LABELS.items()}}
+    head = ["Ticker", ("Periodenende", "Period end")[idx], *(names[c] for c in columns)]
     lines = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     for label, row in [(f"{table['target']['ticker']} ({t['target']})", table["target"]), *[(p["ticker"], p) for p in table["peers"]]]:
         lines.append("| " + " | ".join([label, fmt_date(row["period_end"], lang), *[_cell(row, c, lang) for c in columns]]) + " |")

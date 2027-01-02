@@ -80,7 +80,7 @@ Beispiele mit erfundenen Tickern (ABC ist das Ziel, XYZ ein Peer):
 1. Warnungen zuerst. Jede Warnung der Stufe `warning` oder `critical` sprichst du an, mit ihrem Marker `[[warn:…]]` in dem Satz, der sie erklärt:
    - übersprungener Peer: Er fehlt in Tabelle und Statistik; nenne den Grund aus dem Ergebnis;
    - abweichendes Geschäftsjahresende oder ältere Periode: Die Kennzahlen sind nicht periodengleich;
-   - Untergrenzen bei Schulden: EV und EV-Multiples sind zu niedrig, der wahre Wert ist höher; P/E ist nicht betroffen; Statistiken mit solchen Werten mischen exakte Werte und Untergrenzen;
+   - Untergrenzen bei Schulden: die Schuld ist möglicherweise unvollständig erfasst und kann Leasing enthalten, EV und EV-Multiples damit ebenso; P/E ist nicht betroffen; Statistiken mit solchen Werten mischen exakte Werte und Untergrenzen;
    - ausgeschlossene Multiples und was das bei wenigen Werten für die Statistik bedeutet; fehlende Daten; Ausreißer.
    Fehlt ein Marker, hängt die Anwendung die Warnung mit einem festen Hinweis an — das ist ein Mangel deines Kommentars, kein Ersatz für ihn. EBITDA ist immer eine Näherung; die Fußnote dazu setzt die Anwendung.
 2. Höchstens drei Beobachtungen, wo das Ziel innerhalb der Peer-Spanne liegt — mit Slots und ohne Urteil.

@@ -15,9 +15,9 @@ from scout_research.agent.prompt_loader import load_system_prompt
 import tests.unit.test_system_prompt as tsp
 from tests.unit.test_system_prompt import PROMPT_PATH
 
-ACTIVE_SHA256 = {"de": "91e9816016108cd56fbc16ea503729f65b0ceca7962ac7710843b69b595b28c7",
-                 "en": "88015f46d2cc7a21b328023a6fa9d5ec264efd0f364ea7d248975c2c3264bbc3"}
-"""Hash des gesendeten aktiven Prompts v1.1.0, festgehalten vor TA-16b: ändert ihn jemand, schlägt der Test an."""
+ACTIVE_SHA256 = {"de": "0b4363ce7c1a8b250a33e517421aaf82c4aacacfb4b38ebbe0aacba84f8b3334",
+                 "en": "021a6259e47530311403c3120abdf375889409979a6bdad718b5fb281c423f26"}
+"""Hash des gesendeten aktiven Prompts v1.2.0 (TA-9b): ändert ihn jemand, schlägt der Test an."""
 SRC = Path(__file__).resolve().parents[2] / "src"
 HEADER = re.compile(r"\A<!--.*?-->\n", re.DOTALL)
 
@@ -30,9 +30,9 @@ def _body(path: Path) -> str:
 def test_the_active_prompt_is_unchanged_and_the_loader_serves_it_without_a_variant() -> None:
     for language in ("de", "en"):
         active = load_system_prompt(language)
-        assert active.version == "1.1.0" and active.sha256 == ACTIVE_SHA256[language]
+        assert active.version == "1.2.0" and active.sha256 == ACTIVE_SHA256[language]
         assert load_variant_prompt("active", language) == active
-    assert PROMPT_PATH.read_text(encoding="utf-8").startswith("<!-- scout-system-prompt v1.1.0 ")
+    assert PROMPT_PATH.read_text(encoding="utf-8").startswith("<!-- scout-system-prompt v1.2.0 ")
     assert set(PROMPT_VARIANTS) == {"active", *VARIANT_NAMES}
 
 

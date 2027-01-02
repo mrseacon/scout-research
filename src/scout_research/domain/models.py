@@ -84,7 +84,7 @@ class CompanyMetrics(BaseModel):
     enterprise_value: float | None
     enterprise_value_is_lower_bound: bool = False
     """True, wenn `enterprise_value` berechnet wurde und `total_debt` eine Untergrenze ist —
-    der EV ist dann ebenfalls eine Untergrenze (zu niedrig)."""
+    der EV ist dann ebenfalls möglicherweise unvollständig erfasst."""
 
     is_historical: bool = False
     """True, wenn die Periode nicht das jüngste Geschäftsjahr ist (D9). Dann gibt es weder Kurs noch
@@ -135,7 +135,7 @@ class CompanyMultiples(BaseModel):
     """Maschinenlesbarer Ausschlussgrund je Multiple (gleiche Schlüssel wie `excluded_reasons`)."""
     ev_multiples_are_lower_bound: bool = False
     """True, wenn EV/Revenue, EV/EBITDA und EV/EBIT auf einer Untergrenze der Gesamtschuld
-    beruhen (der wahre Wert ist ≥ dem gezeigten). P/E ist nie betroffen."""
+    beruhen (Schuld möglicherweise unvollständig erfasst, kann Leasing enthalten). P/E ist nie betroffen."""
 
 
 class MultipleStatistics(BaseModel):
