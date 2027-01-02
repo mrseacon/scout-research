@@ -13,8 +13,8 @@ import openpyxl
 import pytest
 
 from scout_research.demo import world
-from scout_research.export.excel import LABELS, build_workbook
-from scout_research.export.sources import build_source_index
+from scout_research.export.excel import LABELS, _number_format, build_workbook, readable
+from scout_research.export.sources import SourceEntry, build_source_index
 from scout_research.tools.handlers import dispatch
 from scout_research.tools.payloads import round_nonzero
 from scout_research.tools.session import HumanInput, StoredCommentary
@@ -276,3 +276,56 @@ def test_rounding_is_half_up_like_excel_and_never_turns_a_value_into_zero() -> N
         43.3, -43.3, 3, -3)
     assert isinstance(round_nonzero(2.5, 0), int) and round_nonzero(None, 1) is None
     assert round_nonzero(0.00004, 1) != 0 and round_nonzero(0.0, 1) == 0
+
+
+def test_sources_show_no_fiscal_year_of_the_filing(monkeypatch) -> None:
+    """Der Vorjahreswert als Vergleichswert im neuen 10-K trägt `fy` des Filings, nicht seiner Periode."""
+    def comparative(gaap):
+        units = gaap["RevenueFromContractWithCustomerExcludingAssessedTax"]["units"]["USD"]
+        units[0].update(accn=units[1]["accn"], filed=units[1]["filed"], fy=units[1]["fy"])
+
+    session = _session(monkeypatch, {TARGET: comparative})
+    index = build_source_index(session[0])
+    previous = index.entry(TARGET, "previous_revenue")
+    assert previous.fact.fiscal_year == 2025 and previous.fact.period_end == "2024-12-31"
+    row = _quellen(_load(_build(session)))[previous.id][1]
+    assert "GJ" not in row and row["Periode bis"] == "2024-12-31" and "2025" not in row.values()
+    assert row["Formular"] == "10-K" and row["Accession"] == previous.fact.accession_number
+
+
+def test_no_autofilter_anywhere(monkeypatch) -> None:
+    assert all(ws.auto_filter.ref is None for ws in _load(_build(_session(monkeypatch))))
+
+
+@pytest.mark.parametrize("metric,value,unit,raw,expected", [
+    ("cash", 40_000.0, "USD", False, "#,##0.00"), ("ev_revenue", 0.04, "x", False, '0.00"x"'),
+    ("ebit_margin", 0.0004, "ratio", False, "0.00%"), ("price", 0.004, "USD/share", True, "#,##0.000"),
+    ("cash", 4e9, "USD", False, "#,##0.0"), ("cash", 0.0, "USD", False, "#,##0.0"), ("ev_ebit", 49.3, "x", False, '0.0"x"')])
+def test_a_value_other_than_zero_never_shows_as_zero(metric, value, unit, raw, expected) -> None:
+    entry = SourceEntry("Q1", TARGET, "ZZNV", metric, "reported", value, unit)
+    assert _number_format(entry, raw=raw) == f"{expected};({expected})"
+
+
+def test_the_lower_bound_mark_is_exactly_on_the_flagged_cells(monkeypatch) -> None:
+    session = _hard_world(monkeypatch)
+    index = build_source_index(session[0])
+    wb = _load(_build(session))
+    seen = set()
+    for title in ("Kennzahlen", "Multiples"):
+        ws = wb[title]
+        for row in ws.iter_rows():
+            for c in row:
+                if c.data_type != "f" or ws.cell(c.row, 1).value == "Anzahl":
+                    continue
+                entry = index.by_id(ws.cell(c.row, c.column + 1).value)
+                assert ("≥" in c.number_format) == ("lower_bound" in entry.flags), (title, c.coordinate)
+                seen.add("lower_bound" in entry.flags)
+    for number, (row, _) in _quellen(wb).items():
+        assert ("≥" in wb["Quellen"].cell(row, 6).number_format) == ("lower_bound" in index.by_id(number).flags), number
+    assert seen == {True, False}
+
+
+def test_warning_texts_use_the_same_names_everywhere() -> None:
+    assert LABELS["pe"] == "P/E"
+    assert readable("market für X nicht verfügbar. EV/Revenue, ev_revenue, market_cap") == (
+        "Marktdaten für X nicht verfügbar. EV/Umsatz, EV/Umsatz, Marktkapitalisierung")

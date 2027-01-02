@@ -10,6 +10,7 @@ from __future__ import annotations
 import io
 import math
 import re
+from decimal import Decimal
 
 import xlsxwriter
 from xlsxwriter.utility import xl_col_to_name, xl_rowcol_to_cell
@@ -17,6 +18,7 @@ from xlsxwriter.utility import xl_col_to_name, xl_rowcol_to_cell
 from scout_research.domain.multiples import MULTIPLE_NAMES
 from scout_research.export.sources import STATISTIC_NAMES, SourceEntry, SourceIndex
 from scout_research.tools.commentary import basis_line, table_legend
+from scout_research.tools.payloads import round_nonzero
 from scout_research.tools.session import ConfirmedPeerSet, Proposal, StoredCommentary, StoredTable
 
 LABELS = {
@@ -25,7 +27,7 @@ LABELS = {
     "net_margin": "Nettomarge", "total_assets": "Bilanzsumme", "total_debt": "Gesamtschuld", "cash": "Kasse",
     "price": "Kurs", "shares_outstanding": "Aktien", "market_cap": "Marktkapitalisierung",
     "enterprise_value": "Enterprise Value", "ev_revenue": "EV/Umsatz", "ev_ebitda": "EV/EBITDA*", "ev_ebit": "EV/EBIT",
-    "pe": "KGV",
+    "pe": "P/E",
 }
 """Deutsche Beschriftungen, auch für den One-Pager. „*“ = angenähert; im Zahlenformat zeigen Apples Programme es nicht."""
 STATISTIC_LABELS = {"min": "Min", "median": "Median", "mean": "Mittel", "max": "Max"}
@@ -41,7 +43,7 @@ _SEVERITIES = {"info": "Hinweis", "warning": "Warnung", "critical": "kritisch"}
 _STATISTIC_FUNCTIONS = {"min": "MIN", "median": "MEDIAN", "mean": "AVERAGE", "max": "MAX"}
 _NAVY, _BLUE, _GREEN, _GREY, _TINT, _LINE = "#1F3A5F", "#0000FF", "#007A37", "#808080", "#EAF0F7", "#D0D5DD"
 _SOURCE_COLUMNS = (("Nr.", 6), ("Ticker", 8), ("CIK", 12), ("Kennzahl", 24), ("Art", 10), ("Wert", 20), ("Einheit", 13),
-                   ("Konzept", 54), ("Periode von", 11), ("Periode bis", 11), ("GJ", 6), ("Formular", 9),
+                   ("Konzept", 54), ("Periode von", 11), ("Periode bis", 11), ("Formular", 9),
                    ("Accession", 21), ("Eingereicht", 11), ("Abgerufen", 20), ("Anbieter/Kursdatum", 18),
                    ("Rechenweg", 26), ("Link", 6))
 _SOURCE_HEAD = 2
@@ -79,8 +81,9 @@ def derivation(e: SourceEntry) -> str:
 
 
 def readable(message: str) -> str:
-    """Warnungstexte nennen Feldschlüssel; hier stehen die Beschriftungen."""
-    return re.sub(rf"\b({'|'.join(LABELS)})\b", lambda m: LABELS[m[1]], message)
+    """Warnungstexte nennen Feldschlüssel und englische Namen; hier stehen die Beschriftungen."""
+    message = re.sub(rf"\b({'|'.join(LABELS)})\b", lambda m: LABELS[m[1]], message)
+    return re.sub(r"\bmarket\b", "Marktdaten", message.replace("EV/Revenue", "EV/Umsatz"))
 
 
 def commentary_lines(commentary: StoredCommentary | None) -> list[str]:
@@ -95,8 +98,13 @@ def commentary_lines(commentary: StoredCommentary | None) -> list[str]:
 def _number_format(entry: SourceEntry, raw: bool = False) -> str:
     """Die Untergrenze („≥“) steckt im Format: die Zelle bleibt eine Zahl."""
     unit = entry.unit if raw else _unit(entry.metric)
-    core = {"x": '0.0"x"', "%": "0.0%", "USD/share": "#,##0.00", "USD je Aktie": "#,##0.00", "USD": "#,##0",
-            "shares": "#,##0"}.get(unit, "#,##0.0")
+    head, decimals, suffix = {"x": ("0", 1, '"x"'), "%": ("0", 1, "%"), "USD/share": ("#,##0", 2, ""),
+                              "USD je Aktie": ("#,##0", 2, ""), "USD": ("#,##0", 0, ""),
+                              "shares": ("#,##0", 0, "")}.get(unit, ("#,##0", 1, ""))
+    if entry.value:  # ein Wert ungleich 0 erscheint nie als 0
+        shown = entry.value if raw else entry.value * 100 if unit == "%" else entry.value / _scale(entry.metric)
+        decimals = max(decimals, -Decimal(repr(round_nonzero(shown, decimals))).normalize().as_tuple().exponent)
+    core = head + ("." + "0" * decimals if decimals else "") + suffix
     prefix = '"≥ "' if "lower_bound" in entry.flags else ""
     return f"{prefix}{core};{prefix}({core})"
 
@@ -318,13 +326,13 @@ def build_workbook(stored: StoredTable, index: SourceIndex, peer_set: ConfirmedP
         line = {"bottom": 1, "bottom_color": _LINE}
         cells = [e.id, e.ticker or "Peers", e.cik, _label(e.metric), _KINDS[e.kind], None,
                  _unit(e.metric) if e.kind == "derived" else {"shares": "Stück", "USD/share": "USD je Aktie"}.get(e.unit, e.unit),
-                 *([fact.concept, fact.period_start, fact.period_end, str(fact.fiscal_year), fact.form_type,
+                 *([fact.concept, fact.period_start, fact.period_end, fact.form_type,
                     fact.accession_number, fact.filed_date, fact.retrieved_at.strftime("%Y-%m-%d %H:%M UTC")]
-                   if fact else [None] * 8),
+                   if fact else [None] * 7),
                  f"{e.provider}, {e.price_date}" if e.provider else None, derivation(e)]
         for col, value in enumerate(cells):
             if value:
-                ws.write_string(row, col, value, style(text_wrap=col == 16, **line))  # lange Rechenwege umbrechen
+                ws.write_string(row, col, value, style(text_wrap=col == 15, **line))  # lange Rechenwege umbrechen
             else:
                 ws.write_blank(row, col, None, style(**line))  # Linie über alle Spalten
         if e.kind == "derived":
@@ -333,12 +341,11 @@ def build_workbook(stored: StoredTable, index: SourceIndex, peer_set: ConfirmedP
         else:
             ws.write_number(row, 5, e.value, style(num_format=_number_format(e, raw=True), font_color=_BLUE, **line))
         if e.url:
-            ws.write_url(row, 17, e.url, style(font_color=_NAVY, underline=1, **line), "SEC")
+            ws.write_url(row, 16, e.url, style(font_color=_NAVY, underline=1, **line), "SEC")
         else:
-            ws.write_blank(row, 17, None, style(**line))
+            ws.write_blank(row, 16, None, style(**line))
     ws.freeze_panes(_SOURCE_HEAD + 1, 1)
     ws.repeat_rows(_SOURCE_HEAD)
-    ws.autofilter(_SOURCE_HEAD, 0, _SOURCE_HEAD + len(index.entries), len(_SOURCE_COLUMNS) - 1)
 
     # --- Übersicht ---
     ws = sheets["Übersicht"]

@@ -159,3 +159,10 @@ def test_missing_price_cash_and_negative_income_have_reasons() -> None:
     empty = build_source_index(_stored(no_price={c.cik for c in COMPANIES}))
     assert empty.statistic("pe", "median") is None
     assert empty.missing_reason(None, "pe.median")
+
+
+def test_reasons_of_ratios_name_the_zero_case() -> None:
+    from scout_research.export.sources import _REASONS
+
+    for metric in ("ebit_margin", "net_margin", "previous_revenue", "revenue_yoy"):
+        assert _REASONS[metric].endswith("fehlt oder ist null."), metric

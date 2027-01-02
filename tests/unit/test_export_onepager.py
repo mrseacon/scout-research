@@ -8,6 +8,7 @@ import re
 
 import pytest
 
+from scout_research.demo import world
 from scout_research.export.excel import LABELS, derivation
 from scout_research.export.onepager import build_onepager
 from scout_research.export.sources import MissingEntry, build_source_index
@@ -116,16 +117,17 @@ def test_the_lead_sentence_compares_the_shown_values(monkeypatch) -> None:
 
 def test_all_foreign_text_is_escaped_and_only_sec_is_linked(monkeypatch) -> None:
     evil = '<script>x</script>"><img src=x> & http://evil'
-    stored = _session(monkeypatch)[0]
+    stored = _hard_world(monkeypatch)[0]
     index = build_source_index(stored)
     entries = tuple(dataclasses.replace(e, fact=e.fact.model_copy(update={"concept": evil})) if e.fact else e
                     for e in index.entries)
-    missing = (*index.missing, dataclasses.replace(index.missing[0], reason=evil)) if index.missing else index.missing
+    missing = tuple(dataclasses.replace(m, reason=evil) for m in index.missing)
     compact = {**stored.compact, "target": {**stored.compact["target"], "name": evil}}
     warnings = [{"id": "W1", "full": {"severity": "warning", "company": evil, "message": evil}, "model": {}}]
     page = build_onepager(dataclasses.replace(stored, compact=compact, warnings=warnings),
                           dataclasses.replace(index, entries=entries, missing=missing),
                           _commentary("accepted", evil), evil)
+    assert missing and f"<td>n. v.</td><td>{html.escape(evil)}</td></tr>" in page
     assert "<script" not in page and "<img" not in page and "&lt;script&gt;" in page and "&amp; http" in page
     assert all(u.startswith("https://www.sec.gov/") for u in re.findall(r'(?:href|src)="([^"#][^"]*)"', page))
     assert page.count(html.escape(evil)) >= 5
@@ -156,6 +158,9 @@ def test_commentary_warnings_and_appendix(monkeypatch) -> None:
     loud = len(stored.warnings) - info
     first = _first_page(page)
     assert first.count('<li class="warning">') == loud
+    for part in (first, page.split('<section class="appendix">')[1]):
+        items = re.findall(r'<li class="warning">(.*?)</li>', part)
+        assert items and all(re.match(r"W\d+, (Hinweis|Warnung|kritisch), ", i) for i in items)
     assert loud and info and f"<p>Dazu {info} Hinweise im Anhang.</p>" in first
     quiet = [w for w in stored.warnings if w["full"]["severity"] == "info"]
     alone = _first_page(_build(dataclasses.replace(stored, warnings=quiet), index))
@@ -172,3 +177,57 @@ def test_commentary_warnings_and_appendix(monkeypatch) -> None:
     assert "demo, 08.10.2026" in appendix and "01.01.2025 bis 31.12.2025" in appendix and "zum 31.12.2025" in appendix
     assert not re.search(r"\d{4}-\d{2}-\d{2}(?!\d)", appendix)
     assert all(c in appendix for c in PEERS)
+
+
+def test_the_appendix_shows_every_value_in_its_unit_and_rounding(monkeypatch) -> None:
+    original = world.company_facts
+
+    def odd(c):
+        data = original(c)
+        if c.cik == TARGET:
+            gaap, dei = data["facts"]["us-gaap"], data["facts"]["dei"]
+            dei["EntityCommonStockSharesOutstanding"]["units"]["shares"][0]["val"] = 24_560_000
+            gaap["CashAndCashEquivalentsAtCarryingValue"]["units"]["USD"][0]["val"] = 40_000
+            gaap["OperatingIncomeLoss"]["units"]["USD"][0]["val"] = 3_456_789_012
+        return data
+
+    monkeypatch.setattr(world, "company_facts", odd)
+    stored = _session(monkeypatch)[0]
+    index = build_source_index(stored)
+    appendix = _build(stored, index).split('<section class="appendix">')[1]
+    shown = dict(re.findall(r'<tr id="(q\d+)">(?:<td>[^<]*</td>){3}<td>([^<]*)</td>', appendix))
+    assert len(shown) == len(index.entries)
+    assert shown[index.entry(TARGET, "shares_outstanding").id.lower()] == "24,6 Mio. Stück"
+    assert shown[index.entry(TARGET, "cash").id.lower()] == "0,04 Mio. USD"
+    assert shown[index.entry(TARGET, "ebit").id.lower()] == "3.457 Mio. USD"
+    for e in index.entries:
+        name = e.metric.partition(".")[0].partition(":")[0]
+        if name in MULTIPLES:
+            unit, factor, places = "x", 1, 1
+        elif name in ("revenue_yoy", "ebit_margin", "net_margin"):
+            unit, factor, places = " %", 100, 1
+        else:
+            unit, factor, places = {"price": (" USD", 1, 2), "shares_outstanding": (" Mio. Stück", 1e-6, 1)}.get(
+                name, (" Mio. USD", 1e-6, 0))
+        number = shown[e.id.lower()].removeprefix("≥ ")
+        assert number.endswith(unit), (e.metric, number)
+        digits = number.removesuffix(unit).replace(".", "").replace(",", ".").replace("−", "-")
+        value = e.value * factor
+        places = max(places, len(digits.partition(".")[2]))
+        assert abs(float(digits) - value) <= 0.5 * 10 ** -places + 1e-9, (e.metric, number, value)
+        assert float(digits) != 0 or value == 0
+
+
+def test_footnotes_stand_once_and_bullets_of_the_commentary_stay(monkeypatch) -> None:
+    from scout_research.tools.commentary import _TEXTS, table_legend
+
+    stored = _hard_world(monkeypatch)[0]
+    star, short = table_legend(stored.compact, "de")[0], "‡ Nicht in der Statistik enthalten: EV/Umsatz ohne ZZQN."
+    unaddressed = _TEXTS["de"]["unaddressed"]
+    for tail in ([], ["", unaddressed, "- [W1: ZZOR] (warning) Text"]):
+        rendered = "\n".join(["Absatz.", "", "* eigener Punkt", "", star, short, *tail])
+        page = _build(stored, commentary=_commentary("accepted", rendered))
+        part = page.split("<h2>Einordnung</h2>")[1].split("<h2>Warnungen</h2>")[0]
+        assert "<p>Absatz.</p>" in part and "<p>* eigener Punkt</p>" in part
+        assert html.escape(short) not in part and html.escape(star) not in part
+        assert (html.escape(unaddressed) in part) == bool(tail)

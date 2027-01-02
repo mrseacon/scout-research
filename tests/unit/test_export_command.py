@@ -153,3 +153,12 @@ def test_ctrl_c_during_a_live_export_keeps_the_session(tmp_path: Path, monkeypat
     chat = Chat(tmp_path, "/export", "/quit")
     assert chat.run() == 0
     assert "Anzeige abgebrochen (Strg+C)." in capsys.readouterr().out
+
+
+def test_ctrl_c_during_a_demo_export_keeps_the_session(monkeypatch, capsys) -> None:
+    def interrupted(ctx):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli, "_export", interrupted)
+    code, out, err = _run(monkeypatch, capsys, ["/export", "/export", "/quit"])
+    assert code == 0 and err == "" and out.count("Anzeige abgebrochen (Strg+C).") == 2

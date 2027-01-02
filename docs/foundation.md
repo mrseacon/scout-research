@@ -768,7 +768,7 @@ entspricht der EBITDA-Approximation (8.4): nie stillschweigend, immer gekennzeic
 | Marktdaten | Finnhub REST (einzige funktionierende Quelle) | Siehe 8.3 — direkt per HTTP, keine SDK-Abhängigkeit nötig; `StooqProvider` nur als deaktivierter Platzhalter (D7) |
 | Datenmodelle | `pydantic` | Validierung + saubere Tool-Schemas |
 | Tabellen | `pandas` | — |
-| Export | `openpyxl` (XLSX), stdlib (CSV/MD) | — |
+| Export | `XlsxWriter` (XLSX mit Formeln und gespeichertem Ergebnis), stdlib (HTML-One-Pager); `openpyxl` nur in Tests | Entscheidung Sean 2027-01-02 (Plan, O-62); CSV/MD entfallen |
 | Persistenz/Cache | SQLite | Analog Sentinel, kein Server nötig |
 | Tests | `pytest` | Analog Sentinel |
 | Config | `.env` + `pydantic-settings` | Keine Keys im Code |
@@ -778,7 +778,7 @@ Bei diesem Nutzungsprofil (Einzelnutzer, wenige Analysen/Tag) sind das geringe B
 Kostenhebel: aggressives Caching von EDGAR-Daten, kompakte Tool-Ergebnisse (keine Roh-JSONs ins
 Kontextfenster kippen), günstigeres Modell für einfache Schritte.
 *Stand v1.6.4: `companyfacts` werden **nicht** gecacht (jeder Lauf lädt sie neu); gecacht werden Kurse (siehe
-8.3) und die großen `frames`-Abrufe (Speicher je Client + SQLite, 7 Tage Gültigkeit). `pandas` und `openpyxl` sind deklariert, aber bis Phase 4 ungenutzt.*
+8.3) und die großen `frames`-Abrufe (Speicher je Client + SQLite, 7 Tage Gültigkeit). `pandas` ist deklariert, aber ungenutzt.*
 
 ### Entwicklungsumgebung (Befund 2026-10-04)
 
@@ -1018,7 +1018,7 @@ Phase-6-Oberfläche; die Streamlit-Oberfläche aus Phase 4 bleibt wie geplant.
 | D11 | Shares bei Mehrklassen-Aktien (GOOGL, META, TEAM, DDOG, CRWD, WDAY): Cover Page (`R1.htm`) parsen oder Finnhub `profile2` nutzen? | **zurückgestellt** (Sean, 2026-10-04). `profile2` ist im Free-Tier verfügbar und plausibel, aber ohne Stichtag/Accession (8.3). Nichts eingebaut. |
 | ~~D12~~ | ~~EBITDA ohne Gesamt-D&A-Konzept~~ | ✅ **Entschieden:** bleibt `None`, keine Teilposten addieren (8.4). |
 | D13 | Reihenfolge nach den Comps: Precedent Transactions, DCF, LBO (siehe 1.4) | offen, nach Phase 5 |
-| D14 | Format des Consulting-One-Pagers (Markdown, DOCX, PDF, Folie) | offen, vor Phase 4 klären |
+| ~~D14~~ | ~~Format des Consulting-One-Pagers (Markdown, DOCX, PDF, Folie)~~ | ✅ **Entschieden (Sean, 2027-01-02):** druckbare HTML-Seite, PDF über den Browser; umgesetzt in Paket 6 (Plan, O-62). |
 | D15 | Zeitpunkt und Zuschnitt des MCP-Servers für die Arcticon-Anbindung | offen, nach Phase 5 |
 
 | Risiko | Wahrscheinlichkeit | Gegenmaßnahme |
@@ -1118,9 +1118,11 @@ scout-research/
 │   │   ├── prompts/system.md      [neu] Systemprompt v1.0.0 (Schritt 7, Phase A)
 │   │   ├── loop.py                [fehlt] Phase 3
 │   │   └── prompt_loader.py       [fehlt] Phase 3 (Lader für prompts/system.md; Plan 12.14, N1)
-│   ├── export/                    # L5  (nur __init__.py)
-│   │   ├── excel.py               [fehlt] Phase 4
-│   │   └── markdown.py            [fehlt] Phase 4
+│   ├── export/                    # L5  (Paket 6, `/export`)
+│   │   ├── sources.py             Quellenliste: Q-Nummer oder Grund je Zahl
+│   │   ├── excel.py               Excel mit Formeln
+│   │   ├── onepager.py            druckbare HTML-Seite mit Quellenanhang
+│   │   └── deliverable.py         Gate und Dateien
 │   └── ui/                        # L6  (nur __init__.py)
 │       └── app.py                 [fehlt] Phase 4
 ├── tests/
@@ -1200,7 +1202,8 @@ Accession Number, Periode und Filing-Datum aus. Kein LLM beteiligt.
 | 1.6.22 | 2026-11-03 | Phase 3, Schritt 8, Nachtrag: extrahierte Zahlen im Trace (`CheckResult.extracted`, Plan 6, „Backstop“; O-15). Aus dem Review dazu Durchlässe in der Zahlenprüfung behoben, die seit Schritt 6 bestanden: Zahlzeichen mit angehängtem Zeichen (`٣️٥️ %`), Zeichen, die erst NFKC zu Zahlzeichen macht (`⼆`), sichtbare `Mn`-Ziffern, Bildzeichen mit Zahl (`💯`, O-16), unsichtbare `Mn`-Zeichen; Ausnahmen gelten nie für aus Nicht-ASCII entstandene Ziffern (`百. Text`, O-17, E-03). Korpus ST-B80 bis ST-B99, Invarianten über alle Codepoints; Register SG-01, SG-22. Kein Live-Aufruf, keine CLI. |
 | 1.6.23 | 2026-11-07 | Phase 3, Schritt 9a (alles vor dem ersten Live-Aufruf; Orchestrator Opus, Implementierer Sonnet, Review Opus; Entscheidungen O-18 bis O-32, Plan 14, Restpunkte Plan 14.1): Netzwerk-Wächter gegen Anthropic-Aufrufe in Tests (SG-23); Kostendeckel je Lauf (1 $) und Tag (3 $) mit Kostenbuch (SG-24, O-24); 404/422 vom Modelldienst ohne Wiederholung (O-25), 429 bleibt bei der Klasse `RateLimitError` (O-31); CLI `scout-research chat --scripted` mit erfundener Demo-Welt, Live-Modus der CLI gesperrt (O-26, im frischen Klon belegt: O-32); Kostenschätzer `scripts/estimate_cost.py` mit von Sean zu pflegenden Preisen in `config/prices.toml`, ausgeliefert ohne Zahlen (O-27); halb-live-Satz vorbereitet: 18 Szenarien für B1–B13, Auswertung aus dem Trace, Runner mit Trockenlauf (SG-25, O-28), `--live` nur mit `SCOUT_EVAL_LIVE=1`, Terminal und Eingabe `LIVE <n>`, Schutz nach dem Lauf `live_guard` (Logging geschwärzt, Scan des Ausgabeordners), Prompt-Varianten `turn_ended` und `p8_host_turn` als Dateien, nicht aktiv (SG-26, O-29); Zahlwörter mit Diakritika und kombinierenden Zeichen (`zwéi`) im Number-Check erkannt, Korpus 275 Fälle (O-30, SG-01 um zwölf Mutationen erweitert); SG-13 um 404/422 erweitert (O-25). `asyncio_default_fixture_loop_scope` explizit (O-21), Sonderregel für triviale Konfiguration (O-23). Suite 1840 passed im frischen Klon; Register 32 Zeilen, 146 Mutationsanweisungen. Kein Live-Aufruf, kein Push durch den Orchestrator; Prompt v1.1.0 unverändert. |
 | 1.6.24 | 2026-11-13 | Phase 3, Schritt 9a-Nachtrag TA-20 (Befunde des externen Reviews „Fable“, Auftrag Sean 2026-11-11; je Befund roter Test vorher; Entscheidungen O-33 bis O-41, Plan 14): Zahlenprüfung: Steuer- und unsichtbare Zeichen entfernt und als Wortgrenze gewertet (SG-27, O-33), Zahlwortklasse 0–100 und Zehnerpotenzen generativ, Kasus von „ein“/„halb“ vor Einheiten (SG-28, O-34, O-35), Listennummer nur nach Satzende/Leerzeile und als Folge ab 1, Namen mit Ziffer geben keine Mengen mehr frei (SG-32, O-39); Kandidaten einer Rückfrage nur in der Prüfsicht (SG-29, O-36); unabhängige grobe Prüfung der gezeigten Texte im Eval-Bericht (SG-30, O-37); Lesart der Evaluation als Rauchprobe und Zählregeln (12.12, O-40); Hook gegen Live-Läufe des Agenten (SG-31, O-38, E-05); Schlüssel als `SecretStr` (SG-33); Datum und Accession am Rand typisiert, Ziel und Zähler am Gate, ASCII-Ausgabe ohne Vorzeichenverlust, gemeldetes Modell im Trace (SG-34, SG-35, O-41). SDK `anthropic` 1.17.0 installiert, Netzwerk-Wächter dagegen belegt (E-04). Prompt v1.1.0 unverändert (E-06: erst messen). Suite 2747 passed im frischen Klon; Korpus 327 Fälle; Register 41 Zeilen (belegt), Mutationsanweisungen insgesamt etwa 220 (per Stichwortzählung, nicht exakt). Kein Live-Aufruf. |
+| 1.6.25 | 2027-01-02 | Paket 6 (Phase 4, Export): `/export` schreibt Excel und One-Pager mit Quelle je Zahl, nur mit bestätigtem Peer-Set (Plan, O-62 bis O-64; SG-50 bis SG-52). D14 entschieden. 9, 15 angeglichen. |
 
 ---
 
-*Ende Dokumentversion 1.6.24*
+*Ende Dokumentversion 1.6.25*

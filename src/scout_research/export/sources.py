@@ -39,11 +39,11 @@ _OPERATIONS: dict[str, Callable[[list[float]], float]] = {
 # Gründe, die es in payloads nicht gibt.
 _REASONS = {
     **UNAVAILABLE_REASONS,
-    "previous_revenue": "Kein Vorjahresumsatz für ein Wachstum vorhanden.",
+    "previous_revenue": "Vorjahresumsatz für ein Wachstum fehlt oder ist null.",
     "revenue_yoy": "Umsatzwachstum nicht berechenbar: Vorjahresumsatz fehlt oder ist null.",
     "d_and_a": "Im 10-K der Periode sind keine Abschreibungen (D&A) ausgewiesen.",
-    "ebit_margin": "EBIT-Marge nicht berechenbar: EBIT oder Umsatz fehlt.",
-    "net_margin": "Nettomarge nicht berechenbar: Nettoergebnis oder Umsatz fehlt.",
+    "ebit_margin": "EBIT-Marge nicht berechenbar: EBIT oder Umsatz fehlt oder ist null.",
+    "net_margin": "Nettomarge nicht berechenbar: Nettoergebnis oder Umsatz fehlt oder ist null.",
     "price": "Kein Kurs verwendet: Kurs oder Aktienanzahl fehlt.",
     "market_cap": "Marktkapitalisierung nicht verfügbar: Kurs oder Aktienanzahl fehlt.",
 }

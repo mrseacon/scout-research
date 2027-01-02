@@ -15,7 +15,7 @@ from scout_research.export.excel import (LABELS, STATISTIC_LABELS, _KINDS, _SEVE
                                          derivation, readable)
 from scout_research.export.sources import STATISTIC_NAMES, ProvenanceError, SourceEntry, SourceIndex
 from scout_research.tools import payloads
-from scout_research.tools.commentary import basis_line, table_legend
+from scout_research.tools.commentary import _TEXTS, basis_line, table_legend
 from scout_research.tools.session import StoredCommentary, StoredTable
 from scout_research.tools.slots import fmt_date, fmt_value
 
@@ -23,7 +23,7 @@ _BAR = (("revenue", "money"), ("revenue_yoy", "pct"), ("ebitda", "money"), ("ebi
         ("enterprise_value", "money"), ("net_income", "money"))
 _LEAD_ORDER = ("ev_ebitda", "ev_revenue", "ev_ebit", "pe")
 _DISPLAY = {"x": ("multiple", payloads.one_decimal), "%": ("pct", payloads.pct), "USD je Aktie": ("price", payloads.price),
-            "Mio. USD": ("money", payloads.musd), "Mio. Stück": ("shares", payloads.musd)}
+            "Mio. USD": ("money", payloads.musd), "Mio. Stück": ("shares", payloads.mio_shares)}
 """Einheit → Darstellung und Rundung der Payloads: Der Anhang zeigt dieselbe Zahl wie Seite 1."""
 
 _CSS = """
@@ -140,13 +140,20 @@ def build_onepager(stored: StoredTable, index: SourceIndex, commentary: StoredCo
                                 + ("‡" if statistics[m]["excluded"] else "") for m in MULTIPLE_NAMES))
 
     basis, legend = basis_line(table, "de"), table_legend(table, "de")
-    # Basiszeile und Fußnoten stehen schon auf der Seite
-    text = "".join(f"<p>{_esc(line)}</p>" for line in commentary_lines(commentary)
-                   if line.strip() and line not in (basis, *legend))
+    # Basiszeile und Fußnoten stehen schon auf der Seite. Die Fußnoten des Kommentars (auch kürzere Fassungen) stehen hinter
+    # seinem Text, vor den ergänzten Warnungen; nur dort wird gestrichen.
+    lines = commentary_lines(commentary)
+    unaddressed = _TEXTS["de"]["unaddressed"]
+    cut = lines.index(unaddressed) if unaddressed in lines else len(lines)
+    body, tail = lines[:cut], lines[cut:]
+    footnotes = tuple(line.split(":")[0] for line in legend)
+    while body and (not body[-1].strip() or body[-1].startswith(footnotes)):
+        body.pop()
+    text = "".join(f"<p>{_esc(line)}</p>" for line in (*body, *tail) if line.strip() and line != basis)
 
     def warning(w: dict) -> str:
         full = w["full"]
-        return (f'<li class="warning">{_esc(_SEVERITIES[full["severity"]])}, {_esc(full["company"])}: '
+        return (f'<li class="warning">{_esc(w["id"])}, {_esc(_SEVERITIES[full["severity"]])}, {_esc(full["company"])}: '
                 f'{_esc(readable(full["message"]))}</li>')
 
     loud = [warning(w) for w in stored.warnings if w["full"]["severity"] != "info"]

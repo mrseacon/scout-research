@@ -306,7 +306,10 @@ def chat_loop(loop: AgentLoop, writer: TraceWriter | None) -> int:
         if words[0] in ("/confirm", "/reject"):
             keep_going = _decide(loop, writer, words[0], words[1:])
         elif words[0] == "/export":
-            _export(loop.ctx)
+            try:
+                _export(loop.ctx)
+            except KeyboardInterrupt:
+                _out("Anzeige abgebrochen (Strg+C).")
             continue
         elif text.startswith("/"):
             _out("Unbekannter Befehl.")
