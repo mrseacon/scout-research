@@ -47,11 +47,11 @@ def test_a_variant_has_its_own_version_and_a_hash_of_the_sent_text(name: str) ->
     import hashlib
 
     variant = load_variant_prompt(name)
-    assert variant.version == f"1.2.0-{name}" and variant.sha256 != ACTIVE_SHA256["de"]
+    assert variant.version == f"1.3.0-{name}" and variant.sha256 != ACTIVE_SHA256["de"]
     assert variant.sha256 == hashlib.sha256(variant.text.encode("utf-8")).hexdigest()
     assert "<!--" not in variant.text and "{output_language}" not in variant.text and "Sprache: Deutsch." in variant.text
     head = (VARIANTS_DIR / f"{name}.md").read_text(encoding="utf-8").split("-->")[0]
-    assert "Variante für den halb-live-Satz, nicht aktiv" in head and "Basis v1.1.0" in head
+    assert "Variante für den halb-live-Satz, nicht aktiv" in head and "Basis v1.2.0" in head
 
 
 @pytest.mark.parametrize("name", VARIANT_NAMES)

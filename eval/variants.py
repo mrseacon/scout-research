@@ -2,7 +2,7 @@
 
 Die Dateien liegen unter `eval/prompt_variants/`; der Produktiv-Loader (`scout_research.agent.prompt_loader`) kennt nur
 `prompts/system.md` und nichts aus `eval/`. Kopf, Sprachersetzung und Hash werden wie beim aktiven Prompt abgeleitet
-(Hash über den **gesendeten** Text); die Version trägt das Suffix der Variante (`1.2.0-turn_ended`), damit Trace-Kopf und Bericht
+(Hash über den **gesendeten** Text); die Version trägt das Suffix der Variante (`1.3.0-turn_ended`), damit Trace-Kopf und Bericht
 die Variante erkennen lassen. `variant="active"` liefert den Produktiv-Prompt unverändert. Eine Variante kann außerdem Tool-Hints ersetzen (`VARIANT_HINTS`,
 `variant_overrides`), nur für die Dauer ihrer Läufe.
 """

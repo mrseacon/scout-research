@@ -6,8 +6,8 @@ Aufruf aus der Repo-Wurzel, in einem **eigenen** Aufruf (nie verkettet mit `git 
     .venv/bin/python scripts/push_gate.py
 
 Prüft: a) volle Suite (kein xfail/xpass, nicht mehr Skips als in `scripts/push_gate_baseline.json`),
-b) sauberer Arbeitsstand, `.env` weder getrackt noch ungeschützt, c) nur die **hinzugefügten** Zeilen von
-`git diff origin/main..HEAD` auf echte Geheimnisse, d) Commit-Liste. Bei Erfolg schreibt es
+b) sauberer Arbeitsstand, `.env` weder getrackt noch ungeschützt, c) nur die **hinzugefügten** Zeilen **jedes Commits**
+in `origin/main..HEAD` auf echte Geheimnisse und das Muster eines Anthropic-Keys, d) Commit-Liste. Bei Erfolg schreibt es
 `<git-dir>/push_gate_ok` (HEAD-Hash und Zeitstempel); bei Misserfolg löscht es die Datei und endet mit Code 1.
 
 Geheimnis-Treffer werden nur als „Treffer: Art, Datei:Zeile“ ausgegeben — nie der Wert.
@@ -29,6 +29,8 @@ MARKER_NAME = "push_gate_ok"
 MIN_SECRET_LENGTH = 4
 PLACEHOLDER_VALUES = {"you@example.com"}
 SECRET_KEYS = ("FINNHUB_API_KEY", "ANTHROPIC_API_KEY", "EDGAR_CONTACT_EMAIL")
+# Der Key liegt nur in der Shell, nicht in der .env; die erfundenen Keys der Tests sind kürzer.
+ANTHROPIC_KEY = re.compile(r"sk-ant-[A-Za-z0-9_-]{40,}")
 
 
 @dataclass(frozen=True)
@@ -95,7 +97,7 @@ _HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 
 
 def added_lines(diff: str):
-    """Liefert (Datei, Zeilennummer, Text) für jede hinzugefügte Zeile eines `git diff -U0`."""
+    """Liefert (Datei, Zeilennummer, Text) für jede hinzugefügte Zeile eines `git diff -U0` bzw. `git log -p -U0`."""
     path: str | None = None
     lineno = 0
     for raw in diff.splitlines():
@@ -120,7 +122,9 @@ def scan_added_lines(diff: str, secrets: list[tuple[str, str]]) -> list[Hit]:
         for kind, value in folded:
             if value in low:
                 hits.append(Hit(kind, path, lineno))
-    return hits
+        if ANTHROPIC_KEY.search(text):
+            hits.append(Hit("Anthropic-Key (Muster)", path, lineno))
+    return list(dict.fromkeys(hits))  # dieselbe Stelle aus mehreren Commits oder Merge-Eltern nur einmal
 
 
 # --- a) Suite ---------------------------------------------------------------------------------------------------
@@ -223,9 +227,10 @@ def main() -> int:
     if user_agent is None:
         failures.append("User-Agent-Wert nicht bildbar (Konfiguration/.env unlesbar)")
     secrets = collect_secrets(parse_env(env_path), user_agent, owner)
-    diff = git("diff", "-U0", "--no-color", "origin/main..HEAD")
+    # je Commit, nicht netto: ein später entferntes Geheimnis wird trotzdem mitgepusht (`-m`: auch Merge-Commits)
+    diff = git("log", "-p", "-m", "--format=", "-U0", "--no-color", "origin/main..HEAD")
     if diff.returncode != 0:
-        failures.append("git diff origin/main..HEAD fehlgeschlagen")
+        failures.append("git log -p origin/main..HEAD fehlgeschlagen")
     hits = scan_added_lines(diff.stdout, secrets)
     print(f"c) Geheimnisse in hinzugefügten Zeilen ({len(secrets)} Werte geprüft): "
           f"{'keine Treffer' if not hits else 'NICHT bestanden'}")

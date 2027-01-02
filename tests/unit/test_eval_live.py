@@ -309,10 +309,10 @@ def test_the_runner_loads_the_variant_and_trace_and_report_carry_its_version(tmp
     out = tmp_path / "out"
     assert main([*SCENARIO, "--prompt-variant", variant, "--out", str(out)], env={}) == 0
     data = json.loads((out / "report.json").read_text(encoding="utf-8"))
-    assert data["header"]["prompt_version"] == f"1.2.0-{variant}" and data["header"]["prompt_variant"] == variant
-    assert f"v1.2.0-{variant}, Variante {variant}" in (out / "report.md").read_text(encoding="utf-8")
+    assert data["header"]["prompt_version"] == f"1.3.0-{variant}" and data["header"]["prompt_variant"] == variant
+    assert f"v1.3.0-{variant}, Variante {variant}" in (out / "report.md").read_text(encoding="utf-8")
     trace = next((out / "traces").rglob("*.jsonl"))
-    assert validate_trace_file(trace)[0].prompt_version == f"1.2.0-{variant}"
+    assert validate_trace_file(trace)[0].prompt_version == f"1.3.0-{variant}"
 
 
 # --- Korrekturrunde -----------------------------------------------------------------------------------------------------

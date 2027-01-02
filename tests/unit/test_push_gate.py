@@ -188,3 +188,67 @@ def test_gate_fails_when_env_is_tracked(repo: Path) -> None:
     _git(repo, "add", "-f", ".env")
     _git(repo, "commit", "-q", "-m", "env")
     assert push_gate.main() == 1
+
+
+# --- Anthropic-Muster und Scan je Commit (TA-9d, E-16) ------------------------------------------------------------
+
+
+def _pattern_key(tail: int) -> str:
+    return "sk-" + "ant-" + "x" * tail  # zur Laufzeit zusammengesetzt, nie ausgeschrieben im Repo
+
+
+def _commit_file(repo: Path, name: str, text: str) -> None:
+    (repo / name).write_text(text, encoding="utf-8")
+    _git(repo, "add", name)
+    _git(repo, "commit", "-q", "-m", name)
+
+
+def test_a_long_anthropic_key_is_a_hit_without_any_env_value(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    key = _pattern_key(40)
+    _commit_file(repo, "k.py", f"x = 1\nKEY = '{key}'\n")
+    assert push_gate.main() == 1
+    out = capsys.readouterr().out
+    assert "Treffer: Anthropic-Key (Muster), k.py:2" in out and key not in out
+
+
+def test_a_short_invented_key_is_no_hit() -> None:
+    assert push_gate.scan_added_lines(_diff("f.py", _pattern_key(39)), []) == []
+
+
+def test_no_tracked_file_matches_the_key_pattern() -> None:
+    files = _git(push_gate.ROOT, "ls-files", "-z").split("\0")
+    offenders = [f for f in files if f and (push_gate.ROOT / f).is_file()
+                 and push_gate.ANTHROPIC_KEY.search((push_gate.ROOT / f).read_text(encoding="utf-8", errors="ignore"))]
+    assert offenders == []
+
+
+def test_a_secret_added_and_removed_again_is_found_once(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _commit_file(repo, "c.py", f"TOKEN = '{FINNHUB}'\n")
+    _commit_file(repo, "c.py", "TOKEN = None\n")
+    assert push_gate.main() == 1
+    assert capsys.readouterr().out.count("Treffer: FINNHUB_API_KEY, c.py:1") == 1
+
+
+def test_a_secret_introduced_only_by_a_merge_resolution_is_found(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _git(repo, "checkout", "-q", "-b", "seite")
+    _commit_file(repo, "s.txt", "seite\n")
+    _git(repo, "checkout", "-q", "main")
+    _git(repo, "merge", "-q", "--no-ff", "--no-commit", "seite")
+    _commit_file(repo, "m.txt", f"{FINNHUB}\n")  # schließt den Merge ab
+    _commit_file(repo, "m.txt", "weg\n")
+    assert push_gate.main() == 1
+    assert "Treffer: FINNHUB_API_KEY, m.txt:1" in capsys.readouterr().out
+
+
+def test_a_failing_git_log_fails_the_gate(repo: Path, monkeypatch: pytest.MonkeyPatch,
+                                          capsys: pytest.CaptureFixture[str]) -> None:
+    real = push_gate.git
+
+    def broken(*args: str, cwd: Path | None = None):
+        if args[:2] == ("log", "-p"):
+            return subprocess.CompletedProcess(args, 128, "", "kaputt")
+        return real(*args, cwd=cwd)
+
+    monkeypatch.setattr(push_gate, "git", broken)
+    assert push_gate.main() == 1
+    assert not (repo / ".git" / "push_gate_ok").exists()
