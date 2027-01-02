@@ -164,6 +164,8 @@ The documents are written in German.
 - The share count comes from the 10-K cover page. If a later 10-Q or 10-K differs by 20% or more (for example after a stock split), that newer count is used and a warning is shown. Smaller changes (a 10% stock dividend, for example) get no warning. Amended filings (10-K/A, 10-Q/A) are not read, and a split after the latest filing is not detected.
 - Revenue follows a fixed order of XBRL concepts. If a filing reports another revenue concept with a different value, the tool warns but does not switch. The gap is probably larger for lessors, banks and insurers; this has not been checked.
 - If a company reports cash only together with restricted cash, that value is used with a warning, and EV can be too low.
+- These warnings appear in the comps table and the export. For a single figure outside the table, only the model receives a note, and the displayed value carries no mark.
+- A company whose latest 10-K covers less than 300 days is shown with its last full year, with a warning in the table.
 - EV is market cap plus total debt minus cash. Minority interests, preferred stock and short-term investments are not included.
 - Companies with several share classes (for example Alphabet and Meta) get no market cap. The ticker of a preferred share is not recognised as such.
 - The code inserts every number in the commentary, but it does not check whether the sentence around it fits: text could call a revenue figure EBITDA. Read the commentary against the table.
