@@ -579,7 +579,9 @@ def handle_get_market_data(ctx: ToolContext, args: GetMarketDataInput) -> GetMar
             if quote is not None and not metrics.is_historical:
                 market_cap = quote.price * fact.value
         else:
-            reason = (reason + " " if reason else "") + "Aktienanzahl nicht im 10-K enthalten; Marktkapitalisierung nicht berechenbar."
+            missing = (payloads.SHARES_AMBIGUOUS_REASON if metrics.shares_ambiguous
+                       else "Aktienanzahl nicht im 10-K enthalten; Marktkapitalisierung nicht berechenbar.")
+            reason = (reason + " " if reason else "") + missing
     except (EdgarDataNotFound, RevenueNotFoundError):
         reason = (reason + " " if reason else "") + "Keine 10-K-Daten; Aktienanzahl und Marktkapitalisierung nicht verfügbar."
 

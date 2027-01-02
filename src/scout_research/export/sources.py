@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from scout_research.domain.metrics import DEPRECIATION_AMORTIZATION_CONCEPTS, SHARES_OUTSTANDING_CONCEPTS
 from scout_research.domain.models import CompanyMetrics, CompanyMultiples, FinancialFact
 from scout_research.domain.multiples import MULTIPLE_NAMES
-from scout_research.tools.payloads import _METRIC_CHAINS, UNAVAILABLE_REASONS, _find_fact, excluded_text, find_debt_fact
+from scout_research.tools.payloads import _METRIC_CHAINS, SHARES_AMBIGUOUS_REASON, UNAVAILABLE_REASONS, _find_fact, excluded_text, find_debt_fact
 from scout_research.tools.session import StoredTable
 
 METRICS = ("revenue", "previous_revenue", "revenue_yoy", "ebit", "d_and_a", "ebitda", "net_income", "ebit_margin",
@@ -195,7 +195,10 @@ class _Builder:
         else:
             done["price"] = self.add(cik, ticker, "price", "market", m.market.price, "USD/share",
                                      provider=m.market.source, price_date=m.market.as_of_date)
-        reported("shares_outstanding", None, first(SHARES_OUTSTANDING_CONCEPTS))
+        if m.shares_ambiguous:
+            missing("shares_outstanding", SHARES_AMBIGUOUS_REASON)
+        else:
+            reported("shares_outstanding", None, first(SHARES_OUTSTANDING_CONCEPTS))
         derived("market_cap", m.market.market_cap if m.market else None, "USD", "product",
                 ("price", "shares_outstanding"))
         derived("enterprise_value", m.enterprise_value, "USD", "ev", ("market_cap", "total_debt", "cash"),

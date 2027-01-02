@@ -88,7 +88,7 @@ _WARNING_TEMPLATES = {
         "debt_lower_bound": ("total_debt ist nur eine Untergrenze: das Konzept schließt den kurzfristigen Anteil aus und "
                              "dieser ist nicht gemeldet."),
         "debt_lower_bound_borrowings": ("total_debt ist nur eine Untergrenze: gemeldete kurzfristige Schuld "
-                                        "(ShortTermBorrowings, ggf. Commercial Paper) ist nicht eindeutig zugeordnet "
+                                        "(ShortTermBorrowings oder DebtCurrent, ggf. Commercial Paper) ist nicht eindeutig zugeordnet "
                                         "und möglicherweise nicht enthalten."),
         "debt_lower_bound_ev": " EV und EV-Multiples sind daher ebenfalls Untergrenzen (zu niedrig); P/E ist nicht betroffen.",
         "debt_lower_bound_no_ev": (" Ein berechneter EV und die EV-Multiples wären Untergrenzen (hier mangels Marktdaten "
@@ -100,6 +100,11 @@ _WARNING_TEMPLATES = {
         "peer_skipped": "Der Peer wurde übersprungen ({reason}); er fehlt in Tabelle und Statistik.",
         "sic_search_truncated": ("Die SIC-Suche hat das Seitenlimit erreicht; es kann weitere Unternehmen mit diesem "
                                  "SIC-Code geben, die nicht geprüft wurden."),
+        "shares_updated": ("Die Aktienzahl stammt aus einem jüngeren Bericht als dem Jahresbericht, weil sie stark "
+                           "abweicht (z. B. Aktiensplit); Marktkapitalisierung bitte prüfen."),
+        "revenue_concepts_differ": ("Das Unternehmen meldet mehrere Umsatzkonzepte mit verschiedenen Werten; der "
+                                    "verwendete Umsatz kann unvollständig sein."),
+        "cash_includes_restricted": "Cash enthält gebundene Mittel; EV kann zu niedrig sein.",
         "other": "Hinweis zur Datenqualität.",
     },
     "en": {
@@ -110,7 +115,7 @@ _WARNING_TEMPLATES = {
         "debt_lower_bound": ("total_debt is only a lower bound: the concept excludes the current portion and it is not "
                              "reported."),
         "debt_lower_bound_borrowings": ("total_debt is only a lower bound: reported short-term debt "
-                                        "(ShortTermBorrowings, possibly commercial paper) is not clearly assigned and "
+                                        "(ShortTermBorrowings or DebtCurrent, possibly commercial paper) is not clearly assigned and "
                                         "may not be included."),
         "debt_lower_bound_ev": " EV and EV multiples are therefore lower bounds as well (too low); P/E is not affected.",
         "debt_lower_bound_no_ev": (" A computed EV and the EV multiples would be lower bounds (not computed here for "
@@ -122,13 +127,19 @@ _WARNING_TEMPLATES = {
         "peer_skipped": "The peer was skipped ({reason}); it is missing from the table and the statistics.",
         "sic_search_truncated": ("The SIC search reached its page limit; other companies with this SIC code may exist "
                                  "that were not checked."),
+        "shares_updated": ("The share count is taken from a report filed after the annual report because it differs "
+                           "strongly (e.g. a stock split); please check the market capitalization."),
+        "revenue_concepts_differ": ("The company reports several revenue concepts with different values; the revenue "
+                                    "used may be incomplete."),
+        "cash_includes_restricted": "Cash includes restricted funds; EV may be too low.",
         "other": "Note on data quality.",
     },
 }
 
 
 _SIMPLE_WARNING_KINDS = frozenset({"fiscal_year_mismatch", "stale_period", "missing_data", "too_few_datapoints",
-                                   "sic_search_truncated"})
+                                   "sic_search_truncated", "shares_updated", "revenue_concepts_differ",
+                                   "cash_includes_restricted"})
 
 
 def skip_reason(code: str, lang: str = "de") -> str:
@@ -307,6 +318,10 @@ UNAVAILABLE_REASONS = {
 }
 
 
+SHARES_AMBIGUOUS_REASON = ("Ein jüngerer Bericht meldet widersprüchliche, stark abweichende Aktienzahlen; "
+                           "Marktkapitalisierung und EV werden nicht berechnet.")
+
+
 def _find_fact(facts: list[FinancialFact], concepts: list[str], value: float | None) -> FinancialFact | None:
     if value is None:
         return None
@@ -350,7 +365,7 @@ def metric_entry(metrics: CompanyMetrics, metric: str) -> dict[str, Any]:
     if metric == "shares_outstanding":
         fact = next((f for f in facts if f.concept in SHARES_OUTSTANDING_CONCEPTS), None)
         if fact is None:
-            return unavailable
+            return {"unavailable_reason": SHARES_AMBIGUOUS_REASON} if metrics.shares_ambiguous else unavailable
         return {"value": mio_shares(fact.value), "unit": SHARES_UNIT, "flags": [], "concept": fact.concept,
                 "accession_number": fact.accession_number}
     fact = _find_fact(facts, _METRIC_CHAINS[metric], value)

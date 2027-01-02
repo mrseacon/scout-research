@@ -10,10 +10,13 @@ import statistics as stats
 from datetime import date
 
 from scout_research.domain.metrics import (
+    CASH_CONCEPTS,
     DEBT_LOWER_BOUND_CONCEPTS,
     LONG_TERM_DEBT_CURRENT_CONCEPTS,
     LONG_TERM_DEBT_NONCURRENT_CONCEPTS,
     LONG_TERM_DEBT_TOTAL_CONCEPTS,
+    REVENUE_CONCEPTS,
+    SHARES_OUTSTANDING_CONCEPTS,
 )
 from scout_research.domain.models import CompanyMetrics, CompanyMultiples, QualityWarning
 from scout_research.domain.multiples import MULTIPLE_GETTERS, MULTIPLE_NAMES
@@ -189,7 +192,7 @@ def check_missing_data(metrics: CompanyMetrics) -> list[QualityWarning]:
 
 
 def unassigned_borrowings_concept(metrics: CompanyMetrics) -> str | None:
-    """Konzept der Summe, wenn die Untergrenze aus nicht zugeordneten `ShortTermBorrowings` folgt (O-68),
+    """Konzept der Summe, wenn die Untergrenze aus nicht zugeordneten `ShortTermBorrowings` oder `DebtCurrent` folgt (O-68),
     sonst `None`. Erkennbar am Konzept: Eine Summe über die langfristige Schuld trägt sonst nie das Flag."""
     if not metrics.total_debt_is_lower_bound:
         return None
@@ -207,7 +210,7 @@ def unassigned_borrowings_concept(metrics: CompanyMetrics) -> str | None:
 def check_debt_lower_bound(metrics: CompanyMetrics) -> list[QualityWarning]:
     """`total_debt` ist nur eine Untergrenze: Entweder schließt das Konzept den kurzfristigen Anteil
     laut Definition aus und dieser ist nicht gemeldet (D10), oder gemeldete `ShortTermBorrowings` sind
-    nicht eindeutig zugeordnet (O-68). Severity `warning`."""
+    oder `DebtCurrent` nicht eindeutig zugeordnet (O-68). Severity `warning`."""
     if not metrics.total_debt_is_lower_bound:
         return []
 
@@ -223,7 +226,7 @@ def check_debt_lower_bound(metrics: CompanyMetrics) -> list[QualityWarning]:
         "(hier mangels Marktdaten nicht berechnet)"
     )
     cause = (
-        f"gemeldete kurzfristige Schuld (ShortTermBorrowings, ggf. Commercial Paper) ist nicht eindeutig "
+        f"gemeldete kurzfristige Schuld (ShortTermBorrowings oder DebtCurrent, ggf. Commercial Paper) ist nicht eindeutig "
         f"zugeordnet und möglicherweise nicht in {concept} enthalten"
         if borrowings_concept
         else f"{concept} schließt laut Definition den kurzfristigen Anteil aus und dieser ist für die "
@@ -247,6 +250,33 @@ def check_debt_lower_bound(metrics: CompanyMetrics) -> list[QualityWarning]:
     ]
 
 
+def check_source_caveats(metrics: CompanyMetrics) -> list[QualityWarning]:
+    """Hinweise aus der Herkunft der Werte: Aktienzahl aus jüngerem Bericht, abweichende Umsatzkonzepte,
+    Cash mit gebundenen Mitteln. Kein Wert wird geändert."""
+    ticker = _company_ticker(metrics)
+    revenue = next((f for f in metrics.source_facts if f.concept in REVENUE_CONCEPTS), None)
+    shares = next((f for f in metrics.source_facts if f.concept in SHARES_OUTSTANDING_CONCEPTS), None)
+    warnings: list[QualityWarning] = []
+
+    def warn(kind: str, affected_field: str, message: str) -> None:
+        warnings.append(QualityWarning(
+            severity="warning", company=ticker, message=message, affected_field=affected_field, kind=kind,
+        ))
+
+    if revenue and shares and shares.accession_number != revenue.accession_number:
+        warn("shares_updated", "shares_outstanding",
+             f"Die Aktienzahl stammt aus dem {shares.form_type} vom {shares.filed_date} statt aus dem 10-K, weil sie "
+             f"stark abweicht (z. B. Aktiensplit); Marktkapitalisierung bitte prüfen.")
+    other = metrics.differing_revenue
+    if revenue and other:
+        warn("revenue_concepts_differ", "revenue",
+             f"Mehrere Umsatzkonzepte mit verschiedenen Werten: verwendet {revenue.concept} = {revenue.value:,.0f}, "
+             f"daneben {other.concept} = {other.value:,.0f}; der verwendete Umsatz kann unvollständig sein.")
+    if any(f.concept == CASH_CONCEPTS[1] for f in metrics.source_facts):
+        warn("cash_includes_restricted", "cash", "Cash enthält gebundene Mittel; EV kann zu niedrig sein.")
+    return warnings
+
+
 def run_quality_checks(
     target: CompanyMetrics,
     peers: list[CompanyMetrics],
@@ -258,9 +288,11 @@ def run_quality_checks(
     warnings += check_stale_period(target, peers)
     warnings += check_missing_data(target)
     warnings += check_debt_lower_bound(target)
+    warnings += check_source_caveats(target)
     for peer in peers:
         warnings += check_missing_data(peer)
         warnings += check_debt_lower_bound(peer)
+        warnings += check_source_caveats(peer)
     for multiple_name in MULTIPLE_NAMES:
         warnings += check_outliers(peer_multiples, multiple_name)
     return warnings

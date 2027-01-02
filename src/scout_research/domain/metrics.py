@@ -83,6 +83,13 @@ DEBT_LOWER_BOUND_CONCEPTS = [
     "ConvertibleDebtNoncurrent",  # "net of the amount due in the next twelve months"
 ]
 
+# Rückkäufe und Ausgaben bewegen die Aktienzahl innerhalb eines Jahres selten um ein Fünftel, ein Split um mindestens so viel.
+SHARES_DEVIATION_FACTOR = 1.2
+# Ab dieser relativen Abweichung eines zweiten Umsatzkonzepts im selben Filing wird gewarnt.
+REVENUE_DIFFERENCE_TOLERANCE = 0.005
+# Kürzere Perioden (Quartale, Halbjahre) sind kein Geschäftsjahr, auch wenn sie `fp = FY` tragen.
+_MIN_FISCAL_YEAR_DAYS = 300
+
 # Max. Abstand zweier aufeinanderfolgender Geschäftsjahresenden für eine YoY-Rate (52/53-Wochen-Jahre).
 _YOY_GAP_DAYS = (350, 380)
 
@@ -108,6 +115,14 @@ def _fact_from_entry(cik: str, concept: str, unit: str, entry: dict) -> Financia
     )
 
 
+def _is_short_period(entry: dict) -> bool:
+    """Nur mit lesbarem `start` und `end`; Bestandswerte und kaputte Daten bleiben (TA-20.6 M1)."""
+    start, end = entry.get("start"), entry.get("end")
+    if not (is_iso_date(start) and is_iso_date(end)):
+        return False
+    return (date.fromisoformat(end) - date.fromisoformat(start)).days < _MIN_FISCAL_YEAR_DAYS
+
+
 def _annual_entries(
     taxonomy_facts: dict,
     concept: str,
@@ -125,6 +140,7 @@ def _annual_entries(
         and e.get("fp") == fiscal_period
         and (period_end is None or e.get("end") == period_end)
         and (accession_number is None or e.get("accn") == accession_number)
+        and not _is_short_period(e)
     ]
 
 
@@ -262,11 +278,21 @@ def _commercial_paper_exceeds_borrowings(commercial_paper: FinancialFact | None,
     return commercial_paper.value > borrowings.value and not _approx(borrowings.value, commercial_paper.value)
 
 
-def has_unassigned_short_term_borrowings(cik: str, company_facts: dict, period_end: str) -> bool:
-    """True, wenn die Summe aus `extract_total_debt` wegen `ShortTermBorrowings` nur eine Untergrenze ist (O-68).
+def _explains(value: float, current_ltd: FinancialFact | None, commercial_paper: FinancialFact | None) -> bool:
+    """True, wenn `value` den current maturities, dem Commercial Paper oder deren Summe entspricht."""
+    explained = [f.value for f in (current_ltd, commercial_paper) if f is not None]
+    if current_ltd is not None and commercial_paper is not None:
+        explained.append(current_ltd.value + commercial_paper.value)
+    return any(_approx(value, e) for e in explained)
 
-    Gilt nur für die Pfade über die langfristige Schuld; Gesamtkonzepte und `DebtCurrent` decken die
-    kurzfristige Schuld ab.
+
+def has_unassigned_short_term_borrowings(cik: str, company_facts: dict, period_end: str) -> bool:
+    """True, wenn die Summe aus `extract_total_debt` wegen `ShortTermBorrowings` oder `DebtCurrent` nur eine
+    Untergrenze ist (O-68).
+
+    Gilt nur für die Pfade über die langfristige Schuld; Gesamtkonzepte und die Summe mit `DebtCurrent`
+    (braucht `LongTermDebtNoncurrent`) decken die kurzfristige Schuld ab. Ohne `LongTermDebtNoncurrent` wird
+    `DebtCurrent` nicht addiert; ein unerklärter Wert macht die Summe zur Untergrenze.
     """
 
     def get(chain: list[str]) -> FinancialFact | None:
@@ -274,24 +300,27 @@ def has_unassigned_short_term_borrowings(cik: str, company_facts: dict, period_e
 
     borrowings = get(SHORT_TERM_BORROWINGS_CONCEPTS)
     noncurrent = get(LONG_TERM_DEBT_NONCURRENT_CONCEPTS)
-    if borrowings is None or get(DEBT_TOTAL_CONCEPTS) is not None:
-        return False
-    if noncurrent is not None and get(DEBT_CURRENT_CONCEPTS) is not None:
+    debt_current = get(DEBT_CURRENT_CONCEPTS)
+    if get(DEBT_TOTAL_CONCEPTS) is not None or (noncurrent is not None and debt_current is not None):
         return False
     long_term_total = get(LONG_TERM_DEBT_TOTAL_CONCEPTS)
     current_ltd = get(LONG_TERM_DEBT_CURRENT_CONCEPTS)
+    commercial_paper = get(COMMERCIAL_PAPER_CONCEPTS)
+    if (
+        long_term_total is not None
+        and debt_current is not None
+        and debt_current.value > 0
+        and not _explains(debt_current.value, current_ltd, commercial_paper)
+    ):
+        return True
+    if borrowings is None:
+        return False
     if long_term_total is None and (noncurrent is None or current_ltd is None):
         return False  # keine exakte Summe -> Untergrenze nach D10
 
-    commercial_paper = get(COMMERCIAL_PAPER_CONCEPTS)
     if _commercial_paper_exceeds_borrowings(commercial_paper, borrowings):
         return True
-    if borrowings.value <= 0:
-        return False
-    explained = [f.value for f in (current_ltd, commercial_paper) if f is not None]
-    if current_ltd is not None and commercial_paper is not None:
-        explained.append(current_ltd.value + commercial_paper.value)
-    if any(_approx(borrowings.value, value) for value in explained):
+    if borrowings.value <= 0 or _explains(borrowings.value, current_ltd, commercial_paper):
         return False
     return not (
         long_term_total is not None and noncurrent is not None and _is_contained(long_term_total, noncurrent, borrowings)
@@ -458,6 +487,46 @@ def _yoy_growth(anchor: FinancialFact, series: list[FinancialFact]) -> tuple[flo
     return None, None
 
 
+def _differing_revenue(cik: str, filing_facts: dict, revenue: FinancialFact) -> FinancialFact | None:
+    """Der am stärksten abweichende Umsatz eines anderen Konzepts der Kette zur selben Periode, sonst `None`.
+    Nur Hinweis: Kette und Wert bleiben (bei CVX enthält der Gesamtwert Beteiligungsergebnisse)."""
+    others = [
+        extract_latest_annual_concept(cik, filing_facts, [concept], period_end=revenue.period_end)
+        for concept in REVENUE_CONCEPTS
+        if concept != revenue.concept
+    ]
+    differing = [
+        f for f in others
+        if f is not None and abs(f.value - revenue.value) > REVENUE_DIFFERENCE_TOLERANCE * abs(revenue.value)
+    ]
+    return max(differing, key=lambda f: abs(f.value - revenue.value), default=None)
+
+
+def _newer_cover_shares(cik: str, company_facts: dict, annual: FinancialFact) -> tuple[FinancialFact | None, bool]:
+    """Aktienzahl für Market Cap: `annual` (Deckblatt des Anker-10-K), außer das jüngste später eingereichte
+    10-Q/10-K weicht um mindestens `SHARES_DEVIATION_FACTOR` ab (Split). Meldet dieses Filing zum selben Stichtag
+    verschiedene Werte und weicht einer so stark ab: `(None, True)`, keine Zahl statt der alten.
+    Grenze: Ein Split nach dem letzten 10-Q bleibt unsichtbar."""
+    units = company_facts.get("facts", {}).get("dei", {}).get(SHARES_OUTSTANDING_CONCEPTS[0], {}).get("units", {})
+    later = [
+        e for e in units.get("shares", [])
+        if e.get("form") in ("10-Q", "10-K") and e["filed"] > annual.filed_date and e["val"] > 0
+    ]
+    if not later:
+        return annual, False
+    newest = max(later, key=lambda e: (e["filed"], e["end"]))
+    same = [e for e in later if (e["accn"], e["end"]) == (newest["accn"], newest["end"])]
+    strong = [
+        e for e in same
+        if e["val"] >= annual.value * SHARES_DEVIATION_FACTOR or e["val"] <= annual.value / SHARES_DEVIATION_FACTOR
+    ]
+    if not strong:
+        return annual, False
+    if len({e["val"] for e in same}) > 1:
+        return None, True
+    return _fact_from_entry(cik, SHARES_OUTSTANDING_CONCEPTS[0], "shares", newest), False
+
+
 def build_company_metrics(
     cik: str,
     company: CompanyMetadata,
@@ -470,7 +539,8 @@ def build_company_metrics(
     Fehlende Einzelwerte blockieren nicht den gesamten Aufbau — sie werden als `None`
     durchgereicht, damit Nutzer sehen, was fehlt, statt einen Absturz zu erleben. Alle Werte
     gehören zur Periode des Ankers (siehe Modul-Docstring) und stammen aus **dem 10-K, das den Umsatz-
-    Anker liefert**.
+    Anker liefert**. Einzige Ausnahme: die Aktienzahl, wenn ein später eingereichter Bericht stark abweicht
+    (`_newer_cover_shares`, nur für die aktuelle Periode).
 
     `period` wählt das Geschäftsjahr (D9); ohne Angabe das jüngste. Für eine **historische** Periode
     (nicht die jüngste) werden Kurs und Marktkapitalisierung nicht verwendet — der Kurs ist der heutige,
@@ -504,6 +574,10 @@ def build_company_metrics(
         taxonomy="dei",
         accession_number=revenue.accession_number,
     )
+
+    shares_ambiguous = False
+    if shares is not None and not is_historical:
+        shares, shares_ambiguous = _newer_cover_shares(cik, company_facts, shares)
 
     ebitda_value, ebitda_approximated = compute_ebitda(ebit, d_and_a)
 
@@ -540,6 +614,8 @@ def build_company_metrics(
         fiscal_year=revenue.fiscal_year,
         revenue=revenue.value,
         previous_revenue=previous_revenue,
+        differing_revenue=_differing_revenue(cik, filing_facts, revenue),
+        shares_ambiguous=shares_ambiguous,
         ebit=ebit.value if ebit else None,
         ebitda=ebitda_value,
         ebitda_approximated=ebitda_approximated,

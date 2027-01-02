@@ -63,6 +63,10 @@ class CompanyMetrics(BaseModel):
     revenue: float | None
     previous_revenue: FinancialFact | None = Field(default=None, exclude=True)
     """Vorjahresfakt hinter `revenue_yoy`; bewusst nicht in `source_facts` (andere Periode, anderes Filing)."""
+    differing_revenue: FinancialFact | None = Field(default=None, exclude=True)
+    """Am stärksten abweichender Umsatz eines anderen Konzepts im selben Filing (nur für die Warnung)."""
+    shares_ambiguous: bool = Field(default=False, exclude=True)
+    """True, wenn ein jüngerer Bericht widersprüchliche, stark abweichende Aktienzahlen meldet: keine Market Cap."""
     ebit: float | None
     ebitda: float | None
     ebitda_approximated: bool
