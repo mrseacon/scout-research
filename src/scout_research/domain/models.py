@@ -67,6 +67,8 @@ class CompanyMetrics(BaseModel):
     """Am stärksten abweichender Umsatz eines anderen Konzepts im selben Filing (nur für die Warnung)."""
     shares_ambiguous: bool = Field(default=False, exclude=True)
     """True, wenn ein jüngerer Bericht widersprüchliche, stark abweichende Aktienzahlen meldet: keine Market Cap."""
+    newer_short_period: bool = Field(default=False, exclude=True)
+    """True, wenn ein 10-K eine jüngere, aber kürzere Umsatzperiode als den Anker meldet (Rumpfjahr)."""
     ebit: float | None
     ebitda: float | None
     ebitda_approximated: bool

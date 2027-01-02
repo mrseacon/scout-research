@@ -237,7 +237,7 @@ def test_a_secret_introduced_only_by_a_merge_resolution_is_found(repo: Path, cap
     _commit_file(repo, "m.txt", f"{FINNHUB}\n")  # schließt den Merge ab
     _commit_file(repo, "m.txt", "weg\n")
     assert push_gate.main() == 1
-    assert "Treffer: FINNHUB_API_KEY, m.txt:1" in capsys.readouterr().out
+    assert capsys.readouterr().out.count("Treffer: FINNHUB_API_KEY, m.txt:1") == 1
 
 
 def test_a_failing_git_log_fails_the_gate(repo: Path, monkeypatch: pytest.MonkeyPatch,

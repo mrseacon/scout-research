@@ -83,7 +83,8 @@ DEBT_LOWER_BOUND_CONCEPTS = [
     "ConvertibleDebtNoncurrent",  # "net of the amount due in the next twelve months"
 ]
 
-# Rückkäufe und Ausgaben bewegen die Aktienzahl innerhalb eines Jahres selten um ein Fünftel, ein Split um mindestens so viel.
+# Rückkäufe und Ausgaben bewegen die Aktienzahl innerhalb eines Jahres selten um ein Fünftel. Kleinere Splits und
+# Aktiendividenden (unter 20 %) bleiben ohne Hinweis.
 SHARES_DEVIATION_FACTOR = 1.2
 # Ab dieser relativen Abweichung eines zweiten Umsatzkonzepts im selben Filing wird gewarnt.
 REVENUE_DIFFERENCE_TOLERANCE = 0.005
@@ -579,6 +580,14 @@ def build_company_metrics(
     if shares is not None and not is_historical:
         shares, shares_ambiguous = _newer_cover_shares(cik, company_facts, shares)
 
+    # Rumpfjahr nach dem Anker: fällt durch `_is_short_period` weg und darf nicht still bleiben.
+    taxonomy_facts = company_facts.get("facts", {}).get("us-gaap", {})
+    newer_short_period = not is_historical and any(
+        e.get("form") == "10-K" and e.get("fp") == "FY" and e.get("end", "") > anchor and _is_short_period(e)
+        for concept in REVENUE_CONCEPTS
+        for e in taxonomy_facts.get(concept, {}).get("units", {}).get("USD", [])
+    )
+
     ebitda_value, ebitda_approximated = compute_ebitda(ebit, d_and_a)
 
     source_facts = [
@@ -616,6 +625,7 @@ def build_company_metrics(
         previous_revenue=previous_revenue,
         differing_revenue=_differing_revenue(cik, filing_facts, revenue),
         shares_ambiguous=shares_ambiguous,
+        newer_short_period=newer_short_period,
         ebit=ebit.value if ebit else None,
         ebitda=ebitda_value,
         ebitda_approximated=ebitda_approximated,

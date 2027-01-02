@@ -250,12 +250,27 @@ def check_debt_lower_bound(metrics: CompanyMetrics) -> list[QualityWarning]:
     ]
 
 
+def source_caveat_flags(metrics: CompanyMetrics) -> dict[str, str]:
+    """Kennzahl -> Flag für Werte mit Vorbehalt aus der Herkunft; Grundlage für die Warnungen und `get_financials`."""
+    revenue = next((f for f in metrics.source_facts if f.concept in REVENUE_CONCEPTS), None)
+    shares = next((f for f in metrics.source_facts if f.concept in SHARES_OUTSTANDING_CONCEPTS), None)
+    flags: dict[str, str] = {}
+    if revenue and shares and shares.accession_number != revenue.accession_number:
+        flags["shares_outstanding"] = "from_later_report"
+    if revenue and metrics.differing_revenue:
+        flags["revenue"] = "other_revenue_concept_differs"
+    if any(f.concept == CASH_CONCEPTS[1] for f in metrics.source_facts):
+        flags["cash"] = "includes_restricted_cash"
+    return flags
+
+
 def check_source_caveats(metrics: CompanyMetrics) -> list[QualityWarning]:
     """Hinweise aus der Herkunft der Werte: Aktienzahl aus jüngerem Bericht, abweichende Umsatzkonzepte,
-    Cash mit gebundenen Mitteln. Kein Wert wird geändert."""
+    Cash mit gebundenen Mitteln, jüngeres Rumpfjahr. Kein Wert wird geändert."""
     ticker = _company_ticker(metrics)
     revenue = next((f for f in metrics.source_facts if f.concept in REVENUE_CONCEPTS), None)
     shares = next((f for f in metrics.source_facts if f.concept in SHARES_OUTSTANDING_CONCEPTS), None)
+    flags = source_caveat_flags(metrics)
     warnings: list[QualityWarning] = []
 
     def warn(kind: str, affected_field: str, message: str) -> None:
@@ -263,17 +278,21 @@ def check_source_caveats(metrics: CompanyMetrics) -> list[QualityWarning]:
             severity="warning", company=ticker, message=message, affected_field=affected_field, kind=kind,
         ))
 
-    if revenue and shares and shares.accession_number != revenue.accession_number:
+    if "shares_outstanding" in flags:
         warn("shares_updated", "shares_outstanding",
              f"Die Aktienzahl stammt aus dem {shares.form_type} vom {shares.filed_date} statt aus dem 10-K, weil sie "
              f"stark abweicht (z. B. Aktiensplit); Marktkapitalisierung bitte prüfen.")
     other = metrics.differing_revenue
-    if revenue and other:
+    if "revenue" in flags:
         warn("revenue_concepts_differ", "revenue",
              f"Mehrere Umsatzkonzepte mit verschiedenen Werten: verwendet {revenue.concept} = {revenue.value:,.0f}, "
-             f"daneben {other.concept} = {other.value:,.0f}; der verwendete Umsatz kann unvollständig sein.")
-    if any(f.concept == CASH_CONCEPTS[1] for f in metrics.source_facts):
+             f"daneben {other.concept} = {other.value:,.0f}; der verwendete Umsatz kann vom Gesamtumsatz abweichen.")
+    if "cash" in flags:
         warn("cash_includes_restricted", "cash", "Cash enthält gebundene Mittel; EV kann zu niedrig sein.")
+    if metrics.newer_short_period:
+        warn("newer_short_period", "period_end",
+             "Der jüngste Jahresbericht deckt kein volles Geschäftsjahr ab; gezeigt wird das letzte volle Jahr mit "
+             "heutigem Kurs.")
     return warnings
 
 

@@ -21,6 +21,7 @@ from scout_research.domain.metrics import (
     TOTAL_ASSETS_CONCEPTS,
 )
 from scout_research.domain.models import CompanyMetrics, CompanyMultiples, FinancialFact, MultipleStatistics, QualityWarning
+from scout_research.domain.quality import source_caveat_flags
 from scout_research.tools.sanitize import clean_text, is_valid_ticker
 
 MONEY_UNIT = "Mio. USD"
@@ -109,8 +110,10 @@ _WARNING_TEMPLATES = {
         "shares_updated": ("Die Aktienzahl stammt aus einem jüngeren Bericht als dem Jahresbericht, weil sie stark "
                            "abweicht (z. B. Aktiensplit); Marktkapitalisierung bitte prüfen."),
         "revenue_concepts_differ": ("Das Unternehmen meldet mehrere Umsatzkonzepte mit verschiedenen Werten; der "
-                                    "verwendete Umsatz kann unvollständig sein."),
+                                    "verwendete Umsatz kann vom Gesamtumsatz abweichen."),
         "cash_includes_restricted": "Cash enthält gebundene Mittel; EV kann zu niedrig sein.",
+        "newer_short_period": ("Der jüngste Jahresbericht deckt kein volles Geschäftsjahr ab; gezeigt wird das letzte "
+                               "volle Jahr mit heutigem Kurs."),
         "other": "Hinweis zur Datenqualität.",
     },
     "en": {
@@ -138,8 +141,10 @@ _WARNING_TEMPLATES = {
         "shares_updated": ("The share count is taken from a report filed after the annual report because it differs "
                            "strongly (e.g. a stock split); please check the market capitalization."),
         "revenue_concepts_differ": ("The company reports several revenue concepts with different values; the revenue "
-                                    "used may be incomplete."),
+                                    "used may differ from total revenue."),
         "cash_includes_restricted": "Cash includes restricted funds; EV may be too low.",
+        "newer_short_period": ("The latest annual report does not cover a full fiscal year; the last full year is shown "
+                               "with today's price."),
         "other": "Note on data quality.",
     },
 }
@@ -147,7 +152,7 @@ _WARNING_TEMPLATES = {
 
 _SIMPLE_WARNING_KINDS = frozenset({"fiscal_year_mismatch", "stale_period", "missing_data",
                                    "sic_search_truncated", "shares_updated", "revenue_concepts_differ",
-                                   "cash_includes_restricted"})
+                                   "cash_includes_restricted", "newer_short_period"})
 
 
 def skip_reason(code: str, lang: str = "de") -> str:
@@ -348,6 +353,8 @@ def find_debt_fact(metrics: CompanyMetrics) -> FinancialFact | None:
 def metric_entry(metrics: CompanyMetrics, metric: str) -> dict[str, Any]:
     """Wert + Konzept + Accession Number (Provenance) für eine Kennzahl, oder der Grund, warum sie fehlt."""
     facts = metrics.source_facts
+    caveat = source_caveat_flags(metrics).get(metric)
+    flags = [caveat] if caveat else []
     unavailable = {"unavailable_reason": UNAVAILABLE_REASONS[metric]}
 
     if metric == "ebitda":
@@ -377,10 +384,10 @@ def metric_entry(metrics: CompanyMetrics, metric: str) -> dict[str, Any]:
         fact = next((f for f in facts if f.concept in SHARES_OUTSTANDING_CONCEPTS), None)
         if fact is None:
             return {"unavailable_reason": SHARES_AMBIGUOUS_REASON} if metrics.shares_ambiguous else unavailable
-        return {"value": mio_shares(fact.value), "unit": SHARES_UNIT, "flags": [], "concept": fact.concept,
+        return {"value": mio_shares(fact.value), "unit": SHARES_UNIT, "flags": flags, "concept": fact.concept,
                 "accession_number": fact.accession_number}
     fact = _find_fact(facts, _METRIC_CHAINS[metric], value)
     if fact is None:
         return unavailable
-    return {"value": musd(value), "unit": MONEY_UNIT, "flags": [], "concept": fact.concept,
+    return {"value": musd(value), "unit": MONEY_UNIT, "flags": flags, "concept": fact.concept,
             "accession_number": fact.accession_number}

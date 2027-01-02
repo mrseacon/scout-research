@@ -207,16 +207,16 @@ unset ANTHROPIC_API_KEY; [[ -z ${ANTHROPIC_API_KEY+x} ]] && echo entfernt
   Aufruf) sieht das Buch nicht. Den Grund einer Abweichung nicht raten, nur notieren.
 - [ ] Protokoll ausfüllen: Abschnitt 8 nach `runs/protokoll-live-1.md` kopieren (gitignoriert).
 
-## 7. Läufe und Deckel (Zeilennummern: Stand Abschluss 9b-1a, 2026-12-25)
+## 7. Läufe und Deckel
 
-- Mindestens **3 Läufe je Szenario**: `MIN_RUNS = 3` (`eval/run_scenarios.py:64`), weniger endet mit Exit 2 (`:822`). Ohne
-  `--scenario` liefen alle 18 Szenarien, also 54 Läufe (`:831`).
-- **Laufdeckel 1 $** (`src/scout_research/agent/spend.py:41`): Jeder Lauf bekommt ein neues Budget (`eval/run_scenarios.py:396`,
-  Fabrik `:876`; Zähler ab null `spend.py:360`). Er gilt also je Lauf, nicht für den Satz. Erreicht ihn ein Lauf, endet nur
+- Mindestens **3 Läufe je Szenario**: `MIN_RUNS = 3` (`eval/run_scenarios.py`), weniger endet mit Exit 2. Ohne
+  `--scenario` liefen alle 18 Szenarien, also 54 Läufe.
+- **Laufdeckel 1 $** (`MAX_RUN_USD` in `src/scout_research/agent/spend.py`): Jeder Lauf bekommt ein neues Budget, der Zähler
+  beginnt bei null. Er gilt also je Lauf, nicht für den Satz. Erreicht ihn ein Lauf, endet nur
   dieser; die übrigen laufen weiter.
-- **Tagesdeckel 3 $** (`spend.py:43`): gemeinsames Kostenbuch für alle Läufe des UTC-Tages (`spend.py:328`). Erreicht:
-  Der Satz bricht ab (`eval/run_scenarios.py:67`, `:503`).
-- Beide Prüfungen sperren vor dem Aufruf, wenn gebucht plus Obergrenze die Grenze erreicht (`spend.py:328`, `:395`).
+- **Tagesdeckel 3 $** (`spend.py`): gemeinsames Kostenbuch für alle Läufe des UTC-Tages. Erreicht:
+  Der Satz bricht ab.
+- Beide Prüfungen sperren vor dem Aufruf, wenn gebucht plus Obergrenze die Grenze erreicht.
 - **Folge:** Ein Satz aus 3 Läufen kann mit den Standardgrenzen bis knapp 3 $ buchen. Der Zielwert aus Plan 12.12 (B13,
   unter 0,30 $ je Lauf) läge bei unter 0,90 $ für drei Läufe; das ist ein Ziel, keine Messung und keine Grenze.
 - „Ein Szenario, unter 1 $“ (Roadmap) ist für den ganzen Satz damit **nicht erzwungen**. Offen als **E-08**. Technisch möglich

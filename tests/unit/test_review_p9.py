@@ -24,7 +24,7 @@ from scout_research.domain.quality import run_quality_checks
 from scout_research.export.sources import build_source_index
 from scout_research.tools import payloads
 from scout_research.tools.commentary import _TEXTS, render_table
-from scout_research.tools.session import StoredTable
+from scout_research.tools.session import HumanInput, StoredTable
 from tests.unit.test_metrics_periods import ACCN, CIK, FY_END, entry, facts, metadata
 from tests.unit.tool_world import NVDA_CIK, call, resolved, standard_world
 
@@ -215,7 +215,7 @@ def test_cash_including_restricted_funds_is_warned(name: str, warned: bool) -> N
 
 
 @pytest.mark.parametrize("lang", ["de", "en"])
-@pytest.mark.parametrize("kind", ["shares_updated", "revenue_concepts_differ", "cash_includes_restricted"])
+@pytest.mark.parametrize("kind", ["shares_updated", "revenue_concepts_differ", "cash_includes_restricted", "newer_short_period"])
 def test_new_warning_texts_exist_without_digits(kind: str, lang: str) -> None:
     text = payloads.warning_text(kind, {}, lang)
     assert text != payloads._WARNING_TEMPLATES[lang]["other"] and not any(c.isnumeric() for c in text)
@@ -262,3 +262,62 @@ def test_multiple_warnings_name_the_multiple(kind: str, lang: str, label: str) -
 def test_table_columns_have_readable_names(lang: str, head: str) -> None:
     row = {"ticker": "ABC", "period_end": "2025-12-31"}
     assert render_table({"target": row, "peers": [], "statistics": []}, lang).splitlines()[0] == head
+
+
+# --- Korrekturrunde (TA-9e) --------------------------------------------------------------------------------------
+
+
+def _financials(ticker: str, fixture: str, **args: object) -> dict:
+    """Der echte Weg: Nutzer nennt die Firma, `resolve_company`, `get_financials`."""
+    w = standard_world()
+    cik = w.add_synthetic("0000000077", ticker, f"{ticker} Corp", "9999", 1.0, in_frame=False)
+    w.facts[cik] = _fixture(fixture)
+    ctx = w.context()
+    ctx.record_user_message(HumanInput(f"Zeig {ticker}"))
+    assert call(ctx, "resolve_company", query=ticker)["status"] == "resolved"
+    return call(ctx, "get_financials", cik=cik, **args)["values"]
+
+
+def test_get_financials_flags_a_differing_revenue_concept() -> None:
+    values = _financials("PFE", "pfe", period={"period_end": "2023-12-31"})
+    assert values["revenue"]["flags"] == ["other_revenue_concept_differs"]
+
+
+def test_get_financials_flags_cash_including_restricted_funds() -> None:
+    assert _financials("CVX", "cvx")["cash"]["flags"] == ["includes_restricted_cash"]
+
+
+def test_get_financials_flags_a_share_count_from_a_later_report() -> None:
+    w = standard_world()
+    w.facts[NVDA_CIK] = _nvda_before_october_2024()
+    values = call(resolved(w), "get_financials", cik=NVDA_CIK)["values"]
+    assert values["shares_outstanding"]["flags"] == ["from_later_report"]
+
+
+def _short_year_facts() -> dict:
+    return facts({REV: [
+        entry("2025-01-31", 500, accn="0000000042-25-000001", fy=2025, filed="2025-03-01", start="2024-02-01"),
+        entry("2025-09-02", 300, start="2025-02-01"),  # Rumpfjahr, 214 Tage
+    ]})
+
+
+def test_a_newer_short_period_is_not_silent() -> None:
+    m = _metrics(_short_year_facts())
+    assert (m.period_end, m.revenue) == ("2025-01-31", 500)
+    w = _kinds(m)["newer_short_period"]
+    assert (w.severity, w.affected_field) == ("warning", "period_end")
+    peer_warnings = run_quality_checks(_metrics(_share_facts(100)), [m], [])
+    assert "newer_short_period" in {x.kind for x in peer_warnings}
+
+
+@pytest.mark.parametrize("name", ["aapl", "adsk", "cat", "cdns", "cvx", "msft", "nvda", "pfe", "wmt"])
+def test_no_fixture_has_a_newer_short_period(name: str) -> None:
+    assert "newer_short_period" not in _kinds(_metrics(_fixture(name)))
+
+
+def test_a_differing_revenue_text_claims_no_direction() -> None:
+    m = _metrics(facts({REV: [entry(FY_END, 500)], "Revenues": [entry(FY_END, 400)]}))
+    w = _kinds(m)["revenue_concepts_differ"]
+    for text in (w.message, payloads.warning_text(w.kind, w.params, "de")):
+        assert "vom Gesamtumsatz abweichen" in text
+    assert "differ from total revenue" in payloads.warning_text(w.kind, w.params, "en")

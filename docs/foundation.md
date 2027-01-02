@@ -3,7 +3,7 @@
 **Projektname:** Scout Research
 **Owner:** Sean Pölka
 **Status:** In Entwicklung — Phase 0–2 abgeschlossen, Härtungs-Session vor Phase 3 durchgeführt, strategische Ausrichtung festgelegt (v1.6)
-**Dokumentversion:** 1.6.24 — Basis für alle folgenden Code-Sessions
+**Dokumentversion:** 1.6.28 — Basis für alle folgenden Code-Sessions
 
 ---
 
@@ -678,7 +678,10 @@ wobei über die ganze Umsatz-Kette das Konzept mit dem **jüngsten Periodenende*
 Kettenreihenfolge entscheidet nur bei Gleichstand). **Jeder andere Fakt muss exakt auf dieses
 Periodenende fallen** — ein Wert aus einer früheren Periode gilt als *nicht vorhanden*, nicht als
 Ersatz. Cover-Page-Shares tragen das Einreichdatum und werden stattdessen an **dasselbe 10-K-Filing**
-(Accession Number) wie der Umsatz gebunden. YoY-Wachstum gibt es nur zwischen zwei direkt
+(Accession Number) wie der Umsatz gebunden. **Ausnahme (O-69):** Weicht die Aktienzahl im jüngsten später
+eingereichten 10-Q oder 10-K um mindestens 20 % ab (Aktiensplit), gilt für die aktuelle Periode die neuere Zahl, mit
+eigener Quelle und Warnung. Widerspricht sich dieser Bericht selbst, gibt es keine Market Cap. Ein Split nach dem letzten
+Bericht bleibt unsichtbar. Als Geschäftsjahr zählen nur Perioden ab 300 Tagen (O-70). YoY-Wachstum gibt es nur zwischen zwei direkt
 aufeinanderfolgenden Geschäftsjahren (350–380 Tage Abstand der Periodenenden).
 
 #### Messung vorher / nachher (30 Ticker)
@@ -726,13 +729,16 @@ gemeldet und weder gleich den current maturities, dem Commercial Paper oder dere
 wird die Summe als Untergrenze markiert (WMT, AMZN). Ist das Commercial Paper größer als `ShortTermBorrowings`, das es laut
 Definition umfasst, gilt es als in die langfristige Schuld umgegliedert (Annahme): nicht addieren, Untergrenze (CVX). Taggt ein Filer
 beides getrennt, ist die Summe dadurch zu niedrig, aber markiert. Steckt `ShortTermBorrowings` erkennbar im Total, steckt auch das Commercial Paper darin. Die Warnung nennt den Grund.
-Grenze: Ohne gemeldete `ShortTermBorrowings` fehlt der Beleg, dann bleibt es beim bisherigen Verhalten.
+Ebenso markiert ein unerklärtes `DebtCurrent` die Summe, wenn `LongTermDebtNoncurrent` fehlt; addiert wird es nicht (O-72).
+Grenze: Ohne `ShortTermBorrowings` und `DebtCurrent` fehlt der Beleg, dann bleibt die Summe ohne Markierung.
 
 **Untergrenze statt `None` (D10, entschieden und implementiert 2026-10-04).** Lässt sich keine exakte
 Gesamtschuld bilden, wird dennoch ein Wert ausgewiesen — aber nur, wenn die **Definition** eines
 vorhandenen Konzepts den kurzfristigen Anteil **ausdrücklich ausschließt** (Konzeptliste: siehe Tabelle,
 im Code `DEBT_LOWER_BOUND_CONCEPTS`). Jedes dieser Konzepte ist eine Teilmenge der Gesamtschuld; das
-**Maximum** der für genau diese Periode gemeldeten Werte ist daher eine gültige Untergrenze. Das Muster
+**Maximum** der für genau diese Periode gemeldeten Werte ist daher eine gültige Untergrenze. Für die Fälle aus O-68 und O-72
+gilt das nicht streng: Das verwendete Konzept kann Leasing enthalten (CVX), deshalb nennen Tabelle, Warnung und Export
+die Schuld einheitlich nur „möglicherweise unvollständig“ (O-73). Das Muster
 entspricht der EBITDA-Approximation (8.4): nie stillschweigend, immer gekennzeichnet:
 
 - Feld `CompanyMetrics.total_debt_is_lower_bound`; daraus `enterprise_value_is_lower_bound`,
@@ -740,7 +746,7 @@ entspricht der EBITDA-Approximation (8.4): nie stillschweigend, immer gekennzeic
   betroffen**) und `MultipleStatistics.lower_bound_tickers` (die Statistik mischt dann exakte Werte
   und Untergrenzen).
 - `QualityWarning` mit Severity `warning` (`affected_field = total_debt`), die das verwendete Konzept
-  nennt und festhält, dass EV und EV-Multiples zu niedrig sind.
+  nennt und festhält, dass EV und EV-Multiples möglicherweise unvollständig sind.
 - **Export-Anforderung (Phase 4):** der Export muss Untergrenzen (und approximiertes EBITDA) sichtbar
   kennzeichnen und die zugehörigen Warnings mitführen. Es gibt noch keinen Export; bis dahin kennzeichnet
   die CLI (`scratch.py`) die Werte mit `*` und weist "x/N Peers, davon y mit Flag" aus.
@@ -1063,11 +1069,16 @@ Phase-6-Oberfläche; die Streamlit-Oberfläche aus Phase 4 bleibt wie geplant.
 >   automatisiert: Peer-Identifikation, XBRL-Datenextraktion aus SEC-Filings und
 >   Multiple-Berechnung mit vollständiger Quellenrückverfolgbarkeit jeder Kennzahl
 > - Architektur mit strikter Trennung zwischen LLM-Orchestrierung und deterministischer
->   Rechenschicht — numerische Ergebnisse stammen ausschließlich aus validierten Primärquellen
+>   Rechenschicht — Zahlen stammen aus SEC-Filings und einem Kursanbieter und werden vom Code
+>   berechnet und eingesetzt, nicht vom Modell
 > - Human-in-the-Loop-Design mit expliziter Freigabe des Peer-Sets sowie automatisierten
 >   Datenqualitätsprüfungen (Ausreißer, Periodeninkonsistenzen, fehlende Daten)
-> - Evaluationsframework mit manuell erstelltem Golden Set zur Messung von Peer-Übereinstimmung,
->   numerischer Korrektheit und Halluzinationsfreiheit
+> - Golden Set aus neun US-Unternehmen zum Abgleich der Extraktion mit dem 10-K; Abweichungen sind
+>   einzeln begründet und per Test festgehalten
+
+*Belegstand (2027-01-02):* Fünf der neun Unternehmen sind von Hand am 10-K geprüft (bei CDNS nur
+`total_debt`), vier hat Claude gelesen. Peer-Übereinstimmung wird **nicht** gemessen. Einen Lauf mit
+dem echten Modell gab es noch nicht, daher gibt es auch keine gemessene Halluzinationsrate.
 
 *Positionierung (1.4):* Scout belegt Valuation- und Deal-Kompetenz (Private Equity, Transaction
 Advisory). Im CV und in Gesprächen wird nur behauptet, was gebaut ist — Precedent Transactions, DCF
@@ -1080,12 +1091,14 @@ sind kein Teil von Scout (Kandidat für Arcticon).
    Zuarbeiter. Die 80 % Datenarbeit übernimmt das System, das Urteil bleibt beim Menschen — das
    entspricht der Art, wie KI in Beratung und Finance real eingesetzt wird."
 
-2. **Zur Halluzinationsfrage** (kommt garantiert): "Das Modell kann keine Zahlen halluzinieren,
-   weil es keine Zahlen erzeugt. Es orchestriert Tools; jede Zelle im Output trägt CIK,
-   Accession Number und XBRL-Konzept ihres Ursprungsfilings."
+2. **Zur Halluzinationsfrage** (kommt garantiert): "Die Zahlen in Tabelle und Export berechnet der
+   Code, das Modell setzt im Text nur Platzhalter. Eine Prüfung weist Zahlen ab, die das Modell
+   selbst schreibt. Sie beruht auf Wortlisten und ist nicht lückenlos. Ob ein Satz zur eingesetzten
+   Kennzahl passt, prüft das System nicht; das bleibt beim Menschen."
 
-3. **Zur Evaluation:** "Ich habe ein Golden Set von Hand gebaut und messe Peer-Overlap und
-   numerische Abweichung gegen diese Referenz. Ohne Messung ist eine Demo nur eine Anekdote."
+3. **Zur Evaluation:** "Ich vergleiche die Extraktion mit einem Golden Set aus neun Unternehmen.
+   Fünf davon sind von Hand geprüft, eines davon nur bei der Gesamtschuld, vier hat eine KI am 10-K gelesen. Das hat echte Fehler
+   aufgedeckt, etwa bei der Gesamtschuld von Walmart und Chevron. Die Stichprobe ist klein."
 
 4. **Zur Abgrenzung von Sentinel:** "Sentinel ist eine quantitative Risk-Engine — Mathematik auf
    Portfoliodaten. Scout Research ist ein Agentic-System — Orchestrierung, Tool-Design und
@@ -1102,7 +1115,7 @@ sind kein Teil von Scout (Kandidat für Arcticon).
 
 ## 15. Vorgeschlagene Repo-Struktur
 
-Soll-Struktur; Markierung `[fehlt]` = noch nicht vorhanden (Stand v1.5), `[neu]` = vorhanden, aber
+Ursprüngliche Soll-Struktur, nicht vollständig nachgeführt; es gilt das Repo. Markierung `[fehlt]` = noch nicht vorhanden (Stand v1.5), `[neu]` = vorhanden, aber
 im ursprünglichen Entwurf nicht aufgeführt.
 
 ```
@@ -1165,7 +1178,8 @@ scout-research/
 
 *(Historisch — Phase 0 ist abgeschlossen. Die Definition of Done gilt weiter, setzt aber einen
 funktionierenden Editable-Install voraus; siehe 9, Entwicklungsumgebung. Für Phase 3 wird zusätzlich
-`ANTHROPIC_API_KEY` in `.env` benötigt — Stand 2026-10-04 ist er dort leer.)*
+`ANTHROPIC_API_KEY` benötigt, und zwar nur in der Shell von Sean, nie in der `.env`: Ein Key dort
+sperrt den Live-Lauf.)*
 
 **Ziel der ersten Code-Session (Phase 0):**
 
@@ -1228,7 +1242,8 @@ Accession Number, Periode und Filing-Datum aus. Kein LLM beteiligt.
 | 1.6.25 | 2027-01-02 | Paket 6 (Phase 4, Export): `/export` schreibt Excel und One-Pager mit Quelle je Zahl, nur mit bestätigtem Peer-Set (Plan, O-62 bis O-64; SG-50 bis SG-52). D14 entschieden. 9, 15 angeglichen. |
 | 1.6.26 | 2027-01-02 | Paket 7 (Phase 4, Oberfläche): `scout-research ui` als lokale Demo in drei Schritten, Quelle je Zahl per Klick (Plan, O-65, O-66; SG-53 bis SG-55). D8 entschieden. 6.1, 7.1, 9, 12, 12.1 und Struktur angeglichen. |
 | 1.6.27 | 2027-01-02 | Paket 8: Golden Set um WMT, CAT, PFE, CVX erweitert (9 Firmen), sechs abweichende Werte und drei Markierungen gepinnt (11.4; Plan, O-67). Gesamtschuld nicht mehr still falsch bei unerklärten `ShortTermBorrowings` (8.6; O-68). |
+| 1.6.28 | 2027-01-02 | Paket 9 (Komplettreview): Aktienzahl nach Split, Mindestdauer eines Geschäftsjahres, Warnungen bei mehreren Umsatzkonzepten und Cash mit gebundenen Mitteln (Plan, O-69 bis O-73; 8.6 zu Aktienzahl, Dauer und Schuld). CV- und Interviewtexte auf den Belegstand gebracht (14.1, 14.2), Key-Ablage berichtigt (16). |
 
 ---
 
-*Ende Dokumentversion 1.6.27*
+*Ende Dokumentversion 1.6.28*

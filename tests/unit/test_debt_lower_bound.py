@@ -174,7 +174,7 @@ def test_warning_does_not_claim_an_ev_when_none_was_computed() -> None:
     m = make_metrics(ticker="TEAM", total_debt_is_lower_bound=True, has_market=False)
     assert m.enterprise_value is None
     message = check_debt_lower_bound(m)[0].message
-    assert "nicht berechnet" in message and "sind damit ebenfalls Untergrenzen" not in message
+    assert "nicht berechnet" in message and "sind damit ebenfalls möglicherweise unvollständig" not in message
 
 
 def test_warning_names_the_concept_when_available() -> None:
