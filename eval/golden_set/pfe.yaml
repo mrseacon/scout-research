@@ -1,0 +1,47 @@
+# Golden-Set-Seed PFE, maschinell (Claude) aus dem Original-10-K gelesen, nicht von Hand gegengeprüft;
+# nicht aus companyfacts, nicht aus dem Extraktor. Feldregeln wie in nvda.yaml.
+status: complete
+ticker: PFE
+cik: "0000078003"
+form: 10-K
+period_end: 2025-12-31
+fiscal_year: 2025
+accession_number: 0000078003-26-000026
+checked_by: "Claude (aus dem 10-K gelesen, zweite maschinelle Lesung 2027-01-02, nicht von Hand gegengeprüft)"
+checked_on: 2027-01-02
+values:
+  revenue:
+    value: 62579
+    unit: millions
+    source: "10-K FY2025, Konzern-GuV S. 52: Total revenues"
+  ebit:
+    absent_reason: "keine Zeile Operating income in der GuV (Abzüge laufen bis Income from continuing operations before taxes 7520)"
+    source: "10-K FY2025, Konzern-GuV S. 52"
+  net_income:
+    value: 7771
+    unit: millions
+    source: "10-K FY2025, Konzern-GuV S. 52: Net income attributable to Pfizer Inc. common shareholders"
+  total_assets:
+    value: 208160
+    unit: millions
+    source: "10-K FY2025, Bilanz S. 54: Total assets"
+  total_debt:
+    value: 64795
+    unit: millions
+    is_lower_bound: false
+    source: "10-K FY2025, Bilanz S. 54: Short-term borrowings, including current portion of long-term debt 3154 + Long-term debt 61641; Note 7C/7D S. 79"
+  cash:
+    value: 1142
+    unit: millions
+    source: "10-K FY2025, Bilanz S. 54: Cash and cash equivalents"
+  d_and_a:
+    value: 6592
+    unit: millions
+    source: "10-K FY2025, Kapitalflussrechnung S. 56: Depreciation and amortization"
+  shares_outstanding:
+    value: 5686267431
+    unit: units
+    source: "10-K FY2025, Deckblatt (Stand 2026-02-19)"
+notes: |
+  Short-term investments 12454 nicht in cash.
+  Kurzfristige Schuld enthält 157 sonstige, überwiegend cash collateral (Note 7C).

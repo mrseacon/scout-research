@@ -1,6 +1,7 @@
 """Golden-Set-Seed: Laden, Validieren, Umrechnen (Foundation Doc 11.1, Plan Phase 3 Schritt 2).
 
-Der Seed besteht aus von Hand geprüften Werten (Messlineal). Er ist an **Geschäftsjahresende
+Der Seed besteht aus am Original-10-K geprüften Werten (Messlineal); wer geprüft hat (von Hand oder
+maschinell), steht je Datei in `checked_by`. Er ist an **Geschäftsjahresende
 (`period_end`) und Accession Number des 10-K** gepinnt, nicht an "jüngstes 10-K". Werte stehen so in
 der Datei, wie sie im 10-K stehen (`unit: millions|thousands|units`); `to_usd` rechnet exakt
 (`Decimal`, keine Gleitkommafehler) in USD bzw. Stück um. Der Extraktor darf nie gegen eigene Ausgaben

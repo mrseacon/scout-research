@@ -385,7 +385,7 @@ Optionaler Parameter `period` an `get_financials` und `compute_comps_table` (fü
 - **YoY-Wachstum** bezieht sich auf den Anker der gewählten Periode (nicht auf das jüngste Jahr).
 - `peers.resolve_calendar_year` leitet `calendar_year` ab, verlangt das Ziel im Frame mit **genau seinem
   Periodenende**, prüft sonst ±1 und wirft `FrameYearUnresolved` (Code `FRAME_YEAR_UNRESOLVED`).
-- Gemessen am Golden-Set-Seed (`eval/golden_set/`, 5 Firmen, gepinnt an `period_end` + Accession):
+- Gemessen am Golden-Set-Seed (`eval/golden_set/`, 9 Firmen, gepinnt an `period_end` + Accession):
   siehe `tests/unit/test_golden_reproduction.py`.
 
 ```python
@@ -884,7 +884,7 @@ alle folgenden Änderungen dagegen messbar werden.
 - **Agent-Level (L4):** Golden-Set-Läufe, manuell bewertet + automatisierte Metriken.
 - **Regression:** Golden Set läuft vor jedem größeren Merge.
 
-### 11.4 Golden-Set-Seed und bekannte Abweichungen (Stand 2026-10-08)
+### 11.4 Golden-Set-Seed und bekannte Abweichungen (Stand 2027-01-02)
 
 **Seed.** `eval/golden_set/{aapl,msft,nvda,adsk,cdns}.yaml`: von Hand gegen die Abschlüsse der 10-Ks geprüfte
 Werte (GuV, Bilanz, Kapitalflussrechnung, Schuldennote, Deckblatt) — nicht aus `companyfacts`, nicht aus
@@ -894,6 +894,11 @@ führt Millionen). `total_debt` = ausgewiesene Finanzschulden ohne Leasing, `cas
 equivalents" (Marketable Securities und Leasingverbindlichkeiten stehen in `notes`). CDNS prüft nur `total_debt`.
 Vergleich: `python -m eval.seed_compare`; Test: `tests/unit/test_golden_reproduction.py` (Toleranz 0, außer
 Seed-Feld `tolerance_abs`).
+
+**Erweiterung (2027-01-02, Paket 8).** `{wmt,cat,pfe,cvx}.yaml`: Handel, Industrie mit Finanztochter, Pharma, Energie, je
+das jüngste 10-K. Diese Werte hat Claude aus dem Original-10-K gelesen, **nicht ein Mensch von Hand geprüft**; jede
+Fundstelle nennt Abschluss und Seite, `checked_by` sagt es je Datei. Gleiche Feldregeln wie oben; `revenue` ist die
+ausgewiesene Umsatzsumme ohne At-equity- und sonstiges Ergebnis, `net_income` der Anteil der Aktionäre der Mutter.
 
 **Bekannte Abweichungen** werden nicht weggetestet, sondern im Seed unter `known_deviations` je Feld mit
 `seed_value`, `expected_extractor_value`, `class` (a Definitionsunterschied, b Extraktorfehler, c möglicher
@@ -906,6 +911,13 @@ Abweichung behoben, ist der Eintrag zu entfernen; ändert sich der Wert, ist neu
 | CDNS `total_debt_is_lower_bound` | false | true | **Bekannte Abweichung, Klasse (a).** Wert stimmt; D10 markiert `UnsecuredLongTermDebt` als Untergrenze, weil der kurzfristige Anteil nicht gemeldet ist. Der Seed weiß aus dem 10-K, dass es keinen gibt. D10-Logik unverändert. |
 | NVDA `shares_outstanding` | 24.304 Mio. (Bilanz) | 24,3 Mrd. (Deckblatt) | **Keine Abweichung:** Seed-Feld `tolerance_abs` = 50 Mio., weil das Deckblatt auf 0,1 Mrd. gerundet ist. |
 | MSFT `d_and_a` | nicht ausgewiesen (`absent_reason`) | `None` | **Keine Abweichung.** Kein Gesamtposten D&A; die Kapitalflussrechnung nennt "Depreciation, amortization, and other" 38.534 Mio. (enthält Sonstiges), die Teilposten (34.300 + 4.700 = 39.000) stimmen nicht überein. Der Wert steht als Referenz in `notes`; `None` ist korrekt (D12). |
+| WMT `revenue` | 713.163 Mio. (Total revenues) | 706.413 Mio. | **Bekannte Abweichung, Klasse (b).** Die Kette bevorzugt das Konzept, unter dem WMT nur Net sales führt; Membership and other income (6.750) fehlt, −0,9 %. `Revenues` einfach vorzuziehen hülfe hier, machte aber CVX falsch (dort enthält es sonstige Erträge). |
+| WMT `total_debt` | 44.762 Mio. | 38.166 Mio. | **Bekannte Abweichung, Klasse (b).** `ShortTermBorrowings` (6.596) wird nie addiert (Regel wegen IBM); −14,7 %, **ohne** Markierung als Untergrenze. |
+| CAT `net_income` | 8.884 Mio. | 8.882 Mio. | **Bekannte Abweichung, Klasse (a).** Rückfall auf `ProfitLoss` (vor Minderheiten). |
+| CAT `total_debt` und Untergrenze | 43.330 Mio., false | 30.696 Mio., true | **Bekannte Abweichung, Klasse (a).** Kurzfristige Teile stehen nicht in den Konzepten der Kette; D10 markiert das richtig als Untergrenze. |
+| CVX `total_debt` | 39.313 Mio. (ohne Finance Leases) | 44.423 Mio. | **Bekannte Abweichung, Klasse (b).** +5.110 = Commercial Paper 4.642 doppelt (bei CVX schon in die langfristige Schuld umgegliedert) + Finance Leases 659 − kurzfristiger Rest 191, den kein Konzept der Kette abdeckt; +13,0 %, **ohne** Markierung. |
+| CVX `cash` | 6.293 Mio. | 7.285 Mio. | **Bekannte Abweichung, Klasse (b).** Rückfall auf das Konzept mit Restricted Cash (992), +15,8 %, **ohne** Markierung. |
+| PFE, CVX `ebit` | nicht ausgewiesen (`absent_reason`) | `None` | **Keine Abweichung.** Die GuV hat keine Zeile Operating income; EV/EBIT und EV/EBITDA bleiben „n. v.“. |
 
 Außerdem gilt für ADSK `shares_outstanding` eine Toleranz von ±1 Mio. (Deckblatt nur auf Mio. gerundet) und
 für ADSK `d_and_a` ("Depreciation, amortization, and accretion") stimmen Seed und Extraktor überein.
@@ -1210,7 +1222,8 @@ Accession Number, Periode und Filing-Datum aus. Kein LLM beteiligt.
 | 1.6.24 | 2026-11-13 | Phase 3, Schritt 9a-Nachtrag TA-20 (Befunde des externen Reviews „Fable“, Auftrag Sean 2026-11-11; je Befund roter Test vorher; Entscheidungen O-33 bis O-41, Plan 14): Zahlenprüfung: Steuer- und unsichtbare Zeichen entfernt und als Wortgrenze gewertet (SG-27, O-33), Zahlwortklasse 0–100 und Zehnerpotenzen generativ, Kasus von „ein“/„halb“ vor Einheiten (SG-28, O-34, O-35), Listennummer nur nach Satzende/Leerzeile und als Folge ab 1, Namen mit Ziffer geben keine Mengen mehr frei (SG-32, O-39); Kandidaten einer Rückfrage nur in der Prüfsicht (SG-29, O-36); unabhängige grobe Prüfung der gezeigten Texte im Eval-Bericht (SG-30, O-37); Lesart der Evaluation als Rauchprobe und Zählregeln (12.12, O-40); Hook gegen Live-Läufe des Agenten (SG-31, O-38, E-05); Schlüssel als `SecretStr` (SG-33); Datum und Accession am Rand typisiert, Ziel und Zähler am Gate, ASCII-Ausgabe ohne Vorzeichenverlust, gemeldetes Modell im Trace (SG-34, SG-35, O-41). SDK `anthropic` 1.17.0 installiert, Netzwerk-Wächter dagegen belegt (E-04). Prompt v1.1.0 unverändert (E-06: erst messen). Suite 2747 passed im frischen Klon; Korpus 327 Fälle; Register 41 Zeilen (belegt), Mutationsanweisungen insgesamt etwa 220 (per Stichwortzählung, nicht exakt). Kein Live-Aufruf. |
 | 1.6.25 | 2027-01-02 | Paket 6 (Phase 4, Export): `/export` schreibt Excel und One-Pager mit Quelle je Zahl, nur mit bestätigtem Peer-Set (Plan, O-62 bis O-64; SG-50 bis SG-52). D14 entschieden. 9, 15 angeglichen. |
 | 1.6.26 | 2027-01-02 | Paket 7 (Phase 4, Oberfläche): `scout-research ui` als lokale Demo in drei Schritten, Quelle je Zahl per Klick (Plan, O-65, O-66; SG-53 bis SG-55). D8 entschieden. 6.1, 7.1, 9, 12, 12.1 und Struktur angeglichen. |
+| 1.6.27 | 2027-01-02 | Paket 8: Golden Set um WMT, CAT, PFE, CVX erweitert (9 Firmen), sechs abweichende Werte und eine Markierung gepinnt, Extraktor unverändert (11.4; Plan, O-67, 14.1). |
 
 ---
 
-*Ende Dokumentversion 1.6.25*
+*Ende Dokumentversion 1.6.27*

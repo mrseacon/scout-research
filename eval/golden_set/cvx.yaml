@@ -1,0 +1,57 @@
+# Golden-Set-Seed CVX, maschinell (Claude) aus dem Original-10-K gelesen, nicht von Hand gegengeprüft;
+# nicht aus companyfacts, nicht aus dem Extraktor. Feldregeln wie in nvda.yaml.
+status: complete
+ticker: CVX
+cik: "0000093410"
+form: 10-K
+period_end: 2025-12-31
+fiscal_year: 2025
+accession_number: 0000093410-26-000078
+checked_by: "Claude (aus dem 10-K gelesen, zweite maschinelle Lesung 2027-01-02, nicht von Hand gegengeprüft)"
+checked_on: 2027-01-02
+values:
+  revenue:
+    value: 184432
+    unit: millions
+    source: "10-K FY2025, Konzern-GuV S. 65: Sales and other operating revenues (Total Revenues and Other Income 189031 enthält At-equity-Ergebnis 3000 und sonstiges Ergebnis 1599, kein Umsatz)"
+  ebit:
+    absent_reason: "keine Zeile Operating income (GuV endet bei Income before income tax expense 19743, nach Zinsen 1217)"
+    source: "10-K FY2025, Konzern-GuV S. 65"
+  net_income:
+    value: 12299
+    unit: millions
+    source: "10-K FY2025, Konzern-GuV S. 65: Net income attributable to Chevron Corporation"
+  total_assets:
+    value: 324012
+    unit: millions
+    source: "10-K FY2025, Bilanz S. 67: Total assets"
+  total_debt:
+    value: 39313
+    unit: millions
+    is_lower_bound: false
+    source: "10-K FY2025, Bilanz S. 67: Short-term debt 977 + Long-term debt 39781 = 40758, abzüglich Finance-Lease-Verbindlichkeiten 786 + 659 (Note 5 S. 76); Gegenprobe Note 19 S. 92 und Note 20 S. 94: 30922 + 649 - 45 + 4642 + 96 + 3049 = 39313"
+  cash:
+    value: 6293
+    unit: millions
+    source: "10-K FY2025, Bilanz S. 67: Cash and cash equivalents"
+  d_and_a:
+    value: 20132
+    unit: millions
+    source: "10-K FY2025, Kapitalflussrechnung S. 68: Depreciation, depletion and amortization"
+  shares_outstanding:
+    value: 1995385539
+    unit: units
+    source: "10-K FY2025, Deckblatt (Stand 2026-02-06)"
+known_deviations:
+  total_debt:
+    seed_value: 39313
+    expected_extractor_value: 44423
+    class: b
+    reason: "Differenz +5110 (+13,0 %) = Commercial Paper 4642 doppelt (es steckt schon in den nach Note 19 umgegliederten 9941) + Finance Leases 659 in den 39781 - kurzfristiger Rest 191 (Short-term debt 977 ohne 786 Finance Leases, in keinem Konzept der Kette); ohne Markierung. Wer nur die Doppelzählung behebt, bekommt 39781, nicht 39313."
+  cash:
+    seed_value: 6293
+    expected_extractor_value: 7285
+    class: b
+    reason: "Kein CashAndCashEquivalentsAtCarryingValue für die Periode, Rückfall auf das Konzept mit Restricted Cash (174 + 818 = 992, Note 3). Restricted Cash wird als Cash ausgewiesen, +15,8 %, ohne Markierung."
+notes: |
+  Finance-Lease-Verbindlichkeiten 786 + 659 nicht in total_debt.

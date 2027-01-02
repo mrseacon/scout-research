@@ -4,7 +4,8 @@
 wenn der Extraktor von diesem Pin abweicht — in beide Richtungen (behoben -> Eintrag entfernen; verändert ->
 neu bewerten).
 
-Abgedeckt: AAPL und NVDA (52/53-Wochen-Geschäftsjahre), MSFT (Juni), ADSK (Januar), CDNS (nur total_debt).
+Abgedeckt: AAPL und NVDA (52/53-Wochen-Geschäftsjahre), MSFT (Juni), ADSK (Januar), CDNS (nur total_debt), dazu WMT
+(Januar), CAT, PFE und CVX (Kalenderjahr; Seed maschinell gelesen, nicht von Hand gegengeprüft).
 """
 
 import copy
@@ -58,6 +59,32 @@ def test_the_four_decided_cases() -> None:
     cdns_value, cdns_flag = rows[("cdns", "total_debt")], rows[("cdns", "total_debt_is_lower_bound")]
     assert cdns_value["status"] == "match"
     assert (cdns_flag["status"], cdns_flag["seed_text"], cdns_flag["got_text"]) == ("known_deviation", "false", "true")
+
+
+def test_the_pinned_cases_of_the_wider_set() -> None:
+    rows = {(t, r["field"]): r for t in ("wmt", "cat", "pfe", "cvx") for r in compare(t)}
+
+    pinned = {  # (Klasse, Seed, Extraktor) in Mio. USD, Konzept(e) des Extraktors
+        ("wmt", "revenue"): ("b", 713163, 706413, "RevenueFromContractWithCustomerExcludingAssessedTax"),
+        ("wmt", "total_debt"): ("b", 44762, 38166, "LongTermDebt"),
+        ("cat", "net_income"): ("a", 8884, 8882, "ProfitLoss"),
+        ("cat", "total_debt"): ("a", 43330, 30696, "LongTermDebtNoncurrent"),
+        ("cvx", "total_debt"): ("b", 39313, 44423, "LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities+CommercialPaper"),
+        ("cvx", "cash"): ("b", 6293, 7285, "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"),
+    }
+    for key, (cls, seed, got, concept) in pinned.items():
+        row = rows[key]
+        assert (row["status"], row["class"]) == ("known_deviation", cls), key
+        assert (row["seed"], row["got"]) == (Decimal(seed * 1_000_000), Decimal(got * 1_000_000)), key
+        assert row["concept"] == concept, key
+
+    flag = rows[("cat", "total_debt_is_lower_bound")]
+    assert (flag["status"], flag["class"], flag["seed_text"], flag["got_text"]) == ("known_deviation", "a", "false", "true")
+
+    # PFE und CVX weisen kein Operating income aus -> Seed absent_reason, Extraktor None
+    for ticker in ("pfe", "cvx"):
+        row = rows[(ticker, "ebit")]
+        assert (row["seed"], row["got"], row["status"]) == (None, None, "match"), ticker
 
 
 def test_all_comparisons_pass_without_expected_failures() -> None:

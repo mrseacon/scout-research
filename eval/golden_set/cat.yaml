@@ -1,0 +1,65 @@
+# Golden-Set-Seed CAT, maschinell (Claude) aus dem Original-10-K gelesen, nicht von Hand gegengeprüft;
+# nicht aus companyfacts, nicht aus dem Extraktor. Feldregeln wie in nvda.yaml.
+status: complete
+ticker: CAT
+cik: "0000018230"
+form: 10-K
+period_end: 2025-12-31
+fiscal_year: 2025
+accession_number: 0000018230-26-000008
+checked_by: "Claude (aus dem 10-K gelesen, zweite maschinelle Lesung 2027-01-02, nicht von Hand gegengeprüft)"
+checked_on: 2027-01-02
+values:
+  revenue:
+    value: 67589
+    unit: millions
+    source: "10-K FY2025, Konzern-GuV S. 58: Total sales and revenues (inkl. Revenues of Financial Products 3609)"
+  ebit:
+    value: 11151
+    unit: millions
+    source: "10-K FY2025, Konzern-GuV S. 58: Operating profit (nach Zinsaufwand der Finanzsparte 1359)"
+  net_income:
+    value: 8884
+    unit: millions
+    source: "10-K FY2025, Konzern-GuV S. 58: Profit, attributable to common shareholders (Minderheiten -2)"
+  total_assets:
+    value: 98585
+    unit: millions
+    source: "10-K FY2025, Bilanz S. 60: Total assets"
+  total_debt:
+    value: 43330
+    unit: millions
+    is_lower_bound: false
+    source: "10-K FY2025, Bilanz S. 60: Short-term borrowings Financial Products 5514 + Long-term debt due within one year 35 + 7085 + Long-term debt due after one year 10678 + 20018"
+  cash:
+    value: 9980
+    unit: millions
+    source: "10-K FY2025, Bilanz S. 60: Cash and cash equivalents"
+  d_and_a:
+    value: 2262
+    unit: millions
+    source: "10-K FY2025, Kapitalflussrechnung S. 63: Depreciation and amortization"
+  shares_outstanding:
+    value: 465287332
+    unit: units
+    source: "10-K FY2025, Deckblatt (Stand 2025-12-31)"
+known_deviations:
+  net_income:
+    seed_value: 8884
+    expected_extractor_value: 8882
+    class: a
+    reason: "Im 10-K kein NetIncomeLoss (nur NetIncomeLossAvailableToCommonStockholdersBasic 8884, nicht in der Kette); Extraktor fällt auf ProfitLoss zurück (vor Minderheiten -2)."
+  total_debt:
+    seed_value: 43330
+    expected_extractor_value: 30696
+    class: a
+    reason: "Die kurzfristigen Teile (12634) stehen nicht in den Konzepten der Kette; Extraktor liefert LongTermDebtNoncurrent und markiert es korrekt als Untergrenze (D10), -29,2 %."
+  total_debt_is_lower_bound:
+    seed_value: false
+    expected_extractor_value: true
+    class: a
+    reason: "Folge der fehlenden kurzfristigen Teile (D10), die Markierung ist hier richtig."
+notes: |
+  32617 der Schuld (5514 + 7085 + 20018) gehören der Finanztochter, ohne sie 10713; EV-Multiples mit Konzernschuld sind nur
+  eingeschränkt mit reinen Industriefirmen vergleichbar. MP&E-Schuld enthält laut Note 14 kleine "Finance lease obligations & other"
+  (nicht herausgerechnet, Bilanzposten unverändert).

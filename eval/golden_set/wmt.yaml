@@ -1,0 +1,58 @@
+# Golden-Set-Seed WMT, maschinell (Claude) aus dem Original-10-K gelesen, nicht von Hand gegengeprüft;
+# nicht aus companyfacts, nicht aus dem Extraktor. Feldregeln wie in nvda.yaml.
+status: complete
+ticker: WMT
+cik: "0000104169"
+form: 10-K
+period_end: 2026-01-31
+fiscal_year: 2026
+accession_number: 0000104169-26-000055
+checked_by: "Claude (aus dem 10-K gelesen, zweite maschinelle Lesung 2027-01-02, nicht von Hand gegengeprüft)"
+checked_on: 2027-01-02
+values:
+  revenue:
+    value: 713163
+    unit: millions
+    source: "10-K FY2026, Konzern-GuV S. 52: Total revenues (Net sales 706413 + Membership and other income 6750)"
+  ebit:
+    value: 29825
+    unit: millions
+    source: "10-K FY2026, Konzern-GuV S. 52: Operating income"
+  net_income:
+    value: 21893
+    unit: millions
+    source: "10-K FY2026, Konzern-GuV S. 52: Consolidated net income attributable to Walmart (inkl. Minderheiten 22270)"
+  total_assets:
+    value: 284668
+    unit: millions
+    source: "10-K FY2026, Bilanz S. 54: Total assets"
+  total_debt:
+    value: 44762
+    unit: millions
+    is_lower_bound: false
+    source: "10-K FY2026, Bilanz S. 54: Short-term borrowings 6596 + Long-term debt due within one year 3542 + Long-term debt 34624; Note 5 S. 66/67"
+  cash:
+    value: 10727
+    unit: millions
+    source: "10-K FY2026, Bilanz S. 54: Cash and cash equivalents"
+  d_and_a:
+    value: 14203
+    unit: millions
+    source: "10-K FY2026, Kapitalflussrechnung S. 56: Depreciation and amortization"
+  shares_outstanding:
+    value: 7972402501
+    unit: units
+    source: "10-K FY2026, Deckblatt (Stand 2026-03-11)"
+known_deviations:
+  revenue:
+    seed_value: 713163
+    expected_extractor_value: 706413
+    class: b
+    reason: "Extraktor nimmt RevenueFromContractWithCustomerExcludingAssessedTax (nur Net sales) vor Revenues (Total revenues); Membership and other income 6750 fehlt (-0,9 %)."
+  total_debt:
+    seed_value: 44762
+    expected_extractor_value: 38166
+    class: b
+    reason: "Extraktor nimmt LongTermDebt und addiert ShortTermBorrowings nie (bewusste Regel, IBM-Fall); hier fehlen 6596 (-14,7 %), ohne Markierung als Untergrenze. In den rohen companyfacts steht ShortTermBorrowings 6596 für dieses 10-K (geprüft 2027-01-02), die zugeschnittene Fixture enthält das Konzept nicht."
+notes: |
+  Leasing nicht in total_debt: Finance 856 + 5905, Operating 1631 + 13941.

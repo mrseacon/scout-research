@@ -69,8 +69,8 @@ Value, concept and accession are in the golden set. Period start and filing date
 
 | Check | What it covers | Where |
 |---|---|---|
-| Golden set | 5 companies (AAPL, MSFT, NVDA, ADSK; CDNS only `total_debt`), values checked by hand against the 10-K statements, pinned to period end and accession | `eval/golden_set/` |
-| Extractor vs. golden set | Offline comparison; two deviations are known and pinned with a reason (ADSK `total_debt`, CDNS lower-bound flag), the rest match, some within a stated rounding tolerance | `python -m eval.seed_compare`, `tests/unit/test_golden_reproduction.py` |
+| Golden set | 9 companies, pinned to period end and accession. AAPL, MSFT, NVDA, ADSK and CDNS (only `total_debt`): checked by hand against the 10-K statements. WMT, CAT, PFE, CVX: read from the original 10-K by Claude with page references, not checked by hand | `eval/golden_set/` |
+| Extractor vs. golden set | Offline comparison; every deviation is pinned with a reason (ADSK, CDNS, WMT, CAT, CVX), the rest match, some within a stated rounding tolerance | `python -m eval.seed_compare`, `tests/unit/test_golden_reproduction.py` |
 | Number-check corpus | 716 cases (accepted texts, bare numbers, slot errors, attacks) as a parametrised test, plus invariants over all Unicode code points for characters that fold to digits | `tests/data/number_check_corpus.yaml`, `tests/unit/test_tools_commentary.py` |
 | Mutation probes | Removing a guard must turn tests red. Full agent run (2026-10-11): 35 mutations, none toothless (34 caught, one not applicable). Targeted agent runs on 2026-10-28: after the loop fixes 10 mutations on four guards, all caught; during step 8, 35 mutations on eight register rows, 34 caught, one not applicable (stale fragment, corrected). On 2026-11-03: 25 mutations, 24 caught, one not applicable (stale fragment, corrected and caught when re-run by hand). From 2026-11-05 to 2026-11-07 the new rows SG-23 to SG-26 and the twelve new mutations of SG-01 were probed in a throwaway clone: 58 mutations; 5 first stayed green, each was closed by a new test or by removing a needless exception, after which all 58 were caught (results noted in the register rows). Not every mutation in the register has run in its current wording, and some guards still rest on a single test | [`docs/mutation-report-2026-10-11.md`](docs/mutation-report-2026-10-11.md), `docs/security-guards.md`, plan sections 12.16, 12.17 |
 | Guard register | 58 register rows (counted 2027-01-02), more than 220 mutation instructions in all (keyword count of 2026-11-13 for 41 rows, not recounted since), each row with module and tests. A row can list several instructions ("second mutation: …"); the total counts each one. The earlier figure of 88 was this count for the 28 rows of 2026-11-03, 146 for the 32 rows of 2026-11-07 | `docs/security-guards.md` |
@@ -79,9 +79,9 @@ Value, concept and accession are in the golden set. Period start and filing date
 | Independent review | A read-only reviewer agent checks diffs against the plan; findings are tracked in the plan | plan sections 12.14, 12.16, 12.17, 14 |
 | Push gate | Full suite, clean tree, secret scan on added lines; a hook enforces it for the agent's own shell calls (not for pushes from a personal terminal). A second hook blocks any shell call of the agent that mentions the live switch of the evaluation runner, a guard against accidents, not a security boundary: live runs are started by a person in their own shell, and no key lives where the agent works | `scripts/push_gate.py`, `.claude/hooks/` |
 
-The unit and integration suite has 4506 tests (as of 2027-01-02), all passing. No test is marked as live (the `live` marker selects none), and a guard (`tests/network_guard.py`, installed in `tests/conftest.py`) fails the session when a test resolves or connects to an Anthropic host name.
+The unit and integration suite has 4575 tests (as of 2027-01-02), all passing. No test is marked as live (the `live` marker selects none), and a guard (`tests/network_guard.py`, installed in `tests/conftest.py`) fails the session when a test resolves or connects to an Anthropic host name.
 
-Honest limits: the golden set is five companies, a small sample. It shows the extraction path is sound on those filings, not that it is accurate in general. The agent loop, the trace, the CLI and the evaluation runner have been tested only against a scripted model, not against a live one. The number check rests on closed lists and patterns: reviews on 2026-11-03 found Unicode disguises that passed it and that the 239-case corpus of that time had missed (for example `💯. Text`). These are fixed, but others may exist. An external review on 2026-11-11 found further gaps (control characters, number words such as `sechzehn`, "bei einem Prozent", list numbers after a mid-sentence line break, company names whose digit word freed that number everywhere); they are fixed with tests and corpus cases, the remaining low risks are listed in plan section 14 (O-39). Number words with accents or combining marks (`zwéi`) are caught since 2026-11-07; words a human reads as numbers outside the lists, and letters from other scripts that look Latin (a Cyrillic `е` in `zwеi`), remain a documented residual risk.
+Honest limits: the golden set is nine companies, a small sample, and it does not show that extraction is accurate in general. Two of the four filings added last (WMT, CVX) exposed real extractor errors that are documented but not fixed: total debt is 14.7% too low for WMT (short-term borrowings left out) and 13.0% too high for CVX (mainly commercial paper counted twice), CVX cash is 15.8% too high (restricted cash included), and WMT revenue is 0.9% too low (membership income left out), all without a warning to the user. The agent loop, the trace, the CLI and the evaluation runner have been tested only against a scripted model, not against a live one. The number check rests on closed lists and patterns: reviews on 2026-11-03 found Unicode disguises that passed it and that the 239-case corpus of that time had missed (for example `💯. Text`). These are fixed, but others may exist. An external review on 2026-11-11 found further gaps (control characters, number words such as `sechzehn`, "bei einem Prozent", list numbers after a mid-sentence line break, company names whose digit word freed that number everywhere); they are fixed with tests and corpus cases, the remaining low risks are listed in plan section 14 (O-39). Number words with accents or combining marks (`zwéi`) are caught since 2026-11-07; words a human reads as numbers outside the lists, and letters from other scripts that look Latin (a Cyrillic `е` in `zwеi`), remain a documented residual risk.
 
 ## Status and roadmap
 
@@ -109,7 +109,7 @@ cp .env.example .env
 Fill `EDGAR_CONTACT_EMAIL` in `.env` with a real contact address (SEC fair-access policy). The steps below need neither a Finnhub nor an Anthropic key. Never put the Anthropic key into `.env`: a live run takes it only from the shell environment and refuses to start if `.env` contains one.
 
 ```bash
-pytest                        # 4506 passed
+pytest                        # 4575 passed
 python -m eval.seed_compare   # offline: extractor vs. golden set, uses fixtures
 scout-research chat --scripted        # demo with invented companies, no network, no model
 scout-research ui                     # the same demo in the browser, local only, stop with Ctrl+C
@@ -162,7 +162,7 @@ The documents are written in German.
 - Missing values stay missing, never estimated. Example: Microsoft reports no total D&A line, so `d_and_a` is absent for MSFT.
 - Total debt can be a lower bound when a filing omits the current portion; it is then flagged and carried through to EV and multiples.
 - The period is the latest 10-K per company; peers with a different fiscal year end are flagged, not normalised.
-- Small validation sample (five companies), no live model run yet.
+- Small validation sample (nine companies), no live model run yet.
 
 ## Author
 

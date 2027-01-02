@@ -17,7 +17,7 @@ import pytest
 from eval.golden_seed import CORE_VALUES, load_seed, seed_files, to_usd, tolerance_usd, validate_seed
 
 FIXTURES = Path(__file__).parent.parent / "fixtures"
-EXPECTED = ["aapl", "adsk", "cdns", "msft", "nvda"]
+EXPECTED = ["aapl", "adsk", "cat", "cdns", "cvx", "msft", "nvda", "pfe", "wmt"]
 
 
 def _complete() -> dict:
